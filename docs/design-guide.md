@@ -131,7 +131,7 @@ Prespecify a restricted-mean-survival horizon and compare arms by restricted mea
 not only by a hazard ratio. Interventions that act late, or whose curves converge, violate the
 proportional-hazards assumption behind a single hazard ratio. Restricted mean survival time is in
 days, and its 2 x 2 interaction answers directly whether a combination added more lifespan than
-its parts. With 10–15 animals per arm, use the corrected t intervals in `survival`: textbook
+its parts. Stratify by site or batch with `compare_survival_to_control_stratified`: in the ITP's C2011 cohort, male control lifespan differed by about 125 days between sites ([ITP reanalysis](itp-lifespan-reanalysis.md)). With 10–15 animals per arm, use the corrected t intervals in `survival`: textbook
 normal intervals covered 91–92% at nominal 95% ([lifespan and survival](survival.md)).
 
 ## Checklist

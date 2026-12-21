@@ -36,8 +36,13 @@ The full write-up, with methods and tables, is the draft [methods note](paper/me
 - **Calibration by simulation.** Interval coverage and false-alarm rates are measured against known
   truth; [`paper/reproduce.py`](paper/reproduce.py) regenerates every table and runs in CI in a
   reduced mode.
-- **Public data.** The concordance reanalysis uses GSE131754 (78 mouse liver transcriptomes, eight
-  lifespan interventions), pinned by SHA-256. The QC audit was run on public Dog Aging Project
+- **Public data.** Lifespan methods were applied to the NIA Interventions Testing Program, with
+  2,082 mice in cohort C2011 plus rapamycin-alone arms from C2009
+  ([ITP reanalysis](docs/itp-lifespan-reanalysis.md)). Within the 1,050-day horizon, rapamycin +
+  metformin added 98–101 days, and the gain matched the sum of the single agents' gains (departure
+  from additivity −12 days in females, +14 in males; neither significant). The concordance
+  reanalysis uses GSE131754 (78 mouse liver transcriptomes, eight lifespan interventions). All
+  downloads are pinned by SHA-256. The QC audit was run on public Dog Aging Project
   blood chemistry ([case study](docs/dap-audit-case-study.md)).
 
 ## Install
@@ -95,7 +100,7 @@ Clock values can come straight from biolearn or pyaging; see
 |---|---|---|
 | `treatment_effect` | Randomized longitudinal treatment effects: permutation tests within strata, Welch intervals, Holm across visits | Simulation-calibrated; Welch and Holm cross-checked |
 | `combinations` | Factorial and combination-therapy analysis and 2 x 2 design planning | OLS and HC3 cross-checked; planner simulation-checked |
-| `survival` | Lifespan endpoints: restricted mean survival time, arms vs control, 2 x 2 combination interaction | RMST matches lifelines; intervals simulation-calibrated |
+| `survival` | Lifespan endpoints: restricted mean survival time, arms vs control (optionally stratified by site), 2 x 2 combination interaction | RMST matches lifelines; stratified log-rank matches statsmodels; intervals simulation-calibrated; applied to ITP data |
 | `many_to_one` | Several arms against one shared control (Dunnett) and control-group allocation | Wraps `scipy.stats.dunnett`; familywise error simulation-checked |
 | `genomics.concordance` | Cross-intervention concordance with shared-control correction | Simulation-validated; public reanalysis |
 | `surrogates` | Trial- and individual-level surrogate evaluation | Simulation-validated |
@@ -108,6 +113,8 @@ Clock values can come straight from biolearn or pyaging; see
 
 ## Examples worth starting with
 
+- [`examples/itp_lifespan_reanalysis.py`](examples/itp_lifespan_reanalysis.py): site-stratified
+  lifespan comparisons and a combination additivity estimate on public ITP mouse data.
 - [`examples/gse131754_shared_control_reanalysis.py`](examples/gse131754_shared_control_reanalysis.py):
   the public concordance reanalysis (downloads 2.4 MB).
 - [`examples/phase4_factorial_combinations.py`](examples/phase4_factorial_combinations.py): a

@@ -177,6 +177,8 @@ from rejuvenatekit.survival import (
     SurvivalContrast,
     combination_survival_interaction,
     compare_survival_to_control,
+    compare_survival_to_control_stratified,
+    log_rank_components,
     restricted_mean_survival,
 )
 from rejuvenatekit.treatment_effect import (
@@ -378,11 +380,13 @@ __all__ = [
     "combination_survival_interaction",
     "compare_arms_to_control",
     "compare_survival_to_control",
+    "compare_survival_to_control_stratified",
     "complete_visit_vectors",
     "extract_visit_aligned_values",
     "fit_trial_level",
     "individual_level_association",
     "load_rejuvenation_workflow_report",
+    "log_rank_components",
     "predict_outcome_effect",
     "recommend_shared_control_allocation",
     "recommend_two_by_two_design",

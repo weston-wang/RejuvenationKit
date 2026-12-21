@@ -14,14 +14,15 @@ lifespan gain from the combination beyond the sum of the single-agent gains.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from math import sqrt
 from typing import Literal
 
 import numpy as np
 import numpy.typing as npt
+import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
-from scipy.stats import CensoredData, logrank
+from scipy.stats import CensoredData, logrank, norm
 from scipy.stats import t as student_t
 
 from rejuvenatekit.genomics.concordance import holm_adjust
@@ -172,7 +173,7 @@ def _contrast(
 
 
 def _arm_summaries(
-    groups: Mapping[str, tuple[Sequence[float], Sequence[bool | int]]],
+    groups: Mapping[str, tuple[npt.ArrayLike, npt.ArrayLike]],
     horizon: float,
 ) -> dict[str, ArmSurvival]:
     summaries = {}
@@ -195,8 +196,8 @@ def _arm_summaries(
 
 
 def compare_survival_to_control(
-    arms: Mapping[str, tuple[Sequence[float], Sequence[bool | int]]],
-    control: tuple[Sequence[float], Sequence[bool | int]],
+    arms: Mapping[str, tuple[npt.ArrayLike, npt.ArrayLike]],
+    control: tuple[npt.ArrayLike, npt.ArrayLike],
     *,
     horizon: float,
     control_label: str = "control",
@@ -240,10 +241,10 @@ def compare_survival_to_control(
 
 def combination_survival_interaction(
     *,
-    control: tuple[Sequence[float], Sequence[bool | int]],
-    first: tuple[Sequence[float], Sequence[bool | int]],
-    second: tuple[Sequence[float], Sequence[bool | int]],
-    combination: tuple[Sequence[float], Sequence[bool | int]],
+    control: tuple[npt.ArrayLike, npt.ArrayLike],
+    first: tuple[npt.ArrayLike, npt.ArrayLike],
+    second: tuple[npt.ArrayLike, npt.ArrayLike],
+    combination: tuple[npt.ArrayLike, npt.ArrayLike],
     horizon: float,
     names: tuple[str, str] = ("A", "B"),
     confidence_level: float = 0.95,
@@ -290,6 +291,160 @@ def combination_survival_interaction(
     )
 
 
-def _censored(times: Sequence[float], events: Sequence[bool | int]) -> CensoredData:
+def _censored(times: npt.ArrayLike, events: npt.ArrayLike) -> CensoredData:
     time, event = _validated(times, events)
     return CensoredData(uncensored=time[event], right=time[~event])
+
+
+def log_rank_components(
+    times: npt.ArrayLike,
+    events: npt.ArrayLike,
+    in_first_group: npt.ArrayLike,
+) -> tuple[float, float]:
+    """Return the two-sample log-rank observed-minus-expected and its variance.
+
+    ``U`` is deaths observed in the first group minus those expected under equal
+    hazards, and ``V`` its hypergeometric variance. ``U / sqrt(V)`` is the log-rank
+    z statistic. Summing ``U`` and ``V`` over strata gives the stratified test.
+    """
+    time, event = _validated(times, events)
+    group = np.asarray(in_first_group, dtype=bool)
+    if group.shape != time.shape:
+        raise ValueError("group indicator must match times")
+    observed_minus_expected = 0.0
+    variance = 0.0
+    for moment in np.unique(time[event]):
+        at_risk = time >= moment
+        risk_total = int(at_risk.sum())
+        risk_first = int((at_risk & group).sum())
+        died = (time == moment) & event
+        deaths_total = int(died.sum())
+        deaths_first = int((died & group).sum())
+        observed_minus_expected += deaths_first - deaths_total * risk_first / risk_total
+        if risk_total > 1:
+            variance += (
+                deaths_total
+                * (risk_first / risk_total)
+                * (1 - risk_first / risk_total)
+                * (risk_total - deaths_total)
+                / (risk_total - 1)
+            )
+    return observed_minus_expected, variance
+
+
+def compare_survival_to_control_stratified(
+    frame: pd.DataFrame,
+    *,
+    time_column: str,
+    event_column: str,
+    group_column: str,
+    control_label: str,
+    horizon: float,
+    strata_column: str | None = None,
+    confidence_level: float = 0.95,
+) -> RestrictedMeanSurvivalReport:
+    """Compare every arm with control, within strata such as sites or batches.
+
+    For each arm, RMST differences are computed within each stratum and combined
+    with inverse-variance weights, so differences between sites never masquerade
+    as treatment effects. Intervals use Welch-Satterthwaite t over all arm-stratum
+    cells, p-values are Holm-adjusted across arms, and the log-rank test is
+    stratified by summing observed-minus-expected deaths and variances.
+    ``arms`` in the report hold each group's unweighted mean RMST across strata,
+    for description only.
+    """
+    required = {time_column, event_column, group_column}
+    if strata_column is not None:
+        required.add(strata_column)
+    missing = required.difference(frame.columns)
+    if missing:
+        raise ValueError(f"frame is missing columns: {sorted(missing)}")
+    data = frame.dropna(subset=sorted(required)).copy()
+    data["_stratum"] = data[strata_column].astype(str) if strata_column else "all"
+    groups = [str(item) for item in data[group_column].astype(str).unique()]
+    if control_label not in groups:
+        raise ValueError(f"control group {control_label!r} not found")
+    arms = sorted(item for item in groups if item != control_label)
+    if not arms:
+        raise ValueError("at least one treatment arm is required")
+    data["_group"] = data[group_column].astype(str)
+    cells: dict[tuple[str, str], ArmSurvival] = {}
+    for (group, stratum), cell in data.groupby(["_group", "_stratum"]):
+        summary = _arm_summaries(
+            {
+                f"{group}@{stratum}": (
+                    cell[time_column].to_numpy(float),
+                    cell[event_column].to_numpy(bool),
+                )
+            },
+            horizon,
+        )
+        cells[(str(group), str(stratum))] = next(iter(summary.values()))
+    contrasts: list[SurvivalContrast] = []
+    for arm in arms:
+        strata = sorted(
+            stratum
+            for group, stratum in cells
+            if group == arm and (control_label, stratum) in cells
+        )
+        if not strata:
+            raise ValueError(f"arm {arm!r} shares no stratum with control")
+        precision = {
+            stratum: 1
+            / (
+                cells[(arm, stratum)].standard_error ** 2
+                + cells[(control_label, stratum)].standard_error ** 2
+            )
+            for stratum in strata
+        }
+        total = sum(precision.values())
+        weights: dict[str, float] = {}
+        lookup: dict[str, ArmSurvival] = {}
+        for stratum in strata:
+            share = precision[stratum] / total
+            weights[f"{arm}@{stratum}"] = share
+            weights[f"{control_label}@{stratum}"] = -share
+            lookup[f"{arm}@{stratum}"] = cells[(arm, stratum)]
+            lookup[f"{control_label}@{stratum}"] = cells[(control_label, stratum)]
+        contrast = _contrast(f"{arm} - {control_label}", weights, lookup, confidence_level)
+        observed_minus_expected = variance = 0.0
+        for stratum in strata:
+            subset = data[(data["_stratum"] == stratum) & data["_group"].isin([arm, control_label])]
+            u, v = log_rank_components(
+                subset[time_column].to_numpy(float),
+                subset[event_column].to_numpy(bool),
+                (subset["_group"] == arm).to_numpy(),
+            )
+            observed_minus_expected += u
+            variance += v
+        log_rank_p = (
+            float(2 * norm.sf(abs(observed_minus_expected) / sqrt(variance)))
+            if variance > 0
+            else 1.0
+        )
+        contrasts.append(contrast.model_copy(update={"log_rank_p_value": log_rank_p}))
+    adjusted = holm_adjust(tuple(item.p_value for item in contrasts))
+    arm_summaries = []
+    for group in [*arms, control_label]:
+        members = [cell for (name, _), cell in cells.items() if name == group]
+        arm_summaries.append(
+            ArmSurvival(
+                arm=group,
+                subjects=sum(cell.subjects for cell in members),
+                deaths=sum(cell.deaths for cell in members),
+                restricted_mean=float(np.mean([cell.restricted_mean for cell in members])),
+                standard_error=float(
+                    sqrt(sum(cell.standard_error**2 for cell in members)) / len(members)
+                ),
+            )
+        )
+    return RestrictedMeanSurvivalReport(
+        horizon=horizon,
+        confidence_level=confidence_level,
+        arms=tuple(arm_summaries),
+        contrasts=tuple(
+            item.model_copy(update={"adjusted_p_value": value})
+            for item, value in zip(contrasts, adjusted, strict=True)
+        ),
+        multiplicity_method="holm",
+    )

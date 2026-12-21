@@ -24,6 +24,7 @@ nav:
       - Quality control: phase-1-qc.md
       - Data model: data-model.md
   - Public-data analyses:
+      - ITP lifespan reanalysis: itp-lifespan-reanalysis.md
       - Shared-control concordance reanalysis: gse131754-concordance-reanalysis.md
       - GSE131754 pathway benchmark: gse131754-genomic-benchmark.md
       - Dog Aging Project audit: dap-audit-case-study.md
