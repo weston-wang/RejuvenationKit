@@ -103,6 +103,13 @@ from rejuvenatekit.longitudinal import (
     complete_visit_vectors,
     extract_visit_aligned_values,
 )
+from rejuvenatekit.many_to_one import (
+    ArmComparison,
+    ManyToOneResult,
+    SharedControlAllocation,
+    compare_arms_to_control,
+    recommend_shared_control_allocation,
+)
 from rejuvenatekit.profiling import (
     AttritionBias,
     DifferentialAttrition,
@@ -202,6 +209,7 @@ from rejuvenatekit.workflow import (
 __all__ = [
     "AgeAcceleration",
     "AggregationPolicy",
+    "ArmComparison",
     "ArtifactIdentity",
     "AssignmentMechanism",
     "AttritionBias",
@@ -266,6 +274,7 @@ __all__ = [
     "LongitudinalExclusionCount",
     "LongitudinalExclusionReason",
     "LongitudinalExtraction",
+    "ManyToOneResult",
     "MissingCovariancePolicy",
     "MissingEndpointPolicy",
     "MissingEvidencePolicy",
@@ -312,6 +321,7 @@ __all__ = [
     "SequentialDetectionPoint",
     "SequentialDetectionReport",
     "SequentialTreatmentResponseDetector",
+    "SharedControlAllocation",
     "StateChannel",
     "StateChannelCoverage",
     "StateCoverage",
@@ -354,12 +364,14 @@ __all__ = [
     "clock_observations",
     "clock_table_from_biolearn",
     "clock_table_from_pyaging",
+    "compare_arms_to_control",
     "complete_visit_vectors",
     "extract_visit_aligned_values",
     "fit_trial_level",
     "individual_level_association",
     "load_rejuvenation_workflow_report",
     "predict_outcome_effect",
+    "recommend_shared_control_allocation",
     "recommend_two_by_two_design",
     "run_phase1_audit",
     "run_rejuvenation_workflow",

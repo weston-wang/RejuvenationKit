@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "rejuvenatekit"
 version = "0.4.0a1"
-description = "Engineering-grade auditing and analysis for longitudinal rejuvenation studies."
+description = "Statistical checks for small preclinical aging studies: multi-arm designs, shared controls, aging-clock endpoints, and repeated visits."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"

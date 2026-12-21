@@ -62,7 +62,7 @@ mechanistic directions visible, quantifies dependence, propagates small-sample u
 prevents an unjustified cross-pathway average from hiding disagreement. It does not demonstrate a
 coherent favorable effect in every pathway or stratum.
 
-## Why the robust policy matters
+## Why covariance shrinkage is used
 
 With only three mice per arm, raw off-diagonal bootstrap covariance is unstable. The example uses
 a recorded 35% shrinkage toward diagonal covariance and reports the resulting condition number.
