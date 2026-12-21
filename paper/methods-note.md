@@ -369,6 +369,14 @@ did little better than a gene-shuffled one. Liver responses to these interventio
 on pathway structure at gene resolution, so a network prior has nothing to exploit there. The
 test is reproduced by `paper/explorations/graph_wiener_filter.py`.
 
+A second idea also failed: a matched-filter test for repeated visits, weighting visits by
+\(\Sigma^{-1}s\) for an expected response shape \(s\). With strongly correlated visit noise (an
+AR(1) process plus an animal-level offset), even the true \(\Sigma\) gave only slightly more power
+than testing the last visit: 0.336 vs 0.314 at eight animals per arm. A misspecified template
+roughly halved power (`paper/explorations/matched_filter_longitudinal.py`). When visit noise is
+this correlated, extra visits carry little independent information. A prespecified final endpoint
+is close to optimal, and more animals are worth more than more visits.
+
 ## 5. Limitations
 
 - Simulations use Gaussian data and linear effects. Heavier tails and nonlinearity would
