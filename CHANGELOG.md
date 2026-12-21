@@ -17,6 +17,32 @@ Keep a Changelog format.
   on the scale of years or attenuated towards zero by a named factor. A programme no longer
   has to assemble five functions correctly to get the checks that decide whether its result
   means anything.
+- **Known-truth recovery of the split itself, and two findings it forced.** The validation
+  below checks the clock chain but not the decomposition, since its series contains no
+  reprogramming -- and in a real reprogramming experiment the true division between
+  dedifferentiation and retained rejuvenation is unobservable.
+  `examples/known_split_recovery.py` builds cases where it is known: real profiles, the real
+  clock, a real measured axis. Axis progress is calibrated at both endpoints on cells the
+  axis never saw (held-out iPSC clones read 0.969 to 1.077 against a definitional 1; day-0
+  replicates read 0.007 and -0.004). Two things then came out of it that the documentation
+  had wrong.
+- **Axis sampling error manufactures retained rejuvenation, in proportion to progress.**
+  Moving real controls a known distance along the full-cohort axis and decomposing against an
+  axis from a disjoint half -- the two agree at cos +0.9927 -- invents -0.25, -0.75 and
+  -1.80 retained years at s = 0.05, 0.15 and 0.40, where the truth is exactly zero. The
+  errors-in-variables correction, fed nine real replicate pairs, cuts those to -0.04, -0.11
+  and -0.26. That correction is now documented as mandatory rather than optional, and the
+  artefact is largest exactly where a successful experiment lies.
+- **An unmeasured confounder is not simply reported as retained**, which this project
+  claimed in the methods note and in the CLI's own caveat. It reaches the retained term only
+  to the extent it is orthogonal to the directions that were measured. A real
+  culture-duration direction from a study's own controls, at cos -0.200 with the
+  pluripotency axis, put 45% of its effect into retained and had the other 55% absorbed by
+  the axis -- so it biases both halves, and the retained term understates it. The claim is
+  corrected everywhere it appeared. `confounder_sensitivity` now computes that split for any
+  candidate direction from the clock, the subspace and the direction alone, before an
+  experiment runs: it predicted a retained share of 0.447 and +0.94 y per unit against an
+  observed 0.448 and +0.94 y. It turns "what if you missed a confounder?" into a figure.
 - **Known-truth validation on real arrays.** Every check above is a refusal, which leaves
   untested the question they exist to answer: does this chain find a real effect of known size?
   `datasets` pins Hannum et al. 2013 (GSE40279: 656 whole-blood arrays, ages 19-101, nine

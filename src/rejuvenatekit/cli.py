@@ -569,7 +569,10 @@ def reprogramming_report(args: argparse.Namespace) -> str:
         "  reference target state in methylation. It is not evidence about transgene",
         "  expression, karyotype or tumourigenicity.",
         "- Only directions with reference samples are projected out. A confounder nobody",
-        "  measured is still reported as retained.",
+        "  measured reaches the retained component only to the extent that it is",
+        "  orthogonal to the directions that were measured. One correlated with them is",
+        "  partly absorbed, which biases the identity component too. Checked against a",
+        "  real culture-duration direction: 45 per cent of it reached retained.",
         "- Without replicate samples the axis length is uncorrected, which attenuates axis",
         "  progress toward zero and overstates the retained component.",
     ]

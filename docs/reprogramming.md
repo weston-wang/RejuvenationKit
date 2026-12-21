@@ -700,6 +700,93 @@ not a missing one: with three donors the biological scatter alone already exceed
 design can resolve at a 10-year target, so arrays cannot rescue it and donors are the only
 remaining lever.
 
+## Does the split itself recover a known answer?
+
+The section above validates the clock chain. It says nothing about the split, because the
+series it uses contains no reprogramming. And in a real reprogramming experiment nobody
+knows the true division between dedifferentiation and retained rejuvenation, so there is
+nothing to check against. `examples/known_split_recovery.py` builds cases where there is:
+real profiles, the real Horvath clock, a real measured axis, and an answer known by
+construction.
+
+### The endpoints are known by definition
+
+In a time course the established iPSC clones are fully reprogrammed, so axis progress must
+read one for them and zero for a day-0 replicate. Measuring that on the samples the axis
+was built from would be circular, so the axis is built from one clone (p1) and tested on
+the others.
+
+| Sample | What it is | True progress | Estimated | Retained |
+| --- | --- | ---: | ---: | ---: |
+| p2_1 | held-out iPSC clone | 1.00 | 1.031 | +0.1 y |
+| p2_2 | held-out iPSC clone | 1.00 | 1.035 | +0.1 y |
+| p3_1 | held-out iPSC clone | 1.00 | 1.038 | +0.1 y |
+| p3_3 | held-out iPSC clone | 1.00 | 0.969 | −0.1 y |
+| 201B7 | established reference iPSC line | 1.00 | 1.077 | +0.3 y |
+| Day0_1 | a day-0 replicate | 0.00 | 0.007 | +0.5 y |
+| Day0_3 | a day-0 replicate | 0.00 | −0.004 | −1.8 y |
+| H9_1 | ES cells, never a fibroblast | — | 0.994 | +0.5 y |
+
+Progress is calibrated at both ends within 8% on cells the axis never saw, and the retained
+term is within a third of a year at the reprogrammed end, which is what it must be: a fully
+reprogrammed cell's clock change is entirely axis-attributable. H9 reading 0.994 is a
+useful aside — the axis endpoint describes pluripotency, not the route taken to it. The
+day-0 retained figures are the floor this makes: −1.8 y between two replicates of the same
+starting population is noise, and no in vitro contrast smaller than that means anything.
+
+### Axis error manufactures retained rejuvenation
+
+Real control fibroblasts are moved a known fraction along the axis measured from every
+reference array, then decomposed against an axis measured from a disjoint half. The true
+retained effect is exactly zero in every row, so anything that appears is manufactured.
+
+| Planted progress | Estimated | Retained | Retained, noise-corrected |
+| ---: | ---: | ---: | ---: |
+| 0.05 | 0.049 | −0.25 y | −0.04 y |
+| 0.15 | 0.147 | −0.75 y | −0.11 y |
+| 0.40 | 0.392 | −1.80 y | −0.26 y |
+
+The two axes agree at cos = +0.9927. That 0.7% disagreement is enough to invent 1.8 years
+of retained rejuvenation at s = 0.40, and the invention grows in proportion to progress —
+exactly where a successful experiment lives. **This is the method's largest single
+vulnerability**, and the reason the errors-in-variables correction is not optional: with
+nine real replicate pairs it removes seven eighths of the artefact. Read against Gill's
+continuous arm, where s = 0.164, the same geometry accounts for under a year of the −5.2 y
+retained — but a study at s = 0.5 with no replicates should not report a retained figure
+at all.
+
+### An unmeasured confounder is not simply reported as retained
+
+The claim made earlier in this page, and in every version of the CLI caveat before this
+check, was that a confounder nobody measured still shows up as retained. That is only true
+for a confounder orthogonal to the directions that *were* measured.
+
+A culture-duration direction taken from the study's own controls (13 against 15 days) sits
+at cos = −0.200 with the pluripotency axis. Planted on top of s = 0.15 and withheld from
+the subspace, it is worth +2.10 y on its own, and **45% of it reaches the retained term**.
+The other 55% is absorbed by the axis, which moves the identity term from −16.97 y to
+−15.81 y. So an unmeasured confounder biases *both* halves, and the retained term
+understates it. Told about the direction, the subspace removes it exactly: retained returns
+to 0.00 y.
+
+That split is not a surprise once stated, and it is computable before any experiment runs:
+
+```python
+from rejuvenatekit.reprogramming import confounder_sensitivity
+
+sensitivity = confounder_sensitivity(
+    clock, subspace, candidate_direction, reference_profile=a_control
+)
+sensitivity.retained_share  # 0.447
+sensitivity.retained_years_per_unit  # +0.94 y
+```
+
+Predicted retained share 0.447 against an observed 0.448; predicted +0.94 y against an
+observed +0.94 y. Nothing about the treated samples enters, so it answers the reviewer's
+question — what could an unmeasured confounder do to this number? — with a figure rather
+than a disclaimer. A direction worth ten years that is two thirds absorbed still puts three
+years into the headline.
+
 ## Does any of this find a real effect?
 
 Everything downstream of a clock was checked against public reprogramming series. The clock

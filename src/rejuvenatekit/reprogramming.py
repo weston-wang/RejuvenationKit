@@ -57,6 +57,7 @@ __all__ = [
     "ClockExposure",
     "ClockFunction",
     "CompositionSubspaceFit",
+    "ConfounderSensitivity",
     "ControlSubspaceFit",
     "DedifferentiationAxis",
     "IdentitySubspace",
@@ -71,6 +72,7 @@ __all__ = [
     "borrowed_axis_bias",
     "clock_exposure",
     "composition_subspace",
+    "confounder_sensitivity",
     "contrasts_from_frame",
     "contrasts_from_frame_subspace",
     "control_subspace",
@@ -1514,6 +1516,113 @@ def decompose_contrast_counterfactual(
         condition_number=subspace.condition_number,
         shared_cpgs=len(shared),
         clipped_values=outside,
+    )
+
+
+class ConfounderSensitivity(BaseModel):
+    """How a direction the subspace does not contain would split if it were present.
+
+    The usual claim about this decomposition is that a confounder nobody measured is
+    reported as retained. That holds only for a direction orthogonal to the measured
+    ones. A confounder correlated with them is partly absorbed by the identity term, so
+    it biases *both* halves: the identity term moves by its projection, and only the
+    remainder reaches the retained term.
+
+    ``retained_share`` is the fraction of the direction's clock effect that would reach
+    the retained term, and ``retained_years_per_unit`` puts it in years at a reference
+    operating point. Use it to answer a reviewer who asks what an unmeasured confounder
+    could do: a direction worth ten years, two thirds absorbed by the axis, still puts
+    three years into the number being reported.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str
+    clock: str = Field(min_length=1)
+    subspace: str = Field(min_length=1)
+    shared_cpgs: int = Field(ge=2)
+    linear_effect: float
+    identity_share: float
+    retained_share: float
+    cosines: tuple[tuple[str, float], ...]
+    identity_years_per_unit: float | None = None
+    retained_years_per_unit: float | None = None
+
+    @model_validator(mode="after")
+    def validate_shares(self) -> ConfounderSensitivity:
+        """Require the two shares to account for the whole effect."""
+        if not np.isclose(self.identity_share + self.retained_share, 1.0, atol=1e-9):
+            raise ValueError("the identity and retained shares must sum to one")
+        return self
+
+    @property
+    def absorbed_by_the_subspace(self) -> bool:
+        """Whether the subspace would hide most of this direction's effect."""
+        return self.identity_share > 0.5
+
+
+def confounder_sensitivity(
+    clock: LinearClock,
+    subspace: IdentitySubspace,
+    direction: pd.Series,
+    *,
+    name: str = "candidate confounder",
+    reference_profile: pd.Series | None = None,
+) -> ConfounderSensitivity:
+    """Split a candidate confounder's clock effect the way a contrast would be split.
+
+    ``direction`` is one unit of the confounder, as a CpG-indexed series -- the
+    difference between two states, on the same scale as the profiles. Supply
+    ``reference_profile`` to get the split in years as well as on the linear scale; the
+    transform is nonlinear, so years depend on where the clock is reading.
+
+    Nothing about the treated samples enters this: it is a property of the clock, the
+    subspace and the direction, so it can be computed before an experiment runs.
+    """
+    shared = _shared_cpgs(
+        direction.index, _ordered_intersection(clock.cpgs, subspace.cpgs), "shared"
+    )
+    weights = clock.weights(shared)
+    matrix = subspace.matrix(shared)
+    vector = direction.loc[list(shared)].to_numpy(dtype=np.float64)
+    gram = np.asarray(subspace.gram, dtype=np.float64)
+    coordinates = np.linalg.solve(gram, matrix.T @ vector)
+    projected = matrix @ coordinates
+    total = float(vector @ weights)
+    if total == 0.0:
+        raise ValueError(
+            f"the direction has no effect on {clock.name!r}: there is nothing to split"
+        )
+    identity = float(projected @ weights)
+    identity_share = identity / total
+    cosines = tuple(
+        (
+            name_of_direction,
+            float(column @ vector / np.sqrt(float(column @ column) * float(vector @ vector))),
+        )
+        for name_of_direction, column in zip(subspace.direction_names, matrix.T, strict=True)
+    )
+    identity_years: float | None = None
+    retained_years: float | None = None
+    if reference_profile is not None:
+        base = reference_profile.loc[list(shared)].to_numpy(dtype=np.float64)
+        start = float(base @ weights) + clock.intercept
+        at_identity = float(clock.to_years(start + identity))
+        at_total = float(clock.to_years(start + total))
+        baseline = float(clock.to_years(start))
+        identity_years = at_identity - baseline
+        retained_years = at_total - at_identity
+    return ConfounderSensitivity(
+        name=name,
+        clock=clock.name,
+        subspace=subspace.name,
+        shared_cpgs=len(shared),
+        linear_effect=total,
+        identity_share=identity_share,
+        retained_share=1.0 - identity_share,
+        cosines=cosines,
+        identity_years_per_unit=identity_years,
+        retained_years_per_unit=retained_years,
     )
 
 

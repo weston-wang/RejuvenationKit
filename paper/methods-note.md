@@ -367,7 +367,58 @@ was carried as a negative control.
 This validates the clock chain, not the identity decomposition: no reprogramming takes place, so
 the identity term only removes composition. The axis machinery was validated separately in §2.12.
 
-### 2.17 In vivo partial reprogramming
+### 2.17 Known-truth recovery of the split itself
+
+Section 2.16 validates the clock chain but says nothing about the decomposition, because the
+series it uses contains no reprogramming; and in a real reprogramming experiment the true
+division between dedifferentiation and retained rejuvenation is unobservable. We therefore
+constructed cases in which it is known, on real profiles with the real clock and a real
+measured axis.
+
+**Endpoints.** In Ohnuki's time course the established iPSC clones are fully reprogrammed by
+definition, so \(s\) must equal one for them and zero for a day-0 replicate. Building the axis
+from one clone (p1) and testing on the others makes this non-circular. Held-out clones returned
+\(s\) of 0.969 to 1.077 with retained terms of \(-0.1\) to \(+0.3\) y; day-0 replicates returned
+0.007 and \(-0.004\). H9 embryonic stem cells, which were never fibroblasts, returned 0.994,
+confirming that the axis endpoint describes pluripotency rather than the route to it. The
+retained figures between day-0 replicates, up to 1.8 y, set the in vitro noise floor for this
+series.
+
+**Axis estimation error manufactures retained rejuvenation.** Control fibroblasts were moved a
+known fraction along the axis measured from every reference array and decomposed against an axis
+measured from a disjoint half (\(\cos = +0.9927\)), so the true retained effect is exactly zero.
+
+**Table 11g. Retained years manufactured by a 0.7% axis disagreement.**
+
+| Planted \(s\) | Estimated \(s\) | Retained | Retained, with the \(\sigma^2 C^\top C\) correction |
+|---:|---:|---:|---:|
+| 0.05 | 0.049 | −0.25 y | −0.04 y |
+| 0.15 | 0.147 | −0.75 y | −0.11 y |
+| 0.40 | 0.392 | −1.80 y | −0.26 y |
+
+The artefact grows in proportion to progress, which is to say it is largest exactly where a
+successful experiment lies, and nine real replicate pairs remove seven eighths of it. This is
+the strongest argument for treating the errors-in-variables correction of §2.4 as mandatory
+rather than optional, and for not reporting a retained figure at high progress without
+replicates.
+
+**An unmeasured confounder is not simply reported as retained.** The claim that a confounder
+without reference samples still appears in the retained term holds only for a direction
+orthogonal to those that were measured. A culture-duration direction taken from the study's own
+controls (\(\cos = -0.200\) with the pluripotency axis), planted on top of \(s = 0.15\) and
+withheld from the subspace, was worth \(+2.10\) y on its own, of which 45% reached the retained
+term; the remaining 55% was absorbed by the axis, moving the identity term from \(-16.97\) to
+\(-15.81\) y. An unmeasured confounder therefore biases both halves, and the retained term
+understates it. Supplying the direction removed it exactly (retained \(0.00\) y).
+
+That split is a property of the clock, the subspace and the candidate direction alone, so it can
+be computed before an experiment: for a direction \(c\), the identity-attributable share is
+\(w^\top U G^{-1} U^\top c / w^\top c\). ``confounder_sensitivity`` returns it, and predicted a
+retained share of 0.447 and \(+0.94\) y per unit against observed values of 0.448 and
+\(+0.94\) y. It answers the question an unmeasured confounder raises with a figure rather than a
+disclaimer.
+
+### 2.18 In vivo partial reprogramming
 
 Browder et al. (2022) induced OSK in 4F mice for 1, 7 and 10 months (GEO GSE190665; 168
 mammalian-array profiles, six tissues, 95 untreated and 73 induced arrays). A clock was fitted per
@@ -377,7 +428,7 @@ subspace built by §2.10's composition route. Age matching is load-bearing: the 
 0.25 y and 1.75-2.25 y, so a contrast against its mean reads chronological age rather than
 treatment.
 
-### 2.18 Independent verification
+### 2.19 Independent verification
 
 Random-effects fusion, Welch degrees of freedom, Holm and Benjamini–Hochberg adjustment, OLS with
 classical and HC3 covariance, the Kalman filter and RTS smoother, and the stratified log-rank test
@@ -745,7 +796,12 @@ the one to report, and the gap between it and the in-sample estimate should be r
 - Lifespan comparisons and randomized longitudinal effects resample whole cages, but the
   combination-interaction analyses still treat animals as independent.
 - The reprogramming decomposition can only project out directions with their own reference
-  transitions: a confounder nobody measured is still reported as retained. Clocks with no
+  transitions. A confounder nobody measured reaches the retained term only to the extent
+  that it is orthogonal to the directions that were measured; one correlated with them is
+  partly absorbed by the identity term, which biases both halves. Measured against a real
+  culture-duration direction (\(\cos = -0.200\) with the pluripotency axis), 45% of its
+  effect reached the retained term and 55% was absorbed (§2.17). ``confounder_sensitivity``
+  computes that split in advance for any candidate direction. Clocks with no
   weight vector are handled by the counterfactual route, which assumes instead that the clock
   reads counterfactual profiles sensibly; values outside the unit interval are clipped and
   counted rather than trusted. Low axis progress is evidence about methylation only, not about transgene expression,
@@ -770,7 +826,7 @@ the one to report, and the gap between it and the in-sample estimate should be r
   - `rejuvenatekit.reprogramming` and `rejuvenatekit.datasets.reprogramming` (§2.10, §2.11, §2.12).
 - Reproduction: `paper/reproduce.py`;
   `examples/reprogramming_identity_adjusted.py` for §2.11, which streams both GEO matrices and
-  verifies their checksums; `examples/reprogramming_axis_transfer.py` for §2.12; and `examples/fitted_clock_resolution.py` for §2.13 and `examples/clock_calibration_error.py` for §2.15 and `examples/attenuation_correction.py` for §2.14; and `examples/age_shift_positive_control.py` for §2.16, which streams GSE40279 and GSE35069 and verifies their checksums.
+  verifies their checksums; `examples/reprogramming_axis_transfer.py` for §2.12; and `examples/fitted_clock_resolution.py` for §2.13 and `examples/clock_calibration_error.py` for §2.15 and `examples/attenuation_correction.py` for §2.14; and `examples/age_shift_positive_control.py` for §2.16 and `examples/known_split_recovery.py` for §2.17, which stream their series from GEO and verify their checksums.
 - Public data: GEO GSE165178 and GSE165179 (Gill et al. 2022) and GSE54848 (Ohnuki et al. 2014),
   each pinned by SHA-256 in the adapters.
 

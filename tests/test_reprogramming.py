@@ -1544,3 +1544,99 @@ def test_series_matrix_adapter_finds_a_header_of_unknown_length(tmp_path, monkey
     assert list(frame.columns) == ["GSM1", "GSM2"]
     assert list(frame.index) == ["cg00000001", "cg00000004"]
     assert frame.loc["cg00000004", "GSM2"] == pytest.approx(0.7)
+
+
+def test_confounder_sensitivity_predicts_how_a_hidden_direction_would_split() -> None:
+    """The predicted split must match what decomposing such a contrast actually does."""
+    from rejuvenatekit.reprogramming import confounder_sensitivity
+
+    random = np.random.default_rng(811)
+    cpgs = [f"cg{index:08d}" for index in range(120)]
+    origin = random.uniform(0.3, 0.7, len(cpgs))
+    axis = random.normal(0, 0.05, len(cpgs))
+    # A confounder deliberately correlated with the axis, so it cannot simply pass through.
+    confounder = 0.4 * axis + 0.6 * random.normal(0, 0.05, len(cpgs))
+    frame = pd.DataFrame(
+        {
+            "origin": origin,
+            "target": origin + axis,
+            "control": origin + random.normal(0, 0.002, len(cpgs)),
+        },
+        index=cpgs,
+    )
+    clock = LinearClock(
+        name="clock",
+        coefficients=tuple(zip(cpgs, random.normal(0, 0.3, len(cpgs)), strict=True)),
+        intercept=0.0,
+    )
+    subspace = identity_subspace(
+        frame,
+        directions=[{"name": "axis", "origin": ["origin"], "target": ["target"]}],
+        cpgs=cpgs,
+        name="axis only",
+    )
+    sensitivity = confounder_sensitivity(
+        clock,
+        subspace,
+        pd.Series(confounder, index=cpgs),
+        name="hidden direction",
+        reference_profile=frame["control"],
+    )
+    assert sensitivity.shared_cpgs == len(cpgs)
+    assert sensitivity.identity_share + sensitivity.retained_share == pytest.approx(1.0)
+    assert abs(dict(sensitivity.cosines)["axis"]) > 0.2
+
+    # Decompose a contrast that is nothing but one unit of the confounder, and check the
+    # prediction against it. The split is a property of the geometry, so it must be exact.
+    contrast = decompose_contrast_subspace(
+        clock,
+        subspace,
+        control=frame["control"],
+        treated=frame["control"] + pd.Series(confounder, index=cpgs),
+        label="one",
+        unit="one",
+    )
+    assert contrast.retained_years == pytest.approx(sensitivity.retained_years_per_unit, abs=1e-9)
+    assert contrast.identity_years == pytest.approx(sensitivity.identity_years_per_unit, abs=1e-9)
+    # Scaling the confounder scales the years but not the shares, which is what makes the
+    # shares usable before an experiment, when the size of the confounder is unknown.
+    doubled = confounder_sensitivity(
+        clock, subspace, pd.Series(2.0 * confounder, index=cpgs), name="twice"
+    )
+    assert doubled.retained_share == pytest.approx(sensitivity.retained_share)
+    assert doubled.linear_effect == pytest.approx(2.0 * sensitivity.linear_effect)
+
+
+def test_confounder_sensitivity_passes_an_orthogonal_direction_straight_through() -> None:
+    from rejuvenatekit.reprogramming import confounder_sensitivity
+
+    random = np.random.default_rng(821)
+    cpgs = [f"cg{index:08d}" for index in range(80)]
+    origin = random.uniform(0.3, 0.7, len(cpgs))
+    axis = random.normal(0, 0.05, len(cpgs))
+    other = random.normal(0, 0.05, len(cpgs))
+    orthogonal = other - axis * float(other @ axis) / float(axis @ axis)
+    frame = pd.DataFrame({"origin": origin, "target": origin + axis}, index=cpgs)
+    clock = LinearClock(
+        name="clock",
+        coefficients=tuple(zip(cpgs, random.normal(0, 0.3, len(cpgs)), strict=True)),
+        intercept=0.0,
+    )
+    subspace = identity_subspace(
+        frame,
+        directions=[{"name": "axis", "origin": ["origin"], "target": ["target"]}],
+        cpgs=cpgs,
+        name="axis only",
+    )
+    sensitivity = confounder_sensitivity(
+        clock, subspace, pd.Series(orthogonal, index=cpgs), name="orthogonal"
+    )
+    # This is the case the documentation's claim is true in, and only this case.
+    assert sensitivity.retained_share == pytest.approx(1.0)
+    assert not sensitivity.absorbed_by_the_subspace
+    with pytest.raises(ValueError, match="nothing to split"):
+        confounder_sensitivity(
+            clock, subspace, pd.Series(np.zeros(len(cpgs)), index=cpgs), name="nothing"
+        )
+    with pytest.raises(ValueError, match="shares must sum to one"):
+        sensitivity.model_copy(update={"identity_share": 0.4}).validate_shares()
