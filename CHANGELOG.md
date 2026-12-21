@@ -5,6 +5,8 @@ Keep a Changelog format.
 
 ## [Unreleased]
 
+## [0.5.0a1] - 2026-12-21
+
 ### Added
 
 - **Command line.** `rejuvenatekit lifespan data.csv ...` writes a Markdown report: RMST

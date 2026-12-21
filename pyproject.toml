@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "rejuvenatekit"
-version = "0.4.0a1"
+version = "0.5.0a1"
 description = "Statistical checks for small preclinical aging studies: multi-arm designs, shared controls, aging-clock endpoints, and repeated visits."
 readme = "README.md"
 requires-python = ">=3.11"
