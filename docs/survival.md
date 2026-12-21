@@ -63,16 +63,16 @@ keeps most of the information while every arm is still observed.
 
 ## Small-sample accuracy
 
-The textbook RMST variance divides by n. With 10 animals, its 95% normal intervals covered 88% of
-simulated truths. RMST variances are therefore multiplied by n/(n−1), and contrasts use
-Welch–Satterthwaite t intervals. In simulation with Weibull lifetimes and uniform censoring, the
-results were:
+The textbook RMST variance divides by n. RMST variances are therefore multiplied by n/(n−1), and
+contrasts use Welch–Satterthwaite t intervals. Coverage of 95% intervals for the difference
+between two arms was measured over about 3,000 simulated studies per size, with Weibull lifetimes
+and uniform censoring (`paper/reproduce.py`, table 8):
 
-| Animals per arm | Textbook z interval | Corrected t interval |
+| Animals per arm | Textbook normal interval | Corrected t interval |
 |---:|---:|---:|
-| 10 | 91% | 94–96% |
-| 15 | 92% | 94% |
-| 20 | 94% | 96% |
+| 10 | 91.4% | 95.2% |
+| 15 | 93.4% | 95.3% |
+| 20 | 92.7% | 94.2% |
 
 The 2 x 2 interaction interval covered 95% at 15 and 25 animals per arm.
 

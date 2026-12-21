@@ -30,4 +30,6 @@ def test_methods_note_tables_regenerate_in_quick_mode(tmp_path: Path) -> None:
         "table4_shared_control_concordance.csv",
         "table5_age_acceleration_leakage.csv",
         "table6_surrogate_precision.csv",
+        "table8_rmst_interval_coverage.csv",
+        "table9_staged_design_variances.csv",
     ]

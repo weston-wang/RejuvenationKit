@@ -132,7 +132,7 @@ not only by a hazard ratio. Interventions that act late, or whose curves converg
 proportional-hazards assumption behind a single hazard ratio. Restricted mean survival time is in
 days, and its 2 x 2 interaction answers directly whether a combination added more lifespan than
 its parts. Stratify by site or batch with `compare_survival_to_control_stratified`: in the ITP's C2011 cohort, male control lifespan differed by about 125 days between sites ([ITP reanalysis](itp-lifespan-reanalysis.md)). With 10–15 animals per arm, use the corrected t intervals in `survival`: textbook
-normal intervals covered 91–92% at nominal 95% ([lifespan and survival](survival.md)).
+normal intervals covered 91–93% at nominal 95% ([lifespan and survival](survival.md)).
 
 ## 9. Staged programs: repeat a single agent, not the control
 
