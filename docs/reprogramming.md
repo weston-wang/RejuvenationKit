@@ -297,8 +297,12 @@ from rejuvenatekit.reprogramming import (
 neural = CallableClock(name="AltumAge", cpgs=tuple(model_cpgs), predict=model.predict)
 contrasts = [
     decompose_contrast_counterfactual(
-        neural, subspace, control=profiles[pair["control"]], treated=profiles[pair["treated"]],
-        label=pair["treated"], unit=pair["unit"],
+        neural,
+        subspace,
+        control=profiles[pair["control"]],
+        treated=profiles[pair["treated"]],
+        label=pair["treated"],
+        unit=pair["unit"],
     )
     for pair in pairs
 ]
