@@ -94,6 +94,7 @@ Clock values can come straight from biolearn or pyaging; see
 |---|---|---|
 | `treatment_effect` | Randomized longitudinal treatment effects: permutation tests within strata, Welch intervals, Holm across visits | Simulation-calibrated; Welch and Holm cross-checked |
 | `combinations` | Factorial and combination-therapy analysis and 2 x 2 design planning | OLS and HC3 cross-checked; planner simulation-checked |
+| `many_to_one` | Several arms against one shared control (Dunnett) and control-group allocation | Wraps `scipy.stats.dunnett`; familywise error simulation-checked |
 | `genomics.concordance` | Cross-intervention concordance with shared-control correction | Simulation-validated; public reanalysis |
 | `surrogates` | Trial- and individual-level surrogate evaluation | Simulation-validated |
 | `clocks` | biolearn and pyaging adapters; leakage-safe age acceleration | Tested against a real biolearn clock |
