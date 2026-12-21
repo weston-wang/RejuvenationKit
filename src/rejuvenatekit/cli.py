@@ -342,10 +342,11 @@ def reprogramming_report(args: argparse.Namespace) -> str:
         if len(shared) < 2:
             lines += [f"## {clock.name}", "", "Fewer than two of its CpGs are in the matrix.", ""]
             continue
+        retained = frozenset(shared)
         fitted = clock.model_copy(
             update={
                 "coefficients": tuple(
-                    (cpg, weight) for cpg, weight in clock.coefficients if cpg in set(shared)
+                    (cpg, weight) for cpg, weight in clock.coefficients if cpg in retained
                 )
             }
         )

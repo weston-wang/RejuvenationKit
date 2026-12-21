@@ -241,6 +241,16 @@ class DedifferentiationAxis(BaseModel):
         return np.asarray([lookup[item] for item in cpgs], dtype=np.float64)
 
 
+def _ordered_intersection(wanted: Sequence[str], offered: Sequence[str]) -> list[str]:
+    """``wanted``'s members that ``offered`` also carries, in ``wanted``'s order.
+
+    The membership set is built once rather than per item: at array scale the naive
+    comprehension is quadratic and dominates a decomposition's whole running time.
+    """
+    available = frozenset(offered)
+    return [item for item in wanted if item in available]
+
+
 def _shared_cpgs(
     available: pd.Index,
     wanted: Sequence[str],
@@ -248,7 +258,8 @@ def _shared_cpgs(
     *,
     minimum: int = 2,
 ) -> tuple[str, ...]:
-    present = [item for item in wanted if item in set(available)]
+    offered = set(available)
+    present = [item for item in wanted if item in offered]
     if len(present) < minimum:
         raise ValueError(
             f"only {len(present)} {role} CpGs are present in the methylation frame; "
@@ -390,7 +401,8 @@ def axis_agreement(
     ratio near 1 means the clock-exposure diagnostic is a property of the clock rather
     than of the dataset it was measured in, and can be quoted once per clock.
     """
-    shared = [cpg for cpg in native.cpgs if cpg in set(substitute.cpgs)]
+    offered = set(substitute.cpgs)
+    shared = [cpg for cpg in native.cpgs if cpg in offered]
     if len(shared) < 2:
         raise ValueError("the axes share fewer than two CpGs")
     first = native.restricted(shared)
@@ -593,8 +605,8 @@ def decompose_contrast(
     sit at similar predicted ages.
     """
     shared = _shared_cpgs(
-        pd.Index([item for item in control.index if item in set(treated.index)]),
-        [item for item in clock.cpgs if item in set(axis.cpgs)],
+        control.index.intersection(treated.index),
+        _ordered_intersection(clock.cpgs, axis.cpgs),
         "shared",
     )
     weights = clock.weights(shared)
@@ -1381,8 +1393,8 @@ def decompose_contrast_subspace(
     directions the total is stable but its division between them is not.
     """
     shared = _shared_cpgs(
-        pd.Index([item for item in control.index if item in set(treated.index)]),
-        [item for item in clock.cpgs if item in set(subspace.cpgs)],
+        control.index.intersection(treated.index),
+        _ordered_intersection(clock.cpgs, subspace.cpgs),
         "shared",
     )
     weights = clock.weights(shared)
@@ -1454,8 +1466,8 @@ def decompose_contrast_counterfactual(
     directions one at a time, so they sum exactly to ``identity_years``.
     """
     shared = _shared_cpgs(
-        pd.Index([item for item in control.index if item in set(treated.index)]),
-        [item for item in clock.cpgs if item in set(subspace.cpgs)],
+        control.index.intersection(treated.index),
+        _ordered_intersection(clock.cpgs, subspace.cpgs),
         "shared",
     )
     matrix = subspace.matrix(shared)

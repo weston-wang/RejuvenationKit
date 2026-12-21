@@ -207,13 +207,123 @@ What the in vivo case changes, and what it does not:
   available. The two tools built for exactly this are `control_subspace`, which takes the
   directions the untreated animals themselves move along, and `composition_subspace`,
   which takes cell-type reference profiles where a panel exists for the tissue.
-- **Clock coefficients must be supplied.** RejuvenateKit ships none, for mouse no more
-  than for human: the mammalian clocks' weights belong to their authors. Pass them to
-  `LinearClock` the same way, or run the whole thing through
-  `rejuvenatekit reprogramming` with a coefficient CSV.
+- **Clock coefficients must be supplied, or fitted.** RejuvenateKit ships none, for mouse
+  no more than for human: the mammalian clocks' weights belong to their authors. Pass them
+  to `LinearClock` the same way, or run the whole thing through
+  `rejuvenatekit reprogramming` with a coefficient CSV. Where no published clock covers
+  the platform and tissue at all, `fit_clock` fits one from the untreated animals — see
+  below, including why the one it fits here cannot carry the study.
 - **Induction duration is in months, not days**, and the dose-duration arms here (1, 7 and
   10 months) are what `recommend_induction_window` is for. A window measured in culture
   does not transfer to an animal, and nothing in this package pretends otherwise.
+
+## Fitting a clock, and asking what it can resolve
+
+A borrowed clock is worse than none, because its errors look like biology. For a mouse
+tissue on the mammalian array there may be no clock to borrow, so `clock_fitting` fits
+one: ridge regression on beta values, with the evaluation doing the real work.
+
+```python
+from rejuvenatekit import clock_resolution, fit_clock
+
+fitted = fit_clock(
+    profiles,
+    ages=dict(zip(reference["column"], reference["age"])),
+    groups=dict(zip(reference["column"], reference["animal"])),
+    name="kidney ridge clock",
+)
+print(fitted.cross_validated_error, fitted.naive_error, fitted.beats_the_mean)
+```
+
+Three constraints are not optional. Folds are formed over **individuals**, never arrays,
+because two arrays from one animal on opposite sides of a split let the clock recognise
+the animal rather than its age. The penalty is chosen by an **inner** split of each
+training fold, so the reported error includes the cost of choosing it. And only
+**reference** samples are passed: a clock that has seen the intervention cannot judge it.
+The error that comes back is therefore what the clock would do on an animal it has never
+seen, which is the only number worth quoting once its predictions are an experiment's
+outcome.
+
+Fitted on the 95 untreated arrays of GSE190665, per tissue, that number looks good:
+held-out mean absolute error 0.18 y (kidney) to 0.41 y (lung) against a mean-only 0.58 to
+0.71 y, correlation +0.77 to +0.94.
+
+It is almost entirely an artefact of the design.
+
+### The noise floor inside the window that matters
+
+The series holds animals at 0.25 y and animals at 1.75–2.25 y. A clock evaluated across
+that whole range is being asked to tell a young mouse from an old one, which the crudest
+possible predictor does. An intervention study lives inside the old band alone. So the
+question is not the clock's error over its training range but its **resolution inside the
+window the experiment occupies** — and that is a signal-to-noise statement, not a fit
+statistic.
+
+```python
+resolution = clock_resolution(fitted, window=(1.0, 3.0))
+print(resolution.acceleration_sd, resolution.chronological_spread)
+print(resolution.resolves_the_window)
+print(resolution.detectable_effect(units=5))
+```
+
+`acceleration_sd` is the spread of held-out age acceleration among the reference animals
+in the window. It is the noise floor. `chronological_spread` is how far their true ages
+actually spread. When the first exceeds the second the clock cannot order those animals
+by age at all, and a per-animal rejuvenation readout from it is not measurement.
+
+Every tissue in this series fails that test:
+
+| Tissue | n | held-out MAE | age-acceleration SD | true age spread | resolves |
+| --- | --- | --- | --- | --- | --- |
+| Kidney | 13 | 0.154 y | 0.244 y | 0.186 y | no |
+| Liver | 11 | 0.233 y | 0.275 y | 0.181 y | no |
+| Lung | 13 | 0.411 y | 0.546 y | 0.186 y | no |
+| Muscle | 12 | 0.207 y | 0.249 y | 0.181 y | no |
+| Skin | 14 | 0.338 y | 0.425 y | 0.180 y | no |
+| Spleen | 8 | 0.346 y | 0.395 y | 0.168 y | no |
+
+`detectable_effect` turns the floor into the quantity a study plan needs: the smallest
+mean shift a two-sided one-sample test would find from a given number of animals. For
+kidney, 0.80 y from 3 animals, 0.41 y from 5, 0.24 y from 10, 0.13 y from 30; for lung,
+1.78 / 0.92 / 0.54 / 0.29 y. The arms here supply 2 to 5 matched animals per tissue, and
+the effects in question are a few tenths of a year against a ~2.5 y lifespan. The design
+is short of the resolution it would need by a factor of two to five, before any question
+of whether the biology is there.
+
+### What the decomposition says anyway, and why not to believe it
+
+Run it regardless, each treated animal against the untreated 4F animals of the same
+tissue within a 0.25 y age window, projecting onto a tissue-identity `composition_subspace`:
+
+| Tissue | 1 month | 7 months | 10 months | WT+Dox control |
+| --- | --- | --- | --- | --- |
+| Kidney | −0.31 y (p 0.046) | +0.08 y (p 0.21) | +0.10 y (p 0.025) | −0.15 y (p 0.43) |
+| Liver | — | −0.21 y (p 0.052) | +0.12 y (p 0.088) | −0.11 y (p 0.11) |
+| Lung | −0.35 y (p 0.095) | −0.13 y (p 0.32) | +0.12 y (p 0.22) | +0.09 y (p 0.43) |
+| Muscle | — | −0.34 y (p 0.013) | −0.02 y (p 0.39) | +0.00 y (p 0.99) |
+| Skin | −0.20 y (p 0.46) | −0.23 y (p 0.11) | −0.47 y (p 0.031) | −0.05 y (p 0.077) |
+
+Three cells clear p < 0.05, and they disagree: kidney reads rejuvenation at one month and
+ageing at ten, muscle the reverse. The signs do not order by duration in any tissue, the
+wild-type-plus-doxycycline arm wanders over the same range as the treated arms, and every
+estimate sits below the detectable effect the resolution check already reported. This is
+what a noise floor looks like when it is mistaken for a result: with five tissues times
+three durations there are fifteen chances for a 5% test to fire, and roughly one did per
+expectation. **RejuvenateKit therefore publishes no in vivo rejuvenation estimate from
+this series.** The point of the resolution check is to reach that conclusion before the
+decomposition, not after it.
+
+Two further traps this dataset illustrates, both of which produce confident numbers:
+
+- **Contrast against the wrong control.** Comparing each treated animal to the mean of
+  *all* untreated arrays — the obvious thing — gives +0.14 y in skin to +0.43 y in kidney,
+  with p = 0.000. That pool contains the 0.25 y animals. The contrast is reading
+  chronological age, not treatment. Age-matching is not a refinement here; without it the
+  analysis measures the sampling frame.
+- **A clock fitted across two timepoints.** Correlation +0.94 against chronological age
+  means the clock found the gap between 0.25 y and 2 y, in a design where nothing sits in
+  between. Report `clock_resolution` next to `cross_validated_error`, always, and read the
+  window the study is in.
 
 ## In vivo: the confounder is composition
 

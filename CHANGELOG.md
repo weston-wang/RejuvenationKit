@@ -7,6 +7,24 @@ Keep a Changelog format.
 
 ### Added
 
+- **Clock fitting, with a resolution check.** `rejuvenatekit.clock_fitting` fits a ridge clock
+  when no published one covers the platform, species and tissue -- the mammalian array being the
+  case in point. Folds are formed over individuals rather than arrays, the penalty is chosen
+  inside each training fold, and only reference samples are seen, so the reported error is what
+  the clock would do on an unseen animal including the cost of choosing the penalty.
+  `clock_resolution` then measures the noise floor inside the band of age an intervention study
+  actually sits in: a clock fitted across a wide age range is usually reported by its error over
+  that whole range, which is dominated by the young-to-old gap and says nothing about whether the
+  clock can order the old animals among themselves. It returns the held-out age-acceleration
+  spread in the window and the smallest mean shift `detectable_effect` would find from a given
+  number of animals. Applied to GSE190665, every tissue's clock fails it -- the age-acceleration
+  spread exceeds the chronological spread of the old animals -- which is why this package reports
+  no in vivo rejuvenation estimate from that series (`docs/reprogramming.md`).
+- **Whole-array decompositions no longer rebuild a membership set per CpG.** The shared-CpG step
+  of `decompose_contrast`, `decompose_contrast_subspace`, `decompose_contrast_counterfactual` and
+  `axis_agreement` was quadratic in the number of CpGs: harmless on the few hundred CpGs of a
+  published human clock, minutes per contrast at the 12,518 probes of a mammalian-array subset.
+  A regression test holds a whole-array decomposition to a wall-clock budget.
 - **Mouse in vivo partial reprogramming.** `datasets` pins Browder et al. 2022 (GSE190665):
   168 mammalian-array profiles across wild-type controls, untreated 4F animals and 4F animals
   induced for 1, 7 and 10 months. `download_reprogramming_metadata` fetches the per-sample

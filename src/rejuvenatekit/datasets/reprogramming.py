@@ -377,7 +377,9 @@ def download_reprogramming_metadata(arm: str, *, timeout: float = 120.0) -> pd.D
 
     Returns one row per sample with its accession, its title, the matrix column it
     corresponds to, and one column per ``Sample_characteristics`` key the series uses --
-    for the mouse series, genotype, condition, duration of treatment, tissue, age and sex.
+    for the mouse series, genotype, condition, duration of treatment, age and sex, plus the
+    tissue and organism, which GEO records as the sample's source name rather than as a
+    characteristic.
 
     Annotation is fetched rather than pinned because it is small, it is what changes when
     a submitter corrects a label, and a stale copy of it is worse than no copy: a mislabelled
@@ -403,6 +405,11 @@ def download_reprogramming_metadata(arm: str, *, timeout: float = 120.0) -> pd.D
             current = {"accession": line.split("=", 1)[1].strip()}
         elif line.startswith("!Sample_title"):
             current["title"] = line.split("=", 1)[1].strip()
+        elif line.startswith("!Sample_source_name"):
+            # GEO puts the tissue here rather than in the characteristics for many series.
+            current["tissue"] = line.split("=", 1)[1].strip()
+        elif line.startswith("!Sample_organism"):
+            current["organism"] = line.split("=", 1)[1].strip()
         elif line.startswith("!Sample_characteristics"):
             value = line.split("=", 1)[1].strip()
             key, _, content = value.partition(":")

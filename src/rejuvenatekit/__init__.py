@@ -17,6 +17,12 @@ from rejuvenatekit.bridges import (
     state_report_to_endpoints,
     study_feature_endpoints,
 )
+from rejuvenatekit.clock_fitting import (
+    ClockResolution,
+    FittedClock,
+    clock_resolution,
+    fit_clock,
+)
 from rejuvenatekit.clocks import (
     AgeAcceleration,
     ClockFit,
@@ -239,6 +245,7 @@ __all__ = [
     "ChangeDetectionModel",
     "ChangeDetectionReport",
     "ClockFit",
+    "ClockResolution",
     "CohortAllocation",
     "CombinationAnalysisReport",
     "CombinationDesignDiagnostic",
@@ -270,6 +277,7 @@ __all__ = [
     "FeatureDistribution",
     "FeatureRule",
     "FeatureTreatmentEffect",
+    "FittedClock",
     "FoldCalibrationProvenance",
     "ForecastCalibrationResult",
     "FusionConfig",
@@ -385,6 +393,7 @@ __all__ = [
     "age_acceleration",
     "balanced_factorial_allocation",
     "clock_observations",
+    "clock_resolution",
     "clock_table_from_biolearn",
     "clock_table_from_pyaging",
     "combination_survival_interaction",
@@ -393,6 +402,7 @@ __all__ = [
     "compare_survival_to_control_stratified",
     "complete_visit_vectors",
     "extract_visit_aligned_values",
+    "fit_clock",
     "fit_trial_level",
     "individual_level_association",
     "interaction_contrast",

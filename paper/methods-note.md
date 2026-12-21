@@ -60,6 +60,16 @@ We also quantify how many independent trials a biomarker needs before it can be 
 trial-level surrogate endpoint. For an excellent surrogate (true R²_trial = 0.81), 40 trials give
 a 66% chance of showing R²_trial > 0.5.
 
+Applied to in vivo partial reprogramming (GSE190665, OSK induced for 1, 7 and 10 months), the
+same machinery returns no estimate, and says why: the clocks fitted per tissue on that series'
+untreated animals have a held-out age-acceleration spread of 0.24 to 0.55 years inside the band of
+age the experiment occupies, exceeding those animals' chronological spread of 0.17 to 0.19 years in
+every tissue, so the design's 2 to 5 matched animals per arm could only resolve a shift of 0.4 to
+1.8 years against effects of a few tenths. The decomposition run regardless produces three
+nominally significant cells out of fifteen, with signs that contradict each other across tissues
+and durations and a wild-type control arm scattering as widely. We argue that this resolution
+check belongs before the decomposition rather than after it.
+
 All methods are implemented, with tests, in the open-source RejuvenateKit Python package. Its core
 estimators are also tested against independent implementations in statsmodels and scipy.
 
@@ -282,7 +292,36 @@ present in both. Substituting an axis \(v\) for the native axis \(u\) rescales t
 contrast moving along \(u\) by \(\cos(u, v)\,|u| / |v|\), which is reported as a predicted
 attenuation and checked against the observed ratio across the time course.
 
-### 2.13 Independent verification
+### 2.13 Clock fitting and within-window resolution
+
+Where no published clock covers a platform, species and tissue, one is fitted by ridge
+regression on beta values, with coefficients \(w = V\,\mathrm{diag}(d_i/(d_i^2+\lambda))\,U^{\!\top} y_c\)
+from the SVD of the column-centred design. Folds are formed over individuals rather than arrays,
+the penalty is selected inside each training fold, and only reference samples enter the fit, so
+the reported error is out of sample including the choice of penalty.
+
+A clock's error over its whole training range is not what an intervention study depends on. Let
+\(\mathcal{W}\) be the band of chronological age the study occupies. Writing \(r_i = \hat a_i - a_i\)
+for the held-out age acceleration of reference individual \(i\), the within-window noise floor is
+\(\sigma_{\mathcal{W}} = \mathrm{sd}\{r_i : a_i \in \mathcal{W}\}\), compared with the
+chronological spread \(s_{\mathcal{W}} = \mathrm{sd}\{a_i : a_i \in \mathcal{W}\}\). When
+\(\sigma_{\mathcal{W}} \ge s_{\mathcal{W}}\) the clock cannot order the reference individuals in
+the window by age, which is a necessary condition for reading a per-individual effect from it. The
+smallest mean shift detectable from \(n\) individuals follows by inverting the power of a
+two-sided one-sample \(t\) test at \(\sigma_{\mathcal{W}}\), solved numerically through the
+noncentral \(t\) distribution.
+
+### 2.14 In vivo partial reprogramming
+
+Browder et al. (2022) induced OSK in 4F mice for 1, 7 and 10 months (GEO GSE190665; 168
+mammalian-array profiles, six tissues, 95 untreated and 73 induced arrays). A clock was fitted per
+tissue on untreated animals as in §2.13, and each induced animal was contrasted against the
+untreated 4F animals of the same tissue within a 0.25 y age window, projected onto a tissue-identity
+subspace built by §2.10's composition route. Age matching is load-bearing: the untreated pool spans
+0.25 y and 1.75-2.25 y, so a contrast against its mean reads chronological age rather than
+treatment.
+
+### 2.15 Independent verification
 
 Random-effects fusion, Welch degrees of freedom, Holm and Benjamini–Hochberg adjustment, OLS with
 classical and HC3 covariance, the Kalman filter and RTS smoother, and the stratified log-rank test
@@ -427,6 +466,41 @@ rapamycin-alone arm inside C2011 would have given equal precision with 720 rathe
 | Transient | Horvath skin & blood | −8.5 y | 0.006 | −0.9 y | −7.6 (−21.2, +6.1) | 10% |
 | Transient | PhenoAge | −7.0 y | −0.001 | +0.1 y | −7.1 (−53.4, +39.2) | −1% |
 
+**Table 11b. In vivo (GSE190665): what the fitted clocks can resolve among old animals.**
+
+| Tissue | Held-out MAE, full range | Within-window MAE | Age-acceleration SD | Chronological spread | Detectable shift, n = 5 |
+|---|---:|---:|---:|---:|---:|
+| Kidney | 0.178 y | 0.154 y | 0.244 y | 0.186 y | 0.41 y |
+| Liver | 0.215 y | 0.233 y | 0.275 y | 0.181 y | 0.46 y |
+| Lung | 0.413 y | 0.411 y | 0.546 y | 0.186 y | 0.92 y |
+| Muscle | 0.208 y | 0.207 y | 0.249 y | 0.181 y | 0.42 y |
+| Skin | 0.354 y | 0.338 y | 0.425 y | 0.180 y | 0.71 y |
+| Spleen | 0.317 y | 0.346 y | 0.395 y | 0.168 y | 0.67 y |
+
+Every tissue fails the necessary condition: the held-out age-acceleration spread among the old
+untreated animals exceeds their chronological spread, so those clocks cannot order the reference
+animals by age inside the window the experiment occupies. The correlations with chronological age
+over the full training range are +0.77 to +0.94, and are produced by the 1.5 y gap between the
+young and old cohorts, which no part of this design fills.
+
+**Table 11c. In vivo (GSE190665): retained years anyway, against age-matched untreated 4F animals.**
+
+| Tissue | 1 month | 7 months | 10 months | Wild-type + doxycycline |
+|---|---:|---:|---:|---:|
+| Kidney | −0.31 (p 0.046) | +0.08 (p 0.21) | +0.10 (p 0.025) | −0.15 (p 0.43) |
+| Liver | — | −0.21 (p 0.052) | +0.12 (p 0.088) | −0.11 (p 0.11) |
+| Lung | −0.35 (p 0.095) | −0.13 (p 0.32) | +0.12 (p 0.22) | +0.09 (p 0.43) |
+| Muscle | — | −0.34 (p 0.013) | −0.02 (p 0.39) | +0.00 (p 0.99) |
+| Skin | −0.20 (p 0.46) | −0.23 (p 0.11) | −0.47 (p 0.031) | −0.05 (p 0.077) |
+
+Three of fifteen cells clear p < 0.05 and they contradict each other: kidney reads rejuvenation at
+one month and ageing at ten, muscle the reverse, and no tissue orders by duration. The
+wild-type-plus-doxycycline arm scatters over the same range. Every estimate lies below the
+detectable shift of Table 11b. We report no in vivo rejuvenation estimate from this series. For
+contrast, comparing each induced animal against the mean of *all* untreated arrays -- the pool that
+contains the 0.25 y animals -- gives +0.14 y (skin) to +0.43 y (kidney) at p = 0.000, which is
+chronological age entering as a treatment effect.
+
 **Table 12. Adding a vector-exposure direction (Horvath multi-tissue).**
 
 | Arm | Directions | Total | Identity-attributable | Retained (95% CI) |
@@ -533,6 +607,11 @@ the one to report, and the gap between it and the in-sample estimate should be r
 
 ## 5. Limitations
 
+- The in vivo analysis is limited by the public series available. Two-timepoint designs cannot
+  support a within-cohort clock, so the resolution check reported here will fail for any clock
+  fitted on them; it is a statement about that design, not about whether in vivo partial
+  reprogramming rejuvenates tissue. The check itself needs reference individuals spread across the
+  window, which a study must plan for.
 - Simulations use Gaussian data and linear effects. Heavier tails and nonlinearity would
   generally worsen the failures of asymptotic methods.
 - The concordance correction removes shared-*animal* noise. It cannot remove batch effects shared
@@ -573,7 +652,7 @@ the one to report, and the gap between it and the in-sample estimate should be r
   - `rejuvenatekit.reprogramming` and `rejuvenatekit.datasets.reprogramming` (§2.10, §2.11, §2.12).
 - Reproduction: `paper/reproduce.py`;
   `examples/reprogramming_identity_adjusted.py` for §2.11, which streams both GEO matrices and
-  verifies their checksums; and `examples/reprogramming_axis_transfer.py` for §2.12.
+  verifies their checksums; `examples/reprogramming_axis_transfer.py` for §2.12; and `examples/fitted_clock_resolution.py` for §2.13, which needs no download.
 - Public data: GEO GSE165178 and GSE165179 (Gill et al. 2022) and GSE54848 (Ohnuki et al. 2014),
   each pinned by SHA-256 in the adapters.
 
