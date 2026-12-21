@@ -13,6 +13,10 @@ Keep a Changelog format.
   Welch degrees of freedom from cluster counts) and keeps cage-mates in one cross-validation fold.
   In simulated null studies with within-cage correlation 0.3, animal-level permutation tests
   rejected 16–22% of the time; the cage-level test rejected 5–6%.
+- **Cage-randomized sample size.** `rejuvenatekit.cage_design.recommend_cages_per_arm` returns the
+  fewest cages per arm reaching a target power, using exact noncentral-t power on cage means
+  with `2G − 2` degrees of freedom. At within-cage correlation 0.3, a 1 SD effect at 80% power
+  needs 9 cages of 4 (36 mice) or 12 cages of 2 (24 mice), against 17 independent mice.
 
 ## [0.5.0a1] - 2026-12-21
 

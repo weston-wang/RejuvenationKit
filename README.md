@@ -117,6 +117,7 @@ Clock values can come straight from biolearn or pyaging; see
 | `combinations` | Factorial and combination-therapy analysis and 2 x 2 design planning | OLS and HC3 cross-checked; planner simulation-checked |
 | `survival` | Lifespan endpoints: restricted mean survival time, arms vs control (optionally stratified by site), 2 x 2 combination interaction | RMST matches lifelines; stratified log-rank matches statsmodels; intervals simulation-calibrated; applied to ITP data |
 | `design_graph` | Precision of any comparison in staged, multi-cohort or multi-site programs (graph Laplacian / effective resistance) | Equals block fixed-effects least squares; predicted the ITP interaction SE within 5% |
+| `cage_design` | Cages per arm for a target power when whole cages are assigned to treatment | Exact noncentral-t power on cage means; matched 20,000-study simulations within 0.5 points |
 | `many_to_one` | Several arms against one shared control (Dunnett) and control-group allocation | Wraps `scipy.stats.dunnett`; familywise error simulation-checked |
 | `genomics.concordance` | Cross-intervention concordance with shared-control correction | Simulation-validated; public reanalysis |
 | `surrogates` | Trial- and individual-level surrogate evaluation | Simulation-validated |
@@ -148,9 +149,9 @@ The [documentation index](docs/index.md) lists the remaining guides.
 
 - **Alpha software.** Interfaces may change, and no external group has yet used it on its own
   study data.
-- **Narrow assumptions.** Lifespan comparisons and randomized longitudinal effects handle cages
-  and litters; combination-interaction analyses and design planning still assume independent
-  animals. Most other methods assume Gaussian outcomes, and there are no Cox models yet.
+- **Narrow assumptions.** Lifespan comparisons, randomized longitudinal effects and two-arm
+  sample-size planning handle cages and litters; combination-interaction analyses still assume
+  independent animals. Most other methods assume Gaussian outcomes, and there are no Cox models yet.
 - **Shared-animal noise only.** The concordance correction cannot remove batch effects that arms
   with separate controls share.
 - **Tooling, not a validated biomarker.** It cannot rescue an underpowered or confounded design;
