@@ -7,6 +7,19 @@ Keep a Changelog format.
 
 ### Added
 
+- **Attenuation: a fitted clock's gain, and how to divide it out.** A clock fitted on a narrow
+  band of reference age has its coefficients shrunk, so a year of real biological change registers
+  as less than a year of clock change and every estimate read off it is pulled towards zero. The
+  bias is invisible in the usual diagnostics -- correlation with chronological age can be +0.99
+  while the slope is 0.07. `ClockResolution` now reports that `slope` and its standard error, and
+  `correct_for_attenuation` divides it out, propagating the slope's error through the ratio. Held
+  to a known effect across synthetic cohorts, the correction recovers the truth to within 8% above
+  a slope of 0.8 and within 21% above 0.6, and over-corrects by 166% at 0.07, so it refuses below
+  0.5 by default. The same eight treated animals carrying the same effect read −0.11 y against a
+  clustered reference cohort and −0.62 y against a spread one
+  (`examples/attenuation_correction.py`). In GSE190665 every tissue's within-window slope has a
+  standard error larger than itself and three of six are negative, so the correction refuses
+  throughout -- the resolution check's verdict reached from the bias side.
 - **The clock's own contribution to a study's error.** `rejuvenatekit.calibration` propagates
   the sampling error of the cohort a clock was *fitted* on into the retained-years estimate.
   A donor-level interval conditions on the clock, so it cannot see this; and the two errors do

@@ -108,6 +108,8 @@ class ClockResolution(BaseModel):
     acceleration_sd: float = Field(ge=0)
     chronological_spread: float = Field(ge=0)
     bias: float
+    slope: float
+    slope_standard_error: float = Field(ge=0)
 
     @model_validator(mode="after")
     def validate_window(self) -> ClockResolution:
@@ -115,6 +117,21 @@ class ClockResolution(BaseModel):
         if self.age_window[1] < self.age_window[0]:
             raise ValueError("the age window must be non-empty")
         return self
+
+    @property
+    def attenuation(self) -> float:
+        """The factor by which this clock understates a real age change in the window.
+
+        ``slope`` regresses held-out predicted age on true age among the reference
+        individuals in the window. A clock fitted on a narrow range has its coefficients
+        shrunk towards zero, by the ridge penalty and by the poor conditioning of the age
+        direction, so a year of real biological change registers as ``slope`` years of
+        clock change. Every estimate read off such a clock -- a retained-rejuvenation
+        estimate among them -- is biased towards zero by this factor, and the bias is not
+        visible anywhere in the usual diagnostics: the correlation with chronological age
+        can be excellent while the slope is a third.
+        """
+        return self.slope
 
     @property
     def resolves_the_window(self) -> bool:
@@ -199,7 +216,17 @@ def clock_resolution(
             "at least two are required"
         )
     true_ages = np.asarray([item[0] for item in inside], dtype=np.float64)
-    residuals = np.asarray([item[1] - item[0] for item in inside], dtype=np.float64)
+    predictions = np.asarray([item[1] for item in inside], dtype=np.float64)
+    residuals = predictions - true_ages
+    centred = true_ages - true_ages.mean()
+    spread_of_squares = float(centred @ centred)
+    if spread_of_squares > 0 and len(inside) > 2:
+        slope = float((centred @ (predictions - predictions.mean())) / spread_of_squares)
+        fitted_values = predictions.mean() + slope * centred
+        residual_variance = float(((predictions - fitted_values) ** 2).sum() / (len(inside) - 2))
+        slope_error = float(np.sqrt(residual_variance / spread_of_squares))
+    else:
+        slope, slope_error = 0.0, 0.0
     return ClockResolution(
         name=name if name is not None else f"{fitted.clock.name} in [{low:g}, {high:g}]",
         samples=len(inside),
@@ -208,6 +235,8 @@ def clock_resolution(
         acceleration_sd=float(residuals.std(ddof=1)),
         chronological_spread=float(true_ages.std(ddof=1)),
         bias=float(residuals.mean()),
+        slope=slope,
+        slope_standard_error=slope_error,
     )
 
 

@@ -231,3 +231,88 @@ def _spread_with(value: float):
         interval=(-0.5 - value, -0.5 + value),
         bias=0.0,
     )
+
+
+def resolution_with(slope: float, *, slope_error: float = 0.0):
+    """A ClockResolution standing in for a measured one, with a chosen slope."""
+    from rejuvenatekit.clock_fitting import ClockResolution
+
+    return ClockResolution(
+        name="clock in [1, 3]",
+        samples=12,
+        age_window=(1.0, 3.0),
+        held_out_error=0.2,
+        acceleration_sd=0.25,
+        chronological_spread=0.5,
+        bias=0.0,
+        slope=slope,
+        slope_standard_error=slope_error,
+    )
+
+
+def test_attenuation_correction_divides_the_shrinkage_out() -> None:
+    from rejuvenatekit.calibration import correct_for_attenuation
+
+    correction = correct_for_attenuation(-0.30, 0.05, resolution_with(0.75), clock="clock")
+    assert correction.corrected == pytest.approx(-0.40)
+    assert correction.observed == pytest.approx(-0.30)
+    assert correction.inflation == pytest.approx(4.0 / 3.0)
+    assert correction.trustworthy
+    # With a perfectly known slope the interval is the observed one, rescaled.
+    assert correction.standard_error == pytest.approx(0.05 / 0.75)
+
+
+def test_attenuation_correction_carries_the_slope_s_own_error() -> None:
+    from rejuvenatekit.calibration import correct_for_attenuation
+
+    tight = correct_for_attenuation(-0.30, 0.05, resolution_with(0.75), clock="clock")
+    loose = correct_for_attenuation(
+        -0.30, 0.05, resolution_with(0.75, slope_error=0.15), clock="clock"
+    )
+    assert loose.corrected == pytest.approx(tight.corrected)
+    # A weakly determined slope must widen the interval, not quietly inflate the estimate.
+    assert loose.standard_error > tight.standard_error
+    assert loose.interval[0] < tight.interval[0]
+    assert loose.interval[1] > tight.interval[1]
+
+
+def test_attenuation_correction_refuses_a_slope_too_small_to_divide_by() -> None:
+    from rejuvenatekit.calibration import correct_for_attenuation
+
+    with pytest.raises(ValueError, match=r"below 0\.50"):
+        correct_for_attenuation(-0.30, 0.05, resolution_with(0.2), clock="clock")
+    # The caller can insist, and is told the result is not to be trusted.
+    anyway = correct_for_attenuation(
+        -0.30, 0.05, resolution_with(0.2), clock="clock", refuse_below_minimum=False
+    )
+    assert not anyway.trustworthy
+    assert anyway.corrected == pytest.approx(-1.5)
+    with pytest.raises(ValueError, match="does not track age in this window"):
+        correct_for_attenuation(-0.30, 0.05, resolution_with(0.0), clock="clock")
+    with pytest.raises(ValueError, match="standard error must not be negative"):
+        correct_for_attenuation(-0.30, -1.0, resolution_with(0.9), clock="clock")
+    with pytest.raises(ValueError, match="minimum_slope must lie"):
+        correct_for_attenuation(-0.30, 0.05, resolution_with(0.9), clock="clock", minimum_slope=1.0)
+
+
+def test_resolution_slope_reads_the_shrinkage_of_a_narrow_cohort() -> None:
+    """A clock fitted on a narrow age band is shrunk; a wide one is not."""
+    from rejuvenatekit.clock_fitting import clock_resolution
+
+    slopes = []
+    for spread in (0.3, 3.0):
+        random = np.random.default_rng(733)
+        direction = random.normal(0.0, 0.05, len(CPGS))
+        baseline = random.uniform(0.3, 0.7, len(CPGS))
+        columns: dict[str, np.ndarray] = {}
+        ages: dict[str, float] = {}
+        for index in range(16):
+            age = 2.0 + spread * (index / 15 - 0.5)
+            name = f"ref{index:02d}"
+            columns[name] = baseline + age * direction + random.normal(0.0, 0.02, len(CPGS))
+            ages[name] = age
+        frame = pd.DataFrame(columns, index=CPGS)
+        fitted = fit_clock(frame, ages=ages, name="clock")
+        slopes.append(clock_resolution(fitted, window=(0.0, 10.0)).slope)
+    assert slopes[0] < 0.6 < slopes[1]
+    assert slopes[1] == pytest.approx(1.0, abs=0.2)

@@ -311,7 +311,20 @@ smallest mean shift detectable from \(n\) individuals follows by inverting the p
 two-sided one-sample \(t\) test at \(\sigma_{\mathcal{W}}\), solved numerically through the
 noncentral \(t\) distribution.
 
-### 2.14 The clock's own contribution to a study's error
+A narrow reference cohort also biases the estimate, not only its variance. Ridge shrinkage and
+the poor conditioning of the age direction shrink the clock's coefficients, so a unit of real
+biological age change registers as \(\alpha < 1\) units of clock change, and every estimate read
+off that clock is attenuated by \(\alpha\). The factor is estimated as the slope of held-out
+predicted age on true age among the reference individuals inside the window, and divided out, with
+the slope's own standard error propagated through the ratio by the delta method. The correction was
+validated against a known retained effect on synthetic cohorts of 8 to 40 reference individuals and
+0.25 to 2.0 years of reference age spread, holding the treated arm fixed at eight: at \(\alpha \ge
+0.8\) the corrected estimate recovered the truth to within 8%, at \(\alpha \ge 0.6\) to within 21%,
+and at \(\alpha = 0.07\) it over-corrected by 166%. The correction therefore refuses below
+\(\alpha = 0.5\) by default, on the ground that a clock needing more than a factor of two should be
+refitted on a wider reference cohort rather than patched.
+
+### 2.15 The clock's own contribution to a study's error
 
 A retained-rejuvenation interval computed across treated individuals conditions on the clock.
 Where the clock was fitted on a reference cohort rather than published, that cohort is itself a
@@ -330,7 +343,7 @@ is therefore a floor on a fitted-clock study's precision that no number of treat
 reaches, and the count at which further treated individuals buy less than a chosen fraction of the
 remaining half-width follows in closed form.
 
-### 2.15 In vivo partial reprogramming
+### 2.16 In vivo partial reprogramming
 
 Browder et al. (2022) induced OSK in 4F mice for 1, 7 and 10 months (GEO GSE190665; 168
 mammalian-array profiles, six tissues, 95 untreated and 73 induced arrays). A clock was fitted per
@@ -340,7 +353,7 @@ subspace built by §2.10's composition route. Age matching is load-bearing: the 
 0.25 y and 1.75-2.25 y, so a contrast against its mean reads chronological age rather than
 treatment.
 
-### 2.16 Independent verification
+### 2.17 Independent verification
 
 Random-effects fusion, Welch degrees of freedom, Holm and Benjamini–Hochberg adjustment, OLS with
 classical and HC3 covariance, the Kalman filter and RTS smoother, and the stratified log-rank test
@@ -520,6 +533,30 @@ contrast, comparing each induced animal against the mean of *all* untreated arra
 contains the 0.25 y animals -- gives +0.14 y (skin) to +0.43 y (kidney) at p = 0.000, which is
 chronological age entering as a treatment effect.
 
+**Table 11e. Attenuation: the same eight treated animals, the same effect, different reference cohorts.**
+
+| Reference n | Reference age spread | Slope \(\alpha\) | Observed | Corrected | Error against truth |
+|---:|---:|---:|---:|---:|---:|
+| 8 | 0.25 y | 0.069 | −0.111 y | −1.598 y | 166% |
+| 8 | 1.00 y | 0.709 | −0.495 y | −0.698 y | 16% |
+| 14 | 0.50 y | 0.576 | −0.381 y | −0.662 y | 10% |
+| 14 | 1.00 y | 0.846 | −0.513 y | −0.606 y | 1% |
+| 24 | 2.00 y | 0.973 | −0.616 y | −0.634 y | 6% |
+| 40 | 0.25 y | 0.496 | −0.310 y | −0.625 y | 4% |
+| 40 | 1.00 y | 0.936 | −0.562 y | −0.600 y | 0% |
+
+The true retained effect is −0.60 y throughout and the treated arm is the same eight animals
+throughout; only the cohort the clock was fitted on changes. The observed estimate ranges over a
+factor of five. This is instrument gain, not biology, and it is invisible in the fit statistics:
+the clustered-cohort clock in the first row correlates with chronological age at +0.99 over its
+training range.
+
+In GSE190665 the within-window slopes are +0.19 (kidney), −0.16 (liver), +0.70 (lung), +0.70
+(muscle), −0.23 (skin) and −0.57 (spleen), with standard errors of 0.31 to 0.88 — each larger than
+its estimate, and three of the six negative, meaning those clocks run backwards inside the band.
+The correction refuses in every tissue, which reproduces §2.13's verdict from the bias side rather
+than the variance side.
+
 **Table 11d. In vivo (GSE190665, 7-month arm): the clock's share of the error.**
 
 | Tissue | Donor SE | Clock SE | Clock's share of variance | Donor interval | Combined interval | Treated animals worth adding |
@@ -686,7 +723,7 @@ the one to report, and the gap between it and the in-sample estimate should be r
   - `rejuvenatekit.reprogramming` and `rejuvenatekit.datasets.reprogramming` (§2.10, §2.11, §2.12).
 - Reproduction: `paper/reproduce.py`;
   `examples/reprogramming_identity_adjusted.py` for §2.11, which streams both GEO matrices and
-  verifies their checksums; `examples/reprogramming_axis_transfer.py` for §2.12; and `examples/fitted_clock_resolution.py` for §2.13 and `examples/clock_calibration_error.py` for §2.14, neither of which needs a download.
+  verifies their checksums; `examples/reprogramming_axis_transfer.py` for §2.12; and `examples/fitted_clock_resolution.py` for §2.13 and `examples/clock_calibration_error.py` for §2.15 and `examples/attenuation_correction.py` for §2.14, none of which needs a download.
 - Public data: GEO GSE165178 and GSE165179 (Gill et al. 2022) and GSE54848 (Ohnuki et al. 2014),
   each pinned by SHA-256 in the adapters.
 

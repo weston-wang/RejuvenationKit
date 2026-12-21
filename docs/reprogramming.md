@@ -348,6 +348,65 @@ progressively less, and the lever is the **reference** cohort: more reference an
 reference animals spread more widely across the age window the study occupies, which is the
 same spread `clock_resolution` reads. Budget accordingly, and quote the combined interval.
 
+### The same narrowness shrinks the estimate itself
+
+The resolution check asks whether the clock can tell two old animals apart. There is a
+second consequence of a narrow reference cohort, and it is a bias rather than a variance:
+the clock's coefficients are shrunk, by the ridge penalty and by the poor conditioning of
+the age direction, so **a year of real biological change registers as less than a year of
+clock change**. Every estimate read off that clock is pulled towards zero, and nothing in
+the usual diagnostics shows it — the correlation with chronological age can be excellent
+while the slope is a third.
+
+The shrinkage is measurable. `clock_resolution` reports `slope`, the regression of
+held-out predicted age on true age among the reference individuals in the window, which is
+the attenuation factor directly. `correct_for_attenuation` divides it out and propagates
+the slope's own error through the ratio.
+
+```python
+resolution = clock_resolution(fitted, window=(1.0, 3.0))
+correction = correct_for_attenuation(
+    combined.retained_years,
+    combined.combined_standard_error,
+    resolution,
+    clock=fitted.clock.name,
+)
+print(correction.slope, correction.corrected, correction.trustworthy)
+```
+
+On synthetic cohorts with a known −0.60 y effect, holding the treated arm at eight animals
+and varying only the reference cohort (`examples/attenuation_correction.py`):
+
+| Reference n | Reference spread | Slope | Observed | Corrected | Error |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 0.25 y | 0.069 | −0.111 y | −1.598 y | 166% |
+| 8 | 1.00 y | 0.709 | −0.495 y | −0.698 y | 16% |
+| 14 | 0.50 y | 0.576 | −0.381 y | −0.662 y | 10% |
+| 14 | 1.00 y | 0.846 | −0.513 y | −0.606 y | 1% |
+| 24 | 2.00 y | 0.973 | −0.616 y | −0.634 y | 6% |
+| 40 | 0.25 y | 0.496 | −0.310 y | −0.625 y | 4% |
+| 40 | 1.00 y | 0.936 | −0.562 y | −0.600 y | 0% |
+
+The same eight treated animals, carrying the same effect, read −0.11 y against a clustered
+reference cohort and −0.62 y against a spread one. That is not a treatment effect varying;
+it is the measuring instrument's gain. Above a slope of 0.8 the correction recovers the
+truth to within 8%, and above 0.6 to within 21%. Below about 0.5 it over-corrects — by 166%
+at a slope of 0.07 — because dividing by a small, noisy slope is unstable, so the function
+refuses there unless told otherwise. A clock needing more than a factor of two of correction
+should be refitted, not patched.
+
+Read against GSE190665 the slopes settle the question:
+
+| Tissue | Kidney | Liver | Lung | Muscle | Skin | Spleen |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Slope in the window | +0.19 | −0.16 | +0.70 | +0.70 | −0.23 | −0.57 |
+| Standard error | 0.31 | 0.33 | 0.88 | 0.43 | 0.58 | 0.72 |
+
+Every standard error exceeds its estimate, and three slopes are **negative** — inside the
+old band those clocks run backwards. The correction refuses in all six tissues, which is
+the resolution check's verdict reached independently, from the bias side rather than the
+variance side.
+
 ### What the decomposition says anyway, and why not to believe it
 
 Run it regardless, each treated animal against the untreated 4F animals of the same
