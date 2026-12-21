@@ -915,6 +915,58 @@ Run on Gill et al.'s transient arm it reproduces the table above exactly: total 
 axis progress +0.010, −1.1 y attributable, **−8.6 y retained (−19.6, +2.5), p = 0.079**,
 12% of the drop attributable to the axis.
 
+## The verdict on a real OSK result, and what would settle it
+
+Every section above builds or validates an instrument. This one points all of them at the
+result the field argues about: Gill et al.'s transient reprogramming of human dermal
+fibroblasts, where a large methylation-age drop was reported. The design is fully crossed —
+donor × culture duration × experiment — so each reprogrammed sample is contrasted against
+**its own donor's control, at the same duration, in the same experiment**. Donor, culture
+duration and batch cancel inside the contrast instead of being adjusted for.
+
+Three comparators are carried, two of which this package had never used:
+
+| Arm | n | Total | Axis progress | Attributable | Retained |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| transiently reprogrammed | 13 | −10.43 y | 0.001 | −0.16 y | **−10.27 y** |
+| went through it, failed to reprogram | 21 | −3.12 y | 0.002 | −0.19 y | −2.93 y |
+| control against control, across runs | 9 | — | 0.025 | — | −0.06 y |
+
+**What it supports.** Axis progress of 0.001 means the pluripotency axis explains
+essentially none of the drop. Transient reprogramming, withdrawn before commitment, moves
+the clock without moving the cell toward the pluripotent state — Gill's central claim,
+here with duration and batch cancelling inside every contrast rather than modelled. The
+errors-in-variables correction changes it by 0.01 y, so this is not an axis-length artefact;
+and at a progress of 0.001 the artefact measured earlier on this very series is negligible.
+A 13-to-17-day failure of duration matching would be worth +1.55 y, and the contrast is
+matched on duration.
+
+**What it does not support.** A published figure.
+
+- Donor is the unit a claim generalises over, and there are three: O1 −4.04, O2 −8.19,
+  O3 −13.23. Clustered properly that is **−8.49 y, 95% CI (−19.93, +2.95), p = 0.086**.
+  The interval crosses zero.
+- Cells that went through the whole protocol and *failed* to reprogram carry −2.93 y, a
+  third of the effect. Reprogrammed against failed is −7.34 y at **p = 0.13**. The untreated
+  control is the wrong comparator: it charges the protocol's effects to reprogramming.
+- Two replicate controls of the same population differ with an SD of 5.54 y. That is the
+  floor any per-sample claim sits on.
+
+**What would settle it**, which is the output a lab can act on:
+
+| Question | Donors needed |
+| --- | ---: |
+| is the retained effect non-zero? (80% power, observed effect and donor spread) | **5** |
+| the same at 90% power | 6 |
+| does reprogramming beat failing to reprogram? (80% power, donor spread) | 8 per arm |
+| the same at the per-sample spread | 14 per arm |
+
+Gill used three donors. Two more would have carried the first question, which is a cheap
+and specific recommendation. The second question is the harder one, and it is the one that
+decides whether the mechanism is reprogramming or the protocol — nobody has run it.
+
+`examples/transient_reprogramming_verdict.py` produces this table from GEO.
+
 ## Usage
 
 ```python

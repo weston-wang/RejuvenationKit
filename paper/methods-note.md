@@ -418,7 +418,50 @@ retained share of 0.447 and \(+0.94\) y per unit against observed values of 0.44
 \(+0.94\) y. It answers the question an unmeasured confounder raises with a figure rather than a
 disclaimer.
 
-### 2.18 In vivo partial reprogramming
+### 2.18 Application: what Gill et al.'s transient arm supports
+
+We applied the whole chain to the result the field argues about. Gill et al. (2022)
+transiently reprogrammed human dermal fibroblasts from three donors; the design is crossed over
+donor, culture duration and experiment, so each reprogrammed sample was contrasted against its
+own donor's negative control at the same duration in the same experiment, making donor, duration
+and batch cancel within the contrast. The axis was corrected for sampling error with 22 replicate
+pairs (§2.4).
+
+**Table 11h. Gill transient arm, matched within donor, duration and run.**
+
+| Arm | n | Total | \(s\) | Attributable | Retained |
+|---|---:|---:|---:|---:|---:|
+| transiently reprogrammed | 13 | −10.43 y | 0.001 | −0.16 y | **−10.27 y** |
+| went through the protocol, failed to reprogram | 21 | −3.12 y | 0.002 | −0.19 y | −2.93 y |
+| control against control, across runs | 9 | -- | 0.025 | -- | −0.06 y |
+
+Axis progress of 0.001 means the pluripotency axis explains almost none of the drop: transient
+reprogramming, withdrawn before commitment, moves the clock without moving the cell toward
+pluripotency. The errors-in-variables correction changes the retained figure by 0.01 y, and at
+this progress the axis-error artefact of §2.17 is negligible; a 13-to-17-day failure of duration
+matching would be worth \(+1.55\) y and the contrast is matched on duration. The decomposition
+therefore supports the qualitative claim.
+
+It does not support a reportable figure. Donor is the unit a claim generalises over and there are
+three (\(-4.04\), \(-8.19\), \(-13.23\) y), giving \(-8.49\) y with a 95% interval of
+\((-19.93, +2.95)\) and \(p = 0.086\). Cells that went through the whole protocol and failed to
+reprogram carry \(-2.93\) y, a third of the effect, and reprogrammed against failed is
+\(-7.34\) y at \(p = 0.13\): the untreated control charges the protocol's own effects to
+reprogramming. Two replicate controls of one population differ with an SD of 5.54 y.
+
+**Table 11i. Donors required, from the observed effect and spreads.**
+
+| Question | Donors |
+|---|---:|
+| is the retained effect non-zero? (80% power) | 5 |
+| the same at 90% power | 6 |
+| does reprogramming beat failing to reprogram? (80% power, donor spread) | 8 per arm |
+| the same at the per-sample spread | 14 per arm |
+
+Gill used three donors; two more would have carried the first question. The second decides
+whether the mechanism is reprogramming or the protocol, and to our knowledge has not been run.
+
+### 2.19 In vivo partial reprogramming
 
 Browder et al. (2022) induced OSK in 4F mice for 1, 7 and 10 months (GEO GSE190665; 168
 mammalian-array profiles, six tissues, 95 untreated and 73 induced arrays). A clock was fitted per
@@ -428,7 +471,7 @@ subspace built by §2.10's composition route. Age matching is load-bearing: the 
 0.25 y and 1.75-2.25 y, so a contrast against its mean reads chronological age rather than
 treatment.
 
-### 2.19 Independent verification
+### 2.20 Independent verification
 
 Random-effects fusion, Welch degrees of freedom, Holm and Benjamini–Hochberg adjustment, OLS with
 classical and HC3 covariance, the Kalman filter and RTS smoother, and the stratified log-rank test
@@ -826,7 +869,7 @@ the one to report, and the gap between it and the in-sample estimate should be r
   - `rejuvenatekit.reprogramming` and `rejuvenatekit.datasets.reprogramming` (§2.10, §2.11, §2.12).
 - Reproduction: `paper/reproduce.py`;
   `examples/reprogramming_identity_adjusted.py` for §2.11, which streams both GEO matrices and
-  verifies their checksums; `examples/reprogramming_axis_transfer.py` for §2.12; and `examples/fitted_clock_resolution.py` for §2.13 and `examples/clock_calibration_error.py` for §2.15 and `examples/attenuation_correction.py` for §2.14; and `examples/age_shift_positive_control.py` for §2.16 and `examples/known_split_recovery.py` for §2.17, which stream their series from GEO and verify their checksums.
+  verifies their checksums; `examples/reprogramming_axis_transfer.py` for §2.12; and `examples/fitted_clock_resolution.py` for §2.13 and `examples/clock_calibration_error.py` for §2.15 and `examples/attenuation_correction.py` for §2.14; and `examples/age_shift_positive_control.py` for §2.16 and `examples/known_split_recovery.py` for §2.17 and `examples/transient_reprogramming_verdict.py` for §2.18, which stream their series from GEO and verify their checksums.
 - Public data: GEO GSE165178 and GSE165179 (Gill et al. 2022) and GSE54848 (Ohnuki et al. 2014),
   each pinned by SHA-256 in the adapters.
 

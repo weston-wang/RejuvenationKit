@@ -17,6 +17,28 @@ Keep a Changelog format.
   on the scale of years or attenuated towards zero by a named factor. A programme no longer
   has to assemble five functions correctly to get the checks that decide whether its result
   means anything.
+- **A verdict on a real OSK result, and the experiment that would settle it.** Every other
+  entry here builds or validates an instrument; `examples/transient_reprogramming_verdict.py`
+  points all of them at Gill et al.'s transient reprogramming of human fibroblasts. The
+  design is crossed over donor, duration and experiment, so each reprogrammed sample is
+  contrasted against its own donor's control at the same duration in the same run -- donor,
+  culture duration and batch cancel inside the contrast rather than being modelled.
+  Axis progress comes out at 0.001: the pluripotency axis explains almost none of the
+  -10.43 y drop, so transient reprogramming moves the clock without moving the cell toward
+  pluripotency, which is the qualitative claim. The noise correction changes the retained
+  figure by 0.01 y, so it is not an axis-length artefact.
+  What the data does not support is a reportable figure, for two reasons this package had
+  never checked. Clustered on donor -- the unit a claim generalises over, and there are
+  three -- the retained effect is -8.49 y with a 95% interval of (-19.93, +2.95), p = 0.086.
+  And cells that went through the whole protocol and FAILED to reprogram carry -2.93 y, a
+  third of the effect; reprogrammed against failed is -7.34 y at p = 0.13. The untreated
+  control charges the protocol's own effects to reprogramming, so it is the wrong
+  comparator. Two replicate controls of one population differ with an SD of 5.54 y.
+  The actionable part is the design table: 5 donors would carry the question of whether the
+  retained effect is non-zero at 80% power (6 at 90%), and 8 to 14 per arm would separate
+  reprogramming from failing to reprogram. Gill used three. Two more donors would have
+  settled the first question; the second decides whether the mechanism is reprogramming or
+  the protocol, and has not been run.
 - **Known-truth recovery of the split itself, and two findings it forced.** The validation
   below checks the clock chain but not the decomposition, since its series contains no
   reprogramming -- and in a real reprogramming experiment the true division between
