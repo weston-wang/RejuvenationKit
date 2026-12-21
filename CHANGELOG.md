@@ -22,6 +22,15 @@ Keep a Changelog format.
   the culture-duration direction is shorter than replicate noise and is refused by name;
   adding vector exposure moves 1.8 of transient reprogramming's 8.6 retained years into the
   identity-attributable part.
+- **Nuisance directions estimated from the controls.** `control_subspace` estimates the
+  identity subspace from the control samples themselves, so a confounder with no reference
+  transition can still be projected out. Components are kept against a parametric null drawn
+  from the per-CpG replicate variances rather than a rule of thumb, and each component is an
+  exact weighted sum of control samples, so the existing noise correction applies unchanged.
+  `decompose_contrasts_held_out_controls` refits the subspace without each contrast's own
+  control. On Gill et al. the in-sample fit returns retained −11.1 years (p = 0.022) and the
+  held-out fit −9.7 (p = 0.087): fitting nuisance components on all samples, which is ordinary
+  practice, manufactures significance, and the gap between the two is the diagnostic.
 - **Clock-agnostic decomposition.** `decompose_contrast_counterfactual` answers the same
   question for any predictor, including neural clocks with no weight vector, by evaluating
   it on counterfactual profiles moved along the identity directions by the contrast's own

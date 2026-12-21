@@ -173,6 +173,60 @@ not to pick a favourite but to report \(s\) next to whatever clock is used. Hann
 further compromised here by having only 63 of its CpGs on this array, and in the
 continuous arm its drop and its axis component disagree in sign.
 
+### Confounders nobody measured: the controls already know
+
+Every projection so far needs a reference transition. That is the method's sharpest
+limit, because the confounder most likely to matter is the one nobody thought to sample.
+The controls, though, already contain the answer: any direction untreated cells move along
+during the experiment is by construction not something the treatment did, and the clock can
+be projected orthogonal to the span of that movement without anyone naming it first. This is
+interference cancellation with the interference subspace estimated from signal-free
+snapshots instead of from a template.
+
+`control_subspace` centers the control matrix within donor (so donor identity is removed
+rather than mistaken for a culture effect), decomposes it, and keeps the components that
+clear a noise floor. Order selection is the whole difficulty, since the leading components
+of a pure-noise matrix are not small, so the floor is drawn rather than assumed: matrices of
+the same shape built from the per-CpG replicate variances, centered the same way, give a null
+distribution per component, and components are kept while they exceed its 95th percentile.
+
+On the 21 transient-series controls (18 degrees of freedom after within-donor centering) one
+component clears the floor:
+
+| Component | Mean square movement | Null 95th percentile | |
+|---:|---:|---:|---|
+| 1 | 0.0452 | 0.0363 | kept |
+| 2 | 0.0317 | 0.0319 | dropped |
+| 3 | 0.0287 | 0.0286 | dropped |
+| 4 | 0.0252 | 0.0266 | dropped |
+
+That component has cosine −0.295 with the independently measured pluripotency axis, so the
+controls do drift partly along the axis the reference samples define — found without being
+told it exists.
+
+**And here the method catches itself.** Projecting that component out of the transient
+contrasts gives retained −11.1 years (−18.3, −3.8), p = 0.022: an apparently decisive
+strengthening of the original claim. It is an artifact. The component was estimated from the
+same control samples that appear in the contrasts, so it was partly fitted to the very
+control deviations it then removes. `decompose_contrasts_held_out_controls` refits the
+subspace without each contrast's own control:
+
+| Projection | Total | Identity-attributable | Retained (95% CI) | p |
+|---|---:|---:|---:|---:|
+| Pluripotency axis | −9.7 y | −1.1 y | −8.6 (−19.6, +2.5) | 0.079 |
+| Control subspace, in sample | −9.7 y | +1.4 y | −11.1 (−18.3, −3.8) | **0.022** |
+| Control subspace, control held out | −9.7 y | +0.0 y | −9.7 (−23.0, +3.5) | 0.087 |
+
+The held-out estimate is the one to report, and it says two things. The retained effect is
+not explained by any direction the controls themselves move along — the strongest form of
+the claim available, since it needed no reference transition. And fitting nuisance components
+on all samples, which is ordinary practice, manufactured a p-value of 0.022 out of a result
+that is not significant. The gap between the two rows is the diagnostic; report both.
+
+The retained rank varied between 1 and 3 across the held-out folds, which is a further
+caution: with 18 degrees of freedom the order selection itself is unstable, and a programme
+with more control arrays would get a firmer answer than this dataset allows.
+
 ### Any clock, not just linear ones
 
 The algebra above needs a weight vector. Neural clocks (AltumAge and the like) and clocks
@@ -318,10 +372,12 @@ coefficients; pass them from `biolearn`, `pyaging` or the clock's own publicatio
 - **The algebraic route assumes a linear clock.** Clocks with no weight vector go through
   `decompose_contrast_counterfactual` instead, which needs no linearity but does need the
   counterfactual profiles to be states the clock was trained to read.
-- **It only projects out directions you can measure.** `identity_subspace` handles several
-  at once, but each needs its own reference samples, and one shorter than assay noise is
-  refused rather than estimated. A confounder with no reference transition is still
-  reported as retained.
+- **Named directions need reference samples.** `identity_subspace` handles several at once,
+  but each needs its own, and one shorter than assay noise is refused rather than estimated.
+  `control_subspace` lifts that requirement at the price of conservatism: a real effect lying
+  along a direction the controls also move in is removed with the confounder, so its retained
+  estimate is a lower bound. It also needs enough control arrays for the order selection to
+  be stable, which this dataset does not quite have.
 - **It cannot certify safety.** Low axis progress means the clock drop is not explained by
   movement toward pluripotency in methylation. It is not evidence about residual
   transgene expression, karyotype or tumourigenicity.

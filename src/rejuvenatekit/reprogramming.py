@@ -54,6 +54,7 @@ __all__ = [
     "CallableClock",
     "ClockExposure",
     "ClockFunction",
+    "ControlSubspaceFit",
     "DedifferentiationAxis",
     "IdentitySubspace",
     "InductionWindow",
@@ -66,9 +67,11 @@ __all__ = [
     "clock_exposure",
     "contrasts_from_frame",
     "contrasts_from_frame_subspace",
+    "control_subspace",
     "decompose_contrast",
     "decompose_contrast_counterfactual",
     "decompose_contrast_subspace",
+    "decompose_contrasts_held_out_controls",
     "dedifferentiation_axis",
     "donors_needed_for_retained_rejuvenation",
     "identity_subspace",
@@ -780,6 +783,31 @@ def identity_subspace(
             )
         )
         weights_by_sample.append(weights)
+    return _assemble_subspace(
+        profiles,
+        built=built,
+        weights_by_sample=weights_by_sample,
+        selected=selected,
+        name=name,
+        replicate_pairs=replicate_pairs,
+    )
+
+
+def _assemble_subspace(
+    profiles: pd.DataFrame,
+    *,
+    built: Sequence[SubspaceDirection],
+    weights_by_sample: Sequence[Mapping[str, float]],
+    selected: tuple[str, ...],
+    name: str,
+    replicate_pairs: Sequence[tuple[str, str]],
+) -> IdentitySubspace:
+    """Correct the Gram matrix for sampling noise and validate the subspace.
+
+    Each direction is a weighted sum of sample columns with weights ``C``, so the
+    noise contribution to the Gram matrix is ``sigma^2 (C^T C)``: diagonal inflation
+    plus the covariance between directions that share a reference sample.
+    """
     matrix = np.column_stack([item.vector for item in built])
     raw_gram = matrix.T @ matrix
     variance = _replicate_variance_per_cpg(profiles, selected, replicate_pairs)
@@ -822,6 +850,245 @@ def identity_subspace(
         noise_variance_per_cpg=float(noise),
         variance_per_cpg=tuple(float(value) for value in variance) if replicate_pairs else (),
     )
+
+
+class ControlSubspaceFit(BaseModel):
+    """An identity subspace estimated from control samples, with its spectrum.
+
+    ``squared_lengths`` and ``null_thresholds`` are reported for every component the
+    controls can support, kept or not, so the order selection can be inspected rather
+    than taken on trust.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    subspace: IdentitySubspace
+    rank: int = Field(ge=1)
+    degrees_of_freedom: int = Field(ge=1)
+    squared_lengths: tuple[float, ...] = Field(min_length=1)
+    null_thresholds: tuple[float, ...] = Field(min_length=1)
+    null_quantile: float = Field(gt=0, lt=1)
+
+    @model_validator(mode="after")
+    def validate_fit(self) -> ControlSubspaceFit:
+        """Require one threshold per component and a rank the subspace matches."""
+        if len(self.squared_lengths) != len(self.null_thresholds):
+            raise ValueError("one null threshold is required per component")
+        if self.rank != len(self.subspace.directions):
+            raise ValueError("rank must match the number of retained directions")
+        if self.rank > len(self.squared_lengths):
+            raise ValueError("rank cannot exceed the number of components")
+        return self
+
+
+def _centering_matrix(
+    columns: Sequence[str], group_labels: Mapping[str, str] | None
+) -> tuple[npt.NDArray[np.float64], int]:
+    """Return the centering operator on sample columns and its degrees of freedom."""
+    count = len(columns)
+    operator = np.eye(count, dtype=np.float64)
+    if group_labels is None:
+        operator -= np.full((count, count), 1 / count, dtype=np.float64)
+        return operator, count - 1
+    missing = [column for column in columns if column not in group_labels]
+    if missing:
+        raise ValueError(f"no group label for control sample {missing[0]!r}")
+    labels = [group_labels[column] for column in columns]
+    for label in set(labels):
+        members = [position for position, item in enumerate(labels) if item == label]
+        for row in members:
+            for column in members:
+                operator[row, column] -= 1 / len(members)
+    return operator, count - len(set(labels))
+
+
+def control_subspace(
+    profiles: pd.DataFrame,
+    *,
+    control_columns: Sequence[str],
+    cpgs: Sequence[str],
+    replicate_pairs: Sequence[tuple[str, str]],
+    name: str = "control subspace",
+    group_labels: Mapping[str, str] | None = None,
+    maximum_rank: int | None = None,
+    null_draws: int = 200,
+    null_quantile: float = 0.95,
+    random_state: int = 0,
+) -> ControlSubspaceFit:
+    """Estimate the identity subspace from the control samples themselves.
+
+    ``identity_subspace`` needs a reference transition for every confounder, which
+    is the method's sharpest limit: a culture effect nobody thought to sample is
+    still reported as retained rejuvenation. The controls, however, already contain
+    the answer. Whatever direction untreated cells move along over the course of the
+    experiment is, by construction, not something the treatment did. Projecting the
+    clock orthogonal to the span of that movement removes it without anyone having
+    to name it first. This is interference cancellation with the interference
+    subspace estimated from signal-free snapshots, rather than from a template.
+
+    The control matrix is centered (within ``group_labels`` when donors are the
+    nuisance, so that donor identity is removed instead of being mistaken for a
+    culture effect) and decomposed. Each component is a weighted sum of control
+    samples, so the same noise correction applies exactly, and its squared length is
+    scaled per degree of freedom to be the mean square movement of controls along it.
+
+    Order selection is the whole difficulty: the leading components of a pure-noise
+    matrix are not small. A parametric null is drawn instead of assumed — matrices of
+    the same shape with the per-CpG replicate variances, centered the same way — and
+    components are kept while they exceed the ``null_quantile`` of the corresponding
+    null component. The first failure stops the search, since the spectrum is ordered.
+
+    The result is conservative on purpose. If a real rejuvenation effect happens to
+    lie along a direction the controls also move in, it is removed with the
+    confounder, so the retained estimate is a lower bound.
+    """
+    if not control_columns:
+        raise ValueError("at least two control samples are required")
+    if not replicate_pairs:
+        raise ValueError("replicate_pairs are required to calibrate the noise floor")
+    if not 0 < null_quantile < 1:
+        raise ValueError("null_quantile must lie strictly between 0 and 1")
+    if null_draws < 1:
+        raise ValueError("null_draws must be at least 1")
+    columns = [str(column) for column in control_columns]
+    if len(set(columns)) != len(columns):
+        raise ValueError("control samples must be unique")
+    for column in columns:
+        if column not in profiles.columns:
+            raise ValueError(f"sample {column!r} is not in the methylation frame")
+    selected = _shared_cpgs(profiles.index, cpgs, "subspace")
+    operator, degrees = _centering_matrix(columns, group_labels)
+    if degrees < 1:
+        raise ValueError("the control samples leave no degrees of freedom after centering")
+    block = profiles.loc[list(selected), columns].to_numpy(dtype=np.float64)
+    centered = block @ operator
+    _, values, right = np.linalg.svd(centered, full_matrices=False)
+    available = min(degrees, int(np.count_nonzero(values > 0)))
+    if available < 1:
+        raise ValueError("the control samples carry no variation")
+    limit = available if maximum_rank is None else min(available, maximum_rank)
+    if limit < 1:
+        raise ValueError("maximum_rank must be at least 1")
+    squared = (values[:available] ** 2) / degrees
+
+    variance = _replicate_variance_per_cpg(profiles, selected, replicate_pairs)
+    generator = np.random.default_rng(random_state)
+    deviations = np.sqrt(variance)[:, None]
+    draws = np.empty((null_draws, available), dtype=np.float64)
+    for draw in range(null_draws):
+        noise = generator.standard_normal((len(selected), len(columns))) * deviations
+        spectrum = np.linalg.svd(noise @ operator, compute_uv=False)
+        padded = np.zeros(available, dtype=np.float64)
+        padded[: min(available, len(spectrum))] = spectrum[:available] ** 2 / degrees
+        draws[draw] = padded
+    thresholds = np.quantile(draws, null_quantile, axis=0)
+
+    rank = 0
+    while rank < limit and squared[rank] > thresholds[rank]:
+        rank += 1
+    if rank == 0:
+        raise ValueError(
+            "no control direction exceeds the assay noise floor; the controls move no "
+            "further than replicate arrays of one sample do"
+        )
+    built: list[SubspaceDirection] = []
+    weights_by_sample: list[Mapping[str, float]] = []
+    scaling = float(np.sqrt(degrees))
+    for component in range(rank):
+        weights = (operator @ right[component]) / scaling
+        coordinates = centered @ right[component] / scaling
+        built.append(
+            SubspaceDirection(
+                name=f"control component {component + 1}",
+                coordinates=tuple(float(value) for value in coordinates),
+                sample_weights=tuple(
+                    (column, float(weight)) for column, weight in zip(columns, weights, strict=True)
+                ),
+            )
+        )
+        weights_by_sample.append(dict(zip(columns, (float(w) for w in weights), strict=True)))
+    subspace = _assemble_subspace(
+        profiles,
+        built=built,
+        weights_by_sample=weights_by_sample,
+        selected=selected,
+        name=name,
+        replicate_pairs=replicate_pairs,
+    )
+    return ControlSubspaceFit(
+        subspace=subspace,
+        rank=rank,
+        degrees_of_freedom=degrees,
+        squared_lengths=tuple(float(value) for value in squared),
+        null_thresholds=tuple(float(value) for value in thresholds),
+        null_quantile=null_quantile,
+    )
+
+
+def decompose_contrasts_held_out_controls(
+    clock: ClockFunction,
+    profiles: pd.DataFrame,
+    pairs: Sequence[Mapping[str, object]],
+    *,
+    control_columns: Sequence[str],
+    cpgs: Sequence[str] | None = None,
+    replicate_pairs: Sequence[tuple[str, str]],
+    group_labels: Mapping[str, str] | None = None,
+    maximum_rank: int | None = None,
+    null_draws: int = 200,
+    null_quantile: float = 0.95,
+    random_state: int = 0,
+    counterfactual: bool = False,
+) -> tuple[SubspaceContrast, ...]:
+    """Decompose each contrast against a control subspace fitted without its control.
+
+    ``control_subspace`` estimated from every control and then applied to contrasts
+    built on those same controls is mildly circular: the leading component is chosen
+    partly to fit the very control deviation it then removes, which narrows intervals
+    for a reason that is not biology. Holding each contrast's control sample out of
+    the fit removes that path entirely, at the cost of one subspace fit per contrast.
+
+    Report this estimate rather than the in-sample one. The difference between them is
+    itself the diagnostic: a large gap means the subspace was fitting its own controls.
+    """
+    selected = tuple(clock.cpgs) if cpgs is None else tuple(str(item) for item in cpgs)
+    results: list[SubspaceContrast] = []
+    for entry in pairs:
+        control = str(entry["control"])
+        remaining = [column for column in control_columns if column != control]
+        if len(remaining) < 2:
+            raise ValueError("holding out a control leaves too few control samples")
+        fit = control_subspace(
+            profiles,
+            control_columns=remaining,
+            cpgs=selected,
+            replicate_pairs=replicate_pairs,
+            name="control subspace (control held out)",
+            group_labels=group_labels,
+            maximum_rank=maximum_rank,
+            null_draws=null_draws,
+            null_quantile=null_quantile,
+            random_state=random_state,
+        )
+        duration = entry.get("duration")
+        arguments = {
+            "control": profiles[control],
+            "treated": profiles[str(entry["treated"])],
+            "label": str(entry.get("label", entry["treated"])),
+            "unit": str(entry["unit"]),
+            "duration": None if duration is None else float(cast(float, duration)),
+        }
+        if counterfactual:
+            results.append(
+                decompose_contrast_counterfactual(clock, fit.subspace, **arguments)  # type: ignore[arg-type]
+            )
+        else:
+            if not isinstance(clock, LinearClock):
+                raise TypeError("the algebraic route needs a LinearClock; pass counterfactual=True")
+            results.append(
+                decompose_contrast_subspace(clock, fit.subspace, **arguments)  # type: ignore[arg-type]
+            )
+    return tuple(results)
 
 
 class SubspaceContrast(BaseModel):

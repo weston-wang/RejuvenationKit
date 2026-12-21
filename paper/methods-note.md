@@ -43,7 +43,10 @@ analysis steps by simulation and on public data. Five failures stand out.
    maturation-phase transient reprogramming. The same partition is available for clocks with no
    weight vector by evaluating them on counterfactual profiles, and the replicate variances that
    correct the axis also bound the assay noise in the retained estimate: 47% of the between-donor
-   variance in the transient arm is the array rather than the donor.
+   variance in the transient arm is the array rather than the donor. Estimating the nuisance
+   subspace from the control samples needs no reference transition at all, and exposes a trap:
+   fitted on all controls it returns a significant retained effect (p = 0.022) that disappears
+   when each contrast's own control is held out of the fit (p = 0.087).
 
 Applied to public NIA Interventions Testing Program lifespan data, the gain from rapamycin plus
 metformin matched the sum of the single-agent gains: departure from additivity −12.5 days in
@@ -227,6 +230,17 @@ diagonal inflation and the covariance between directions sharing a reference sam
 direction whose corrected squared length is non-positive is not estimable and is refused.
 Collinearity is assessed on the correlation matrix rather than \(G\), so that a short
 direction beside a long one is not mistaken for ill-conditioning.
+
+Where a confounder has no reference transition, the subspace is estimated from the control
+samples. With controls as columns of \(X\) and a centering operator \(M\) (within donor where
+donors are the nuisance), the components of \(XM\) are each an exact weighted sum of control
+samples, so the noise correction above applies unchanged. Order is selected against a
+parametric null: matrices of the same shape are drawn with the per-CpG replicate variances,
+centered identically, and components are retained while their mean square length exceeds the
+95th percentile of the corresponding null component. Because the components are fitted to the
+same controls that enter the contrasts, the subspace is refitted with each contrast's control
+held out; the difference between the in-sample and held-out estimates measures how much of
+the apparent effect is the fit.
 
 For clocks with no weight vector the same partition is obtained without the algebra. With
 coordinates \(a\) as above, define the counterfactual profiles
@@ -491,6 +505,17 @@ than testing the last visit: 0.336 vs 0.314 at eight animals per arm. A misspeci
 roughly halved power (`paper/explorations/matched_filter_longitudinal.py`). When visit noise is
 this correlated, extra visits carry little independent information. A prespecified final endpoint
 is close to optimal, and more animals are worth more than more visits.
+
+Estimating confounding directions from the data rather than from reference samples is attractive
+and is already common practice in the form of surrogate-variable and principal-component
+adjustment. The partial-reprogramming reanalysis shows how it fails: the leading control
+component, fitted on every control and then projected out of contrasts built on those same
+controls, converted a non-significant retained effect into a significant one. Nothing about the
+treated samples entered the fit, so the usual check for circularity passes, yet the component was
+partly fitted to the control deviations it then removed. Holding each contrast's control out of
+the fit costs one decomposition per contrast and removes the path entirely. Where a nuisance
+subspace is estimated from samples that also appear in the comparison, the held-out estimate is
+the one to report, and the gap between it and the in-sample estimate should be reported with it.
 
 ## 5. Limitations
 

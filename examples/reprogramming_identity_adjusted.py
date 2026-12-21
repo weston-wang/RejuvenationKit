@@ -38,6 +38,8 @@ from rejuvenatekit.reprogramming import (
     clock_exposure,
     contrasts_from_frame,
     contrasts_from_frame_subspace,
+    control_subspace,
+    decompose_contrasts_held_out_controls,
     dedifferentiation_axis,
     donors_needed_for_retained_rejuvenation,
     identity_subspace,
@@ -328,6 +330,58 @@ def main() -> None:
                 subspace.name,
             )
             break
+
+        controls = untreated_controls(transient)
+        donors = {column: str(column)[:2] for column in controls}
+        try:
+            fit = control_subspace(
+                transient,
+                control_columns=controls,
+                cpgs=clock.cpgs,
+                replicate_pairs=replicates,
+                group_labels=donors,
+                null_draws=200,
+            )
+        except ValueError as error:
+            print(f"  control subspace: {error}")
+        else:
+            print(
+                f"  control subspace: rank {fit.rank} of {len(fit.squared_lengths)} components, "
+                f"{fit.degrees_of_freedom} degrees of freedom"
+            )
+            for index, (length, threshold) in enumerate(
+                zip(fit.squared_lengths, fit.null_thresholds, strict=True), start=1
+            ):
+                verdict = "kept" if index <= fit.rank + 1 else None
+                if verdict is None:
+                    continue
+                print(
+                    f"    component {index}: {length:.4f} against null 95% {threshold:.4f} "
+                    f"({'kept' if index <= fit.rank else 'dropped'})"
+                )
+            describe_subspace(
+                "transient, control subspace (in sample)",
+                contrasts_from_frame_subspace(
+                    clock, fit.subspace, transient, transient_pairs(transient)
+                ),
+                clock,
+                fit.subspace.name,
+            )
+            describe_subspace(
+                "transient, control subspace (control held out)",
+                decompose_contrasts_held_out_controls(
+                    clock,
+                    transient,
+                    transient_pairs(transient),
+                    control_columns=controls,
+                    cpgs=clock.cpgs,
+                    replicate_pairs=replicates,
+                    group_labels=donors,
+                    null_draws=200,
+                ),
+                clock,
+                "control subspace (control held out)",
+            )
 
         spread = float(np.std([item.retained_years for item in transient_contrasts], ddof=1))
         donors = donors_needed_for_retained_rejuvenation(

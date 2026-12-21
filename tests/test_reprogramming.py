@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 import pytest
 from pydantic import ValidationError
@@ -16,9 +17,11 @@ from rejuvenatekit.reprogramming import (
     clock_exposure,
     contrasts_from_frame,
     contrasts_from_frame_subspace,
+    control_subspace,
     decompose_contrast,
     decompose_contrast_counterfactual,
     decompose_contrast_subspace,
+    decompose_contrasts_held_out_controls,
     dedifferentiation_axis,
     donors_needed_for_retained_rejuvenation,
     identity_subspace,
@@ -885,3 +888,203 @@ def test_noise_budget_separates_assay_noise_from_biology() -> None:
         retained_noise_budget(clock, subspace, contrasts[:1])
     with pytest.raises(ValueError, match="at least two units"):
         retained_noise_budget(clock, subspace, [contrasts[0], contrasts[1]])
+
+
+def _control_frame(
+    random: np.random.Generator,
+    *,
+    drift: npt.NDArray[np.float64] | None,
+    noise: float = 0.01,
+    donors: int = 3,
+    times: int = 4,
+) -> tuple[pd.DataFrame, list[str], dict[str, str], npt.NDArray[np.float64]]:
+    """Controls that drift along one direction, plus replicate pairs for the floor."""
+    origin = random.uniform(0.3, 0.7, len(CPGS))
+    frame = pd.DataFrame(index=list(CPGS))
+    columns: list[str] = []
+    labels: dict[str, str] = {}
+    for donor in range(donors):
+        base = origin + random.normal(0, 0.03, len(CPGS))
+        for time in range(times):
+            name = f"ctrl-{donor}-{time}"
+            moved = base.copy()
+            if drift is not None:
+                moved = moved + (time - (times - 1) / 2) * drift
+            frame[name] = moved + random.normal(0, noise, len(CPGS))
+            columns.append(name)
+            labels[name] = f"donor-{donor}"
+    frame["rep_a"] = origin + random.normal(0, noise, len(CPGS))
+    frame["rep_b"] = origin + random.normal(0, noise, len(CPGS))
+    return frame, columns, labels, origin
+
+
+def test_control_subspace_recovers_a_drift_nobody_named() -> None:
+    random = np.random.default_rng(211)
+    drift = random.normal(0, 0.05, len(CPGS))
+    frame, columns, labels, _ = _control_frame(random, drift=drift)
+    fit = control_subspace(
+        frame,
+        control_columns=columns,
+        cpgs=CPGS,
+        replicate_pairs=[("rep_a", "rep_b")],
+        group_labels=labels,
+        null_draws=50,
+    )
+    assert fit.rank == 1
+    assert fit.degrees_of_freedom == len(columns) - 3
+    assert fit.squared_lengths[0] > fit.null_thresholds[0]
+    assert fit.squared_lengths[fit.rank] <= fit.null_thresholds[fit.rank]
+    recovered = np.asarray(fit.subspace.directions[0].coordinates, dtype=np.float64)
+    unit = drift / np.linalg.norm(drift)
+    assert abs(float(recovered @ unit / np.linalg.norm(recovered))) > 0.95
+    # The direction is a weighted sum of the control samples, exactly.
+    weights = dict(fit.subspace.directions[0].sample_weights)
+    rebuilt = sum(
+        weight * frame.loc[list(CPGS), column].to_numpy(dtype=np.float64)
+        for column, weight in weights.items()
+    )
+    assert np.allclose(rebuilt, recovered, atol=1e-9)
+    assert fit.subspace.variance_per_cpg
+
+
+def test_control_subspace_refuses_noise_and_respects_a_rank_cap() -> None:
+    random = np.random.default_rng(223)
+    frame, columns, labels, _ = _control_frame(random, drift=None, noise=0.03)
+    with pytest.raises(ValueError, match="no control direction exceeds"):
+        control_subspace(
+            frame,
+            control_columns=columns,
+            cpgs=CPGS,
+            replicate_pairs=[("rep_a", "rep_b")],
+            group_labels=labels,
+            null_draws=50,
+        )
+    drift = random.normal(0, 0.08, len(CPGS))
+    second = random.normal(0, 0.06, len(CPGS))
+    moving, columns, labels, _ = _control_frame(random, drift=drift, times=5)
+    for index, column in enumerate(columns):
+        moving[column] = moving[column] + (index % 5 == 0) * second
+    capped = control_subspace(
+        moving,
+        control_columns=columns,
+        cpgs=CPGS,
+        replicate_pairs=[("rep_a", "rep_b")],
+        group_labels=labels,
+        maximum_rank=1,
+        null_draws=50,
+    )
+    assert capped.rank == 1
+
+
+def test_control_subspace_guards_its_inputs() -> None:
+    random = np.random.default_rng(227)
+    drift = random.normal(0, 0.05, len(CPGS))
+    frame, columns, labels, _ = _control_frame(random, drift=drift)
+    common = {"cpgs": CPGS, "group_labels": labels, "null_draws": 10}
+    with pytest.raises(ValueError, match="replicate_pairs are required"):
+        control_subspace(frame, control_columns=columns, replicate_pairs=[], **common)
+    pairs = [("rep_a", "rep_b")]
+    with pytest.raises(ValueError, match="at least two control samples"):
+        control_subspace(frame, control_columns=[], replicate_pairs=pairs, **common)
+    with pytest.raises(ValueError, match="must be unique"):
+        control_subspace(
+            frame, control_columns=[*columns, columns[0]], replicate_pairs=pairs, **common
+        )
+    with pytest.raises(ValueError, match="not in the methylation frame"):
+        control_subspace(frame, control_columns=["absent"], replicate_pairs=pairs, **common)
+    with pytest.raises(ValueError, match="null_quantile"):
+        control_subspace(
+            frame,
+            control_columns=columns,
+            replicate_pairs=pairs,
+            cpgs=CPGS,
+            group_labels=labels,
+            null_quantile=1.5,
+        )
+    with pytest.raises(ValueError, match="null_draws"):
+        control_subspace(
+            frame,
+            control_columns=columns,
+            replicate_pairs=pairs,
+            cpgs=CPGS,
+            group_labels=labels,
+            null_draws=0,
+        )
+    with pytest.raises(ValueError, match="no group label"):
+        control_subspace(
+            frame,
+            control_columns=columns,
+            replicate_pairs=pairs,
+            cpgs=CPGS,
+            group_labels={columns[0]: "donor-0"},
+            null_draws=10,
+        )
+    with pytest.raises(ValueError, match="no degrees of freedom"):
+        control_subspace(
+            frame,
+            control_columns=columns[:1],
+            replicate_pairs=pairs,
+            cpgs=CPGS,
+            group_labels=labels,
+            null_draws=10,
+        )
+
+
+def test_held_out_controls_keep_an_orthogonal_treatment_effect() -> None:
+    random = np.random.default_rng(229)
+    clock = linear_clock()
+    drift = random.normal(0, 0.05, len(CPGS))
+    frame, columns, labels, _ = _control_frame(random, drift=drift, donors=4, times=4)
+    # A treatment effect deliberately orthogonal to the drift must survive projection.
+    weights = clock.weights(CPGS)
+    effect = weights - drift * float(weights @ drift) / float(drift @ drift)
+    # Negative multiple of the clock's own weights, so the clock falls.
+    effect = -effect / np.linalg.norm(effect) * 0.05
+    pairs = []
+    for column in columns:
+        treated = f"tx-{column}"
+        frame[treated] = frame[column].to_numpy(dtype=np.float64) + effect
+        pairs.append({"treated": treated, "control": column, "unit": labels[column]})
+    held = decompose_contrasts_held_out_controls(
+        clock,
+        frame,
+        pairs,
+        control_columns=columns,
+        cpgs=clock.cpgs,
+        replicate_pairs=[("rep_a", "rep_b")],
+        group_labels=labels,
+        null_draws=25,
+    )
+    assert len(held) == len(pairs)
+    report = summarize_subspace_contrasts(held, clock=clock.name, subspace="held out")
+    # Almost all of the clock change is retained: the effect is orthogonal to the drift.
+    assert abs(report.dedifferentiation_years_mean) < 0.25 * abs(report.total_years_mean)
+    assert report.retained_years_mean < 0
+    assert abs(report.retained_years_mean) > 0.75 * abs(report.total_years_mean)
+
+    def predict(profiles: pd.DataFrame) -> pd.Series:
+        return clock.predicted_age(profiles)
+
+    callable_clock = CallableClock(name="wrapped", cpgs=tuple(clock.cpgs), predict=predict)
+    with pytest.raises(TypeError, match="counterfactual=True"):
+        decompose_contrasts_held_out_controls(
+            callable_clock,
+            frame,
+            pairs,
+            control_columns=columns,
+            cpgs=clock.cpgs,
+            replicate_pairs=[("rep_a", "rep_b")],
+            group_labels=labels,
+            null_draws=10,
+        )
+    with pytest.raises(ValueError, match="too few control samples"):
+        decompose_contrasts_held_out_controls(
+            clock,
+            frame,
+            pairs[:1],
+            control_columns=columns[:2],
+            cpgs=clock.cpgs,
+            replicate_pairs=[("rep_a", "rep_b")],
+            group_labels=labels,
+            null_draws=10,
+        )
