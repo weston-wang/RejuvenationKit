@@ -7,6 +7,18 @@ Keep a Changelog format.
 
 ### Added
 
+- **Mouse in vivo partial reprogramming.** `datasets` pins Browder et al. 2022 (GSE190665):
+  168 mammalian-array profiles across wild-type controls, untreated 4F animals and 4F animals
+  induced for 1, 7 and 10 months. `download_reprogramming_metadata` fetches the per-sample
+  annotation from GEO as a tidy frame -- genotype, condition, duration, group, age, sex and the
+  matrix column each array belongs to -- rather than pinning a copy that could go stale against
+  a corrected label. All 168 columns match their annotation. The beta adapter now also accepts
+  quoted probe identifiers.
+- **Rehearsed publishing.** The publish workflow takes a manual dispatch targeting TestPyPI, and
+  the build job installs the wheel it just built and runs the command line from it before
+  anything is uploaded. `docs/releasing.md` records the trusted-publisher settings, the dry run
+  and the release checklist.
+
 - **Rejuvenation separated from dedifferentiation in partial reprogramming.**
   `rejuvenatekit.reprogramming` splits any linear clock's change into the part attributable
   to movement along a measured fibroblast-to-pluripotent axis and the part orthogonal to it,

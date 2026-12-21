@@ -531,6 +531,7 @@ def test_pinned_series_checksums_are_recorded() -> None:
     assert set(REPROGRAMMING_SERIES) == {
         "blood_reference",
         "continuous",
+        "mouse_in_vivo",
         "time_course",
         "transient",
     }
@@ -1397,3 +1398,98 @@ def test_borrowed_axis_bias_is_exact_for_a_pure_axis_contrast() -> None:
     no_exposure = agreement.model_copy(update={"clock_exposure_ratio": 0.0})
     with pytest.raises(ValueError, match="no clock exposure"):
         borrowed_axis_bias(no_exposure, estimated_attributable_linear=borrowed_linear)
+
+
+def test_metadata_fetcher_parses_sample_characteristics(monkeypatch) -> None:
+    import io
+
+    from rejuvenatekit.datasets import reprogramming as adapter
+
+    brief = (
+        b"^SAMPLE = GSM1\n"
+        b"!Sample_title = Sample1.Mouse.204529320080_R01C01\n"
+        b"!Sample_characteristics_ch1 = genotype: WT\n"
+        b"!Sample_characteristics_ch1 = condition: Control\n"
+        b"!Sample_characteristics_ch1 = mouse strain: c57/B6\n"
+        b"!Sample_characteristics_ch1 = malformed line without a colon\n"
+        b"^SAMPLE = GSM2\n"
+        b"!Sample_title = Sample2.Mouse.204529320080_R02C01\n"
+        b"!Sample_characteristics_ch1 = genotype: 4F\n"
+        b"!Sample_characteristics_ch1 = condition: Treated (+Dox)\n"
+        b"^SAMPLE = GSM3\n"
+        b"!Sample_title = a title with no chip position\n"
+        b"!Sample_characteristics_ch1 = genotype: 4F\n"
+    )
+
+    class FakeResponse(io.BytesIO):
+        def __enter__(self) -> FakeResponse:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            self.close()
+
+    monkeypatch.setattr(adapter, "urlopen", lambda *a, **k: FakeResponse(brief))
+    frame = adapter.download_reprogramming_metadata("mouse_in_vivo")
+    assert list(frame["accession"]) == ["GSM1", "GSM2", "GSM3"]
+    assert list(frame["genotype"]) == ["WT", "4F", "4F"]
+    assert frame.loc[0, "mouse_strain"] == "c57/B6"
+    # The matrix column comes from the chip position in the title, where there is one.
+    assert frame.loc[0, "column"] == "X204529320080_R01C01"
+    assert pd.isna(frame.loc[2, "column"])
+    assert "malformed line without a colon" not in frame.columns
+
+    with pytest.raises(ValueError, match="unknown arm"):
+        adapter.download_reprogramming_metadata("nowhere")
+
+    monkeypatch.setattr(adapter, "urlopen", lambda *a, **k: FakeResponse(b"nothing here\n"))
+    with pytest.raises(ValueError, match="no samples"):
+        adapter.download_reprogramming_metadata("mouse_in_vivo")
+
+
+def test_beta_adapter_accepts_quoted_probe_identifiers(tmp_path, monkeypatch) -> None:
+    import gzip
+    import hashlib
+    import io
+
+    from rejuvenatekit.datasets import reprogramming as adapter
+
+    body = (
+        b'"CGid","X1_R01C01","X1_R02C01"\n'
+        b'"cg00000165",0.49,0.48\n'
+        b'"cg99999999",0.10,0.20\n'
+        b'"cg00001209",0.92,0.93\n'
+    )
+    payload = gzip.compress(body)
+    series = adapter.ReprogrammingSeries(
+        accession="GSETEST",
+        url="https://example.invalid/b.csv.gz",
+        sha256=hashlib.sha256(payload).hexdigest(),
+        description="test",
+    )
+    monkeypatch.setitem(adapter.REPROGRAMMING_SERIES, "mouse_in_vivo", series)
+
+    class FakeResponse(io.BytesIO):
+        def __enter__(self) -> FakeResponse:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            self.close()
+
+    monkeypatch.setattr(adapter, "urlopen", lambda *a, **k: FakeResponse(payload))
+    target = tmp_path / "mouse.csv"
+    adapter.download_reprogramming_methylation(
+        "mouse_in_vivo", ["cg00000165", "cg00001209"], target
+    )
+    frame = adapter.read_reprogramming_methylation(target)
+    assert list(frame.index) == ["cg00000165", "cg00001209"]
+    assert list(frame.columns) == ["X1_R01C01", "X1_R02C01"]
+    assert frame.loc["cg00001209", "X1_R02C01"] == pytest.approx(0.93)
+
+
+def test_pinned_mouse_series() -> None:
+    from rejuvenatekit.datasets import REPROGRAMMING_SERIES
+
+    series = REPROGRAMMING_SERIES["mouse_in_vivo"]
+    assert series.accession == "GSE190665"
+    assert series.layout == "beta"
+    assert re.fullmatch(r"[0-9a-f]{64}", series.sha256)

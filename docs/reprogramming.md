@@ -173,6 +173,48 @@ not to pick a favourite but to report \(s\) next to whatever clock is used. Hann
 further compromised here by having only 63 of its CpGs on this array, and in the
 continuous arm its drop and its axis component disagree in sign.
 
+## Mouse, in vivo
+
+The experiments this is meant to serve are not cell culture. `datasets` pins Browder et
+al. 2022's in vivo partial reprogramming series (GSE190665): 168 arrays on the mammalian
+methylation chip across seven arms — wild-type controls, 4F animals untreated, and 4F
+animals induced for 1, 7 and 10 months — with normalised beta values.
+
+```python
+from rejuvenatekit.datasets import (
+    download_reprogramming_metadata,
+    download_reprogramming_methylation,
+    read_reprogramming_methylation,
+)
+
+annotation = download_reprogramming_metadata("mouse_in_vivo")
+download_reprogramming_methylation("mouse_in_vivo", clock.cpgs, cache / "mouse.csv")
+profiles = read_reprogramming_methylation(cache / "mouse.csv")
+```
+
+The annotation is fetched rather than pinned, because it is small and it is what changes
+when a submitter corrects a label — and a stale copy is worse than none, since a
+mislabelled treatment arm is not a failure anyone notices in the arithmetic. It returns
+one row per array with genotype, condition, duration of treatment, group, age and sex,
+and the matrix column each belongs to, derived from the chip position in the sample
+title. All 168 columns match their annotation.
+
+What the in vivo case changes, and what it does not:
+
+- **The projection is unchanged.** Treated-against-control contrasts decompose exactly as
+  in culture, with `unit` the animal rather than the donor.
+- **There is no fibroblast-to-iPSC reference in a living mouse**, so the named axis is not
+  available. The two tools built for exactly this are `control_subspace`, which takes the
+  directions the untreated animals themselves move along, and `composition_subspace`,
+  which takes cell-type reference profiles where a panel exists for the tissue.
+- **Clock coefficients must be supplied.** RejuvenateKit ships none, for mouse no more
+  than for human: the mammalian clocks' weights belong to their authors. Pass them to
+  `LinearClock` the same way, or run the whole thing through
+  `rejuvenatekit reprogramming` with a coefficient CSV.
+- **Induction duration is in months, not days**, and the dose-duration arms here (1, 7 and
+  10 months) are what `recommend_induction_window` is for. A window measured in culture
+  does not transfer to an animal, and nothing in this package pretends otherwise.
+
 ## In vivo: the confounder is composition
 
 In culture the confounder is the cell becoming something else. In tissue it is the

@@ -41,6 +41,7 @@ import pandas as pd
 __all__ = [
     "REPROGRAMMING_SERIES",
     "ReprogrammingSeries",
+    "download_reprogramming_metadata",
     "download_reprogramming_methylation",
     "read_reprogramming_methylation",
 ]
@@ -133,6 +134,18 @@ REPROGRAMMING_SERIES: dict[str, ReprogrammingSeries] = {
             ("GSM1346024", "H9_1"),
             ("GSM1346025", "H9_2"),
             ("GSM1346026", "201B7"),
+        ),
+    ),
+    "mouse_in_vivo": ReprogrammingSeries(
+        accession="GSE190665",
+        url=(
+            "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE190nnn/GSE190665/suppl/"
+            "GSE190665_datBetaNormalized.csv.gz"
+        ),
+        sha256="52541c7a34e776ddcd97214d86f1a7d11c4f952221401bc3078d6cc695705dde",
+        description=(
+            "In vivo partial reprogramming in 4F mice: 168 arrays across tissues, "
+            "wild-type and 4F animals, treated and untreated, induction up to 7 months"
         ),
     ),
     "blood_reference": ReprogrammingSeries(
@@ -278,7 +291,7 @@ def _filtered_rows(handle: Iterable[bytes], wanted: frozenset[str]) -> Iterable[
             header = False
             yield line
             continue
-        probe = line.split(",", 1)[0]
+        probe = line.split(",", 1)[0].strip().strip('"')
         if probe in wanted:
             yield line
 
@@ -354,6 +367,56 @@ def download_reprogramming_methylation(
         raise ValueError(f"none of the requested CpGs are present in {series.accession}")
     shutil.move(str(partial), str(destination))
     return destination
+
+
+_GEO_QUERY = "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi"
+
+
+def download_reprogramming_metadata(arm: str, *, timeout: float = 120.0) -> pd.DataFrame:
+    """Fetch one series' per-sample annotation from GEO as a tidy frame.
+
+    Returns one row per sample with its accession, its title, the matrix column it
+    corresponds to, and one column per ``Sample_characteristics`` key the series uses --
+    for the mouse series, genotype, condition, duration of treatment, tissue, age and sex.
+
+    Annotation is fetched rather than pinned because it is small, it is what changes when
+    a submitter corrects a label, and a stale copy of it is worse than no copy: a mislabelled
+    treatment arm is not a failure anyone notices in the arithmetic.
+
+    The matrix column is derived from the sample title where that title ends in a chip
+    position, which is how this series names its columns (``X<chip>_R01C01``).
+    """
+    if arm not in REPROGRAMMING_SERIES:
+        raise ValueError(f"unknown arm {arm!r}; choose from {sorted(REPROGRAMMING_SERIES)}")
+    series = REPROGRAMMING_SERIES[arm]
+    query = f"{_GEO_QUERY}?acc={series.accession}&targ=gsm&form=text&view=brief"
+    request = Request(query, headers={"User-Agent": _USER_AGENT})
+    with urlopen(request, timeout=timeout) as response:
+        text = response.read().decode("utf-8", errors="replace")
+    rows: list[dict[str, str]] = []
+    current: dict[str, str] = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith("^SAMPLE"):
+            if current:
+                rows.append(current)
+            current = {"accession": line.split("=", 1)[1].strip()}
+        elif line.startswith("!Sample_title"):
+            current["title"] = line.split("=", 1)[1].strip()
+        elif line.startswith("!Sample_characteristics"):
+            value = line.split("=", 1)[1].strip()
+            key, _, content = value.partition(":")
+            if content:
+                current[key.strip().lower().replace(" ", "_")] = content.strip()
+    if current:
+        rows.append(current)
+    if not rows:
+        raise ValueError(f"GEO returned no samples for {series.accession}")
+    frame = pd.DataFrame(rows)
+    if "title" in frame.columns:
+        positions = frame["title"].str.extract(r"(\d{10,}_R\d\dC\d\d)$")[0]
+        frame["column"] = ("X" + positions).where(positions.notna())
+    return frame
 
 
 def read_reprogramming_methylation(path: Path) -> pd.DataFrame:
