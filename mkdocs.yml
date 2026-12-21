@@ -7,6 +7,7 @@ nav:
   - Study design:
       - Multi-arm and combination studies: design-guide.md
       - Combination analysis: phase-4-combinations.md
+      - Staged and multi-cohort designs: design-graphs.md
   - Treatment effects:
       - Randomized treatment effects: randomized-treatment-effects.md
       - Multivariate change detection: multivariate-change-detection.md

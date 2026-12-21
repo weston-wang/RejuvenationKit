@@ -46,6 +46,11 @@ from rejuvenatekit.combinations import (
     balanced_factorial_allocation,
     recommend_two_by_two_design,
 )
+from rejuvenatekit.design_graph import (
+    CohortAllocation,
+    DesignGraph,
+    interaction_contrast,
+)
 from rejuvenatekit.detection import (
     ChangeDetectionConfig,
     ChangeDetectionModel,
@@ -173,6 +178,7 @@ from rejuvenatekit.surrogates import (
 )
 from rejuvenatekit.survival import (
     ArmSurvival,
+    LifespanPowerResult,
     RestrictedMeanSurvivalReport,
     SurvivalContrast,
     combination_survival_interaction,
@@ -180,6 +186,7 @@ from rejuvenatekit.survival import (
     compare_survival_to_control_stratified,
     log_rank_components,
     restricted_mean_survival,
+    simulate_lifespan_power,
 )
 from rejuvenatekit.treatment_effect import (
     CrossValidatedSubjectScore,
@@ -232,12 +239,14 @@ __all__ = [
     "ChangeDetectionModel",
     "ChangeDetectionReport",
     "ClockFit",
+    "CohortAllocation",
     "CombinationAnalysisReport",
     "CombinationDesignDiagnostic",
     "CovarianceEstimator",
     "CrossModalityCovariancePolicy",
     "CrossValidatedSubjectScore",
     "DesignCellAllocation",
+    "DesignGraph",
     "DifferentialAttrition",
     "EffectDirection",
     "EndpointExclusion",
@@ -277,6 +286,7 @@ __all__ = [
     "LeaveOneEvidenceModalityOut",
     "LeaveOneEvidenceOut",
     "LeaveOneModalityOut",
+    "LifespanPowerResult",
     "LinearGaussianStateConfig",
     "LinearGaussianStateEstimator",
     "LongitudinalAlignmentError",
@@ -385,6 +395,7 @@ __all__ = [
     "extract_visit_aligned_values",
     "fit_trial_level",
     "individual_level_association",
+    "interaction_contrast",
     "load_rejuvenation_workflow_report",
     "log_rank_components",
     "predict_outcome_effect",
@@ -393,6 +404,7 @@ __all__ = [
     "restricted_mean_survival",
     "run_phase1_audit",
     "run_rejuvenation_workflow",
+    "simulate_lifespan_power",
     "simulate_trial_level_precision",
     "state_report_to_endpoints",
     "study_artifact_hash",

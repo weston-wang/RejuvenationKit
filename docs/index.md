@@ -8,6 +8,7 @@ one control group, aging clocks as endpoints, and repeated visits.
 | If you want to… | Read |
 |---|---|
 | Plan a multi-arm or combination study | [Designing multi-arm and combination studies](design-guide.md) |
+| Plan a program that spans cohorts, sites or years | [Staged and multi-cohort designs](design-graphs.md) |
 | See what goes wrong with standard analyses, and by how much | [Methods note (draft)](https://github.com/weston-wang/RejuvenationKit/blob/main/paper/methods-note.md) |
 | Compare the molecular responses of several interventions | [Shared-control concordance reanalysis](gse131754-concordance-reanalysis.md) |
 | Estimate a randomized treatment effect over repeated visits | [Randomized treatment effects](randomized-treatment-effects.md) |

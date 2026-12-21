@@ -163,3 +163,33 @@ def test_inputs_are_validated() -> None:
             horizon=2.0,
             names=("x", "x"),
         )
+
+
+def test_lifespan_power_is_calibrated_and_increases_with_animals() -> None:
+    from rejuvenatekit.survival import simulate_lifespan_power
+
+    random = np.random.default_rng(5)
+    controls = random.weibull(2, 300) * 900
+    null = simulate_lifespan_power(
+        controls, animals_per_arm=20, lifespan_extension=0.0, horizon=900.0, simulations=2000
+    )
+    # Only gains count as detections, so the null rate is about alpha / 2.
+    assert null.power == pytest.approx(0.025, abs=0.012)
+    powers = [
+        simulate_lifespan_power(
+            controls, animals_per_arm=n, lifespan_extension=0.15, horizon=900.0, simulations=400
+        ).power
+        for n in (10, 40, 120)
+    ]
+    assert powers[0] < powers[1] < powers[2]
+    result = simulate_lifespan_power(
+        controls, animals_per_arm=10, lifespan_extension=0.15, horizon=900.0, simulations=10
+    )
+    expected = np.mean(np.minimum(controls * 1.15, 900.0)) - np.mean(np.minimum(controls, 900.0))
+    assert result.expected_rmst_gain == pytest.approx(expected)
+    with pytest.raises(ValueError, match="ten"):
+        simulate_lifespan_power(
+            controls[:5], animals_per_arm=5, lifespan_extension=0.1, horizon=500.0
+        )
+    with pytest.raises(ValueError, match="horizon"):
+        simulate_lifespan_power(controls, animals_per_arm=5, lifespan_extension=0.1, horizon=1e9)

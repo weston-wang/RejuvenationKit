@@ -448,3 +448,83 @@ def compare_survival_to_control_stratified(
         ),
         multiplicity_method="holm",
     )
+
+
+class LifespanPowerResult(BaseModel):
+    """Simulated power of an RMST comparison for one design."""
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    animals_per_arm: int = Field(ge=2)
+    lifespan_extension: float
+    horizon: float = Field(gt=0)
+    alpha: float = Field(gt=0, lt=1)
+    simulations: int = Field(ge=1)
+    power: float = Field(ge=0, le=1)
+    expected_rmst_gain: float
+    method: str = (
+        "control lifespans resampled with replacement; treated lifespans are resampled control "
+        "lifespans multiplied by (1 + lifespan_extension); two-sided RMST t test"
+    )
+
+
+def simulate_lifespan_power(
+    control_lifespans: npt.ArrayLike,
+    *,
+    animals_per_arm: int,
+    lifespan_extension: float,
+    horizon: float,
+    alpha: float = 0.05,
+    comparisons: int = 1,
+    simulations: int = 2_000,
+    random_seed: int = 0,
+) -> LifespanPowerResult:
+    """Estimate the power of a treated-versus-control RMST comparison by simulation.
+
+    Uses an observed control lifespan distribution, for example ITP controls of the
+    same strain and sex, instead of a parametric curve. A treatment that extends
+    lifespan by a fraction ``lifespan_extension`` multiplies every lifespan by
+    ``1 + lifespan_extension`` (an accelerated-failure-time effect). ``comparisons``
+    applies a Bonferroni-divided alpha when several arms share one control.
+    All animals are followed to death or past the horizon.
+    """
+    lifespans = np.asarray(control_lifespans, dtype=np.float64)
+    if lifespans.ndim != 1 or len(lifespans) < 10 or not np.isfinite(lifespans).all():
+        raise ValueError("need at least ten finite control lifespans")
+    if animals_per_arm < 2 or simulations < 1 or comparisons < 1:
+        raise ValueError("animals_per_arm >= 2, simulations >= 1 and comparisons >= 1 required")
+    if not 0 < alpha < 1:
+        raise ValueError("alpha must lie in (0, 1)")
+    if horizon <= 0 or horizon > lifespans.max():
+        raise ValueError("horizon must lie within the observed control lifespans")
+    random = np.random.default_rng(random_seed)
+    factor = 1 + lifespan_extension
+    threshold = alpha / comparisons
+    everyone_died = np.ones(animals_per_arm, dtype=bool)
+    rejections = 0
+    for _ in range(simulations):
+        control = random.choice(lifespans, animals_per_arm, replace=True)
+        treated = random.choice(lifespans, animals_per_arm, replace=True) * factor
+        arms = {}
+        for name, values in (("treated", treated), ("control", control)):
+            mean, error = restricted_mean_survival(values, everyone_died, horizon)
+            arms[name] = ArmSurvival(
+                arm=name,
+                subjects=animals_per_arm,
+                deaths=animals_per_arm,
+                restricted_mean=mean,
+                standard_error=error,
+            )
+        contrast = _contrast("treated - control", {"treated": 1.0, "control": -1.0}, arms, 0.95)
+        rejections += contrast.p_value < threshold and contrast.estimate > 0
+    capped = np.minimum(lifespans, horizon)
+    expected_gain = float(np.mean(np.minimum(lifespans * factor, horizon)) - np.mean(capped))
+    return LifespanPowerResult(
+        animals_per_arm=animals_per_arm,
+        lifespan_extension=lifespan_extension,
+        horizon=horizon,
+        alpha=alpha,
+        simulations=simulations,
+        power=rejections / simulations,
+        expected_rmst_gain=expected_gain,
+    )

@@ -134,6 +134,18 @@ days, and its 2 x 2 interaction answers directly whether a combination added mor
 its parts. Stratify by site or batch with `compare_survival_to_control_stratified`: in the ITP's C2011 cohort, male control lifespan differed by about 125 days between sites ([ITP reanalysis](itp-lifespan-reanalysis.md)). With 10–15 animals per arm, use the corrected t intervals in `survival`: textbook
 normal intervals covered 91–92% at nominal 95% ([lifespan and survival](survival.md)).
 
+## 9. Staged programs: repeat a single agent, not the control
+
+When single agents and the combination run in different cohorts, every cross-cohort comparison
+passes through the arms the cohorts share. The precision of any contrast can be computed exactly
+from the allocation ([staged and multi-cohort designs](design-graphs.md)). Suppose cohort 1 ran
+control, A and B. Running the combination in cohort 2 beside A gives the same interaction
+precision as one concurrent 2 x 2. Running it beside a fresh control gives twice the variance.
+
+For lifespan, size each sex separately. With ITP control lifespans, a 10% extension needs about
+80 female mice per arm for 80% power, and far more males
+([lifespan and survival](survival.md)).
+
 ## Checklist
 
 - [ ] Primary contrast, endpoint, scale and model written in the protocol.
@@ -142,5 +154,6 @@ normal intervals covered 91–92% at nominal 95% ([lifespan and survival](surviv
 - [ ] Randomization blocks recorded and passed to the analysis.
 - [ ] Site, lot, plate and run balanced across arms and visits.
 - [ ] Clock reference line fitted on controls or baselines only.
-- [ ] Lifespan horizon prespecified, within follow-up in every arm.
+- [ ] Lifespan horizon prespecified, within follow-up in every arm; each sex sized separately.
+- [ ] For staged programs, the combination's cohort includes a single-agent arm.
 - [ ] Multiplicity across visits and secondary endpoints handled.

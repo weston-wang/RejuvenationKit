@@ -76,6 +76,24 @@ results were:
 
 The 2 x 2 interaction interval covered 95% at 15 and 25 animals per arm.
 
+## Planning a lifespan study
+
+`simulate_lifespan_power` resamples real control lifespans instead of assuming a parametric
+curve. A treatment that extends lifespan by a fraction p multiplies every lifespan by 1 + p.
+Power is the fraction of simulated studies in which the RMST comparison detects a gain. Using ITP
+UM-HET3 controls from cohort C2011 (`examples/lifespan_power_planning.py`), with a horizon of
+1,050 days and α = 0.05:
+
+| Extension | Female RMST gain | Female power, 40 / 80 / 120 per arm | Male RMST gain | Male power, 40 / 80 / 120 per arm |
+|---:|---:|---:|---:|---:|
+| 5% | 33 days | 0.17 / 0.32 / 0.43 | 30 days | 0.09 / 0.12 / 0.18 |
+| 10% | 63 days | 0.51 / 0.81 / 0.94 | 58 days | 0.21 / 0.37 / 0.51 |
+| 20% | 110 days | 0.95 / 1.00 / 1.00 | 106 days | 0.56 / 0.85 / 0.95 |
+
+Detecting a 10% lifespan extension with 80% power takes about 80 female mice per arm. Male
+lifespans in this cohort are more variable, partly because sites differ, so males need far more.
+Sex-specific planning matters. Pooled-sex designs inherit the harder case.
+
 ## Checks
 
 - RMST point estimates match lifelines to 10⁻⁶.
@@ -90,5 +108,5 @@ See `tests/test_survival.py`.
   methods, which are not yet implemented.
 - **Horizon.** RMST answers a question up to τ only. It says nothing about survival beyond the
   horizon.
-- **Planning.** Power planning for RMST and log-rank endpoints is not yet included; simulate the
-  planned design with `combination_survival_interaction` until it is.
+- **Planning by resampling.** `simulate_lifespan_power` resamples one pool of control lifespans
+  and ignores site structure, so it is conservative when sites differ.
