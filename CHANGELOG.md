@@ -22,6 +22,17 @@ Keep a Changelog format.
   the culture-duration direction is shorter than replicate noise and is refused by name;
   adding vector exposure moves 1.8 of transient reprogramming's 8.6 retained years into the
   identity-attributable part.
+- **Clock-agnostic decomposition.** `decompose_contrast_counterfactual` answers the same
+  question for any predictor, including neural clocks with no weight vector, by evaluating
+  it on counterfactual profiles moved along the identity directions by the contrast's own
+  coordinates. For a linear clock it reproduces the algebraic split to 7.1e-14 years across
+  the 13 MPTR contrasts; counterfactual beta values outside [0, 1] are clipped by default
+  and counted in `clipped_values`.
+- **Technical-versus-biological noise budget.** `retained_noise_budget` splits the observed
+  donor-mean scatter in retained years into the assay floor implied by the per-CpG replicate
+  variances and the residual biological term, and reports how many donors, or arrays per
+  profile, a target effect needs. On the Gill et al. transient arm 47% of the between-donor
+  variance is the array at one array per profile, falling to 24% with duplicates.
 - **GEO partial-reprogramming adapters.** `datasets.download_reprogramming_methylation`
   streams the two 530 MB processed matrices, verifies their pinned SHA-256 from the streamed
   bytes and keeps only the requested CpGs.

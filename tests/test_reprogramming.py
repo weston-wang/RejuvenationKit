@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from rejuvenatekit.reprogramming import (
+    CallableClock,
     DedifferentiationAxis,
     InductionWindow,
     LinearClock,
@@ -16,11 +17,13 @@ from rejuvenatekit.reprogramming import (
     contrasts_from_frame,
     contrasts_from_frame_subspace,
     decompose_contrast,
+    decompose_contrast_counterfactual,
     decompose_contrast_subspace,
     dedifferentiation_axis,
     donors_needed_for_retained_rejuvenation,
     identity_subspace,
     recommend_induction_window,
+    retained_noise_budget,
     summarize_retained_rejuvenation,
     summarize_subspace_contrasts,
 )
@@ -728,3 +731,157 @@ def test_subspace_summary_and_frame_helper() -> None:
         )
     with pytest.raises(ValueError, match="does not cover"):
         subspace.matrix(["cg99999999"])
+
+
+def test_counterfactual_matches_the_algebraic_split_for_a_linear_clock() -> None:
+    random = np.random.default_rng(101)
+    clock = linear_clock(transform="horvath_anti_log")
+    origin = random.uniform(0.3, 0.7, len(CPGS))
+    pluripotency = random.normal(0, 0.05, len(CPGS))
+    culture = random.normal(0, 0.05, len(CPGS))
+    frame, specification = subspace_frame(
+        {"pluripotency": pluripotency, "culture": culture}, origin
+    )
+    subspace = identity_subspace(frame, directions=specification, cpgs=clock.cpgs)
+    control = pd.Series(origin, index=list(CPGS))
+    treated = pd.Series(
+        origin + 0.2 * pluripotency + 0.3 * culture + random.normal(0, 0.01, len(CPGS)),
+        index=list(CPGS),
+    )
+    algebraic = decompose_contrast_subspace(
+        clock, subspace, control=control, treated=treated, label="x", unit="u"
+    )
+    counterfactual = decompose_contrast_counterfactual(
+        clock,
+        subspace,
+        control=control,
+        treated=treated,
+        label="x",
+        unit="u",
+        clip_to_unit_interval=False,
+    )
+    assert counterfactual.clipped_values == 0
+    assert counterfactual.retained_years == pytest.approx(algebraic.retained_years, abs=1e-9)
+    assert counterfactual.identity_years == pytest.approx(algebraic.identity_years, abs=1e-9)
+    for (name, first), (other, second) in zip(
+        counterfactual.attributable_years, algebraic.attributable_years, strict=True
+    ):
+        assert name == other
+        assert first == pytest.approx(second, abs=1e-9)
+
+
+def test_counterfactual_handles_a_nonlinear_clock_and_clipping() -> None:
+    random = np.random.default_rng(103)
+    reference = linear_clock()
+    weights = reference.weights(CPGS)
+    origin = random.uniform(0.3, 0.7, len(CPGS))
+    pluripotency = random.normal(0, 0.05, len(CPGS))
+    frame, specification = subspace_frame({"pluripotency": pluripotency}, origin)
+    subspace = identity_subspace(frame, directions=specification, cpgs=CPGS)
+
+    def squashed(profiles: pd.DataFrame) -> pd.Series:
+        linear = profiles.loc[list(CPGS)].to_numpy(dtype=np.float64).T @ weights
+        return pd.Series(60 / (1 + np.exp(-4 * linear)), index=profiles.columns)
+
+    clock = CallableClock(name="squashed", cpgs=tuple(CPGS), predict=squashed)
+    control = pd.Series(origin, index=list(CPGS))
+    # Pure movement along the axis: a nonlinear clock must still attribute all of it.
+    treated = pd.Series(origin + 0.4 * pluripotency, index=list(CPGS))
+    contrast = decompose_contrast_counterfactual(
+        clock, subspace, control=control, treated=treated, label="x", unit="u"
+    )
+    assert dict(contrast.progress)["pluripotency"] == pytest.approx(0.4)
+    assert contrast.retained_years == pytest.approx(0.0, abs=1e-9)
+    assert contrast.total_years == pytest.approx(contrast.identity_years, abs=1e-9)
+
+    # A counterfactual that leaves [0, 1] is clipped and the count is reported.
+    extreme = pd.Series(np.full(len(CPGS), 0.99), index=list(CPGS))
+    clipped = decompose_contrast_counterfactual(
+        clock,
+        subspace,
+        control=extreme,
+        treated=pd.Series(extreme.to_numpy() + 2 * pluripotency, index=list(CPGS)),
+        label="x",
+        unit="u",
+    )
+    assert clipped.clipped_values > 0
+
+    def wrong_samples(profiles: pd.DataFrame) -> pd.Series:
+        return pd.Series([1.0], index=["unexpected"])
+
+    broken = CallableClock(name="broken", cpgs=tuple(CPGS), predict=wrong_samples)
+    with pytest.raises(ValueError, match="ages for different samples"):
+        decompose_contrast_counterfactual(
+            broken, subspace, control=control, treated=treated, label="x", unit="u"
+        )
+
+    def array_output(profiles: pd.DataFrame) -> pd.Series:
+        return np.zeros(len(profiles.columns))  # type: ignore[return-value]
+
+    coerced = CallableClock(name="array", cpgs=tuple(CPGS), predict=array_output)
+    result = decompose_contrast_counterfactual(
+        coerced, subspace, control=control, treated=treated, label="x", unit="u"
+    )
+    assert result.total_years == pytest.approx(0.0)
+
+
+def test_noise_budget_separates_assay_noise_from_biology() -> None:
+    random = np.random.default_rng(107)
+    clock = linear_clock()
+    origin = random.uniform(0.3, 0.7, len(CPGS))
+    pluripotency = random.normal(0, 0.05, len(CPGS))
+    frame, specification = subspace_frame({"pluripotency": pluripotency}, origin)
+    noise = 0.01
+    frame["rep_a"] = origin + random.normal(0, noise, len(CPGS))
+    frame["rep_b"] = origin + random.normal(0, noise, len(CPGS))
+    subspace = identity_subspace(
+        frame,
+        directions=specification,
+        cpgs=clock.cpgs,
+        replicate_pairs=[("rep_a", "rep_b")],
+    )
+    assert len(subspace.variance_per_cpg) == len(subspace.cpgs)
+    contrasts = []
+    for donor in range(6):
+        base = origin + random.normal(0, 0.02, len(CPGS))
+        for replicate in range(2):
+            frame[f"c{donor}_{replicate}"] = base + random.normal(0, noise, len(CPGS))
+            frame[f"t{donor}_{replicate}"] = (
+                base + 0.2 * pluripotency + random.normal(0, noise, len(CPGS))
+            )
+            contrasts.append(
+                decompose_contrast_subspace(
+                    clock,
+                    subspace,
+                    control=frame[f"c{donor}_{replicate}"],
+                    treated=frame[f"t{donor}_{replicate}"],
+                    label=f"d{donor}r{replicate}",
+                    unit=f"donor-{donor}",
+                )
+            )
+    budget = retained_noise_budget(clock, subspace, contrasts)
+    assert budget.units == 6
+    assert budget.technical_standard_deviation > 0
+    # Here the truth is purely technical: no biological spread was simulated in the
+    # retained direction, so the technical floor should explain most of the scatter.
+    assert budget.technical_share_of_variance > 0.4
+    assert budget.biological_standard_deviation < budget.observed_standard_deviation
+    # Averaging more arrays lowers the technical floor as 1/sqrt(r).
+    doubled = retained_noise_budget(clock, subspace, contrasts, replicates_per_profile=4)
+    assert doubled.technical_standard_deviation == pytest.approx(
+        budget.technical_standard_deviation / 2, rel=1e-9
+    )
+    targeted = retained_noise_budget(clock, subspace, contrasts, target_retained_years=-1.0)
+    assert targeted.donors_for_target is not None and targeted.donors_for_target >= 2
+    with pytest.raises(ValueError, match="no per-CpG variances"):
+        retained_noise_budget(
+            clock,
+            identity_subspace(frame, directions=specification, cpgs=clock.cpgs),
+            contrasts,
+        )
+    with pytest.raises(ValueError, match="replicates_per_profile"):
+        retained_noise_budget(clock, subspace, contrasts, replicates_per_profile=0)
+    with pytest.raises(ValueError, match="at least two contrasts"):
+        retained_noise_budget(clock, subspace, contrasts[:1])
+    with pytest.raises(ValueError, match="at least two units"):
+        retained_noise_budget(clock, subspace, [contrasts[0], contrasts[1]])

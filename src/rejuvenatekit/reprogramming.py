@@ -39,8 +39,9 @@ maturation-phase transient reprogramming essentially none of a 10-year drop is.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from typing import Literal, cast
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Literal, Protocol, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -50,11 +51,14 @@ from scipy.stats import nct
 from scipy.stats import t as student_t
 
 __all__ = [
+    "CallableClock",
     "ClockExposure",
+    "ClockFunction",
     "DedifferentiationAxis",
     "IdentitySubspace",
     "InductionWindow",
     "LinearClock",
+    "NoiseBudget",
     "ReprogrammingContrast",
     "RetainedRejuvenationReport",
     "SubspaceContrast",
@@ -63,11 +67,13 @@ __all__ = [
     "contrasts_from_frame",
     "contrasts_from_frame_subspace",
     "decompose_contrast",
+    "decompose_contrast_counterfactual",
     "decompose_contrast_subspace",
     "dedifferentiation_axis",
     "donors_needed_for_retained_rejuvenation",
     "identity_subspace",
     "recommend_induction_window",
+    "retained_noise_budget",
     "summarize_retained_rejuvenation",
     "summarize_subspace_contrasts",
 ]
@@ -84,6 +90,51 @@ def _anti_log_linear(
         (1 + adult_age) * np.exp(values) - 1,
         (1 + adult_age) * values + adult_age,
     )
+
+
+class ClockFunction(Protocol):
+    """Anything that can name its CpGs and predict an age for a profile frame."""
+
+    @property
+    def name(self) -> str:  # pragma: no cover - structural
+        """A label for the clock."""
+        ...
+
+    @property
+    def cpgs(self) -> tuple[str, ...]:  # pragma: no cover - structural
+        """The CpGs the clock reads."""
+        ...
+
+    def predicted_age(self, profiles: pd.DataFrame) -> pd.Series:  # pragma: no cover
+        """Predict one age per column of a CpG-by-sample frame."""
+        ...
+
+
+@dataclass(frozen=True)
+class CallableClock:
+    """Wrap any age predictor, linear or not, for counterfactual decomposition.
+
+    A neural clock such as AltumAge has no weight vector, so the algebraic split does
+    not apply to it. The counterfactual split does: the identity-attributable change
+    is what the clock reads on the control profile moved along the identity directions
+    by the contrast's own coordinates, and the rest of the observed change is retained.
+    Only clock evaluations are needed, never gradients.
+
+    ``predict`` receives a CpG-by-sample frame and returns one age per column.
+    """
+
+    name: str
+    cpgs: tuple[str, ...]
+    predict: Callable[[pd.DataFrame], pd.Series]
+
+    def predicted_age(self, profiles: pd.DataFrame) -> pd.Series:
+        """Predict ages, checking the shape of what the wrapped callable returns."""
+        result = self.predict(profiles)
+        if not isinstance(result, pd.Series):
+            result = pd.Series(np.asarray(result, dtype=np.float64), index=profiles.columns)
+        if list(result.index) != list(profiles.columns):
+            raise ValueError(f"clock {self.name!r} returned ages for different samples")
+        return result.astype(float)
 
 
 class LinearClock(BaseModel):
@@ -152,6 +203,7 @@ class DedifferentiationAxis(BaseModel):
     origin_samples: int = Field(ge=1)
     target_samples: int = Field(ge=1)
     noise_variance_removed: float = Field(ge=0)
+    variance_per_cpg: tuple[float, ...] = ()
 
     @model_validator(mode="after")
     def validate_axis(self) -> DedifferentiationAxis:
@@ -162,6 +214,8 @@ class DedifferentiationAxis(BaseModel):
             raise ValueError("axis CpGs must be unique")
         if self.squared_norm > self.raw_squared_norm + 1e-12:
             raise ValueError("noise-corrected squared norm cannot exceed the raw value")
+        if self.variance_per_cpg and len(self.variance_per_cpg) != len(self.cpgs):
+            raise ValueError("per-CpG variances must have one entry per CpG")
         return self
 
     @property
@@ -194,14 +248,14 @@ def _shared_cpgs(
     return tuple(present)
 
 
-def _replicate_noise_variance(
+def _replicate_variance_per_cpg(
     profiles: pd.DataFrame,
     cpgs: Sequence[str],
     replicate_pairs: Sequence[tuple[str, str]],
-) -> float:
-    """Estimate the summed per-CpG sampling variance of one profile from replicates."""
+) -> npt.NDArray[np.float64]:
+    """Per-CpG sampling variance of one profile, from replicates of the same state."""
     if not replicate_pairs:
-        return 0.0
+        return np.zeros(len(cpgs), dtype=np.float64)
     differences = []
     for first, second in replicate_pairs:
         for column in (first, second):
@@ -213,7 +267,16 @@ def _replicate_noise_variance(
         )
     matrix = np.asarray(differences, dtype=np.float64)
     # Var(a - b) = 2 sigma^2 for independent replicates of the same state.
-    return float((matrix**2).mean(axis=0).sum() / 2)
+    return np.asarray((matrix**2).mean(axis=0) / 2, dtype=np.float64)
+
+
+def _replicate_noise_variance(
+    profiles: pd.DataFrame,
+    cpgs: Sequence[str],
+    replicate_pairs: Sequence[tuple[str, str]],
+) -> float:
+    """Estimate the summed per-CpG sampling variance of one profile from replicates."""
+    return float(_replicate_variance_per_cpg(profiles, cpgs, replicate_pairs).sum())
 
 
 def dedifferentiation_axis(
@@ -252,9 +315,8 @@ def dedifferentiation_axis(
     raw = float(direction @ direction)
     if raw <= 0:
         raise ValueError("origin and target profiles are identical; the axis is undefined")
-    noise = _replicate_noise_variance(profiles, selected, replicate_pairs) * (
-        1 / len(origin_columns) + 1 / len(target_columns)
-    )
+    variance = _replicate_variance_per_cpg(profiles, selected, replicate_pairs)
+    noise = float(variance.sum()) * (1 / len(origin_columns) + 1 / len(target_columns))
     corrected = raw - noise
     if corrected <= 0:
         raise ValueError(
@@ -270,6 +332,7 @@ def dedifferentiation_axis(
         origin_samples=len(origin_columns),
         target_samples=len(target_columns),
         noise_variance_removed=float(noise),
+        variance_per_cpg=tuple(float(value) for value in variance) if replicate_pairs else (),
     )
 
 
@@ -627,6 +690,7 @@ class IdentitySubspace(BaseModel):
     raw_gram: tuple[tuple[float, ...], ...] = Field(min_length=1)
     condition_number: float = Field(ge=1)
     noise_variance_per_cpg: float = Field(ge=0)
+    variance_per_cpg: tuple[float, ...] = ()
 
     @model_validator(mode="after")
     def validate_subspace(self) -> IdentitySubspace:
@@ -643,6 +707,8 @@ class IdentitySubspace(BaseModel):
         for item in self.directions:
             if len(item.coordinates) != len(self.cpgs):
                 raise ValueError("each direction needs one coordinate per CpG")
+        if self.variance_per_cpg and len(self.variance_per_cpg) != len(self.cpgs):
+            raise ValueError("per-CpG variances must have one entry per CpG")
         return self
 
     @property
@@ -716,7 +782,8 @@ def identity_subspace(
         weights_by_sample.append(weights)
     matrix = np.column_stack([item.vector for item in built])
     raw_gram = matrix.T @ matrix
-    noise = _replicate_noise_variance(profiles, selected, replicate_pairs)
+    variance = _replicate_variance_per_cpg(profiles, selected, replicate_pairs)
+    noise = float(variance.sum())
     samples = sorted({name for weights in weights_by_sample for name in weights})
     coefficients = np.asarray(
         [[weights.get(sample, 0.0) for sample in samples] for weights in weights_by_sample],
@@ -753,6 +820,7 @@ def identity_subspace(
         raw_gram=tuple(tuple(float(value) for value in row) for row in raw_gram),
         condition_number=float(correlation_eigenvalues.max() / correlation_eigenvalues.min()),
         noise_variance_per_cpg=float(noise),
+        variance_per_cpg=tuple(float(value) for value in variance) if replicate_pairs else (),
     )
 
 
@@ -773,6 +841,7 @@ class SubspaceContrast(BaseModel):
     retained_years: float
     condition_number: float = Field(ge=1)
     shared_cpgs: int = Field(ge=2)
+    clipped_values: int = Field(default=0, ge=0)
 
     @model_validator(mode="after")
     def validate_subspace_decomposition(self) -> SubspaceContrast:
@@ -848,6 +917,88 @@ def decompose_contrast_subspace(
     )
 
 
+def decompose_contrast_counterfactual(
+    clock: ClockFunction,
+    subspace: IdentitySubspace,
+    *,
+    control: pd.Series,
+    treated: pd.Series,
+    label: str,
+    unit: str,
+    duration: float | None = None,
+    clip_to_unit_interval: bool = True,
+) -> SubspaceContrast:
+    """Decompose a contrast for any clock, including nonlinear and neural ones.
+
+    The contrast's coordinates on the identity subspace are geometric and do not
+    involve the clock. The identity-attributable change is then what the clock reads
+    on a counterfactual profile: the control moved along the identity directions by
+    exactly those coordinates. The retained change is the rest of the observed
+    difference.
+
+    For a linear clock this is algebraically identical to
+    :func:`decompose_contrast_subspace`. For a nonlinear clock it is exact where the
+    algebraic split would need a linearization, because the clock itself evaluates
+    the counterfactual.
+
+    Methylation fractions live in [0, 1], and a counterfactual profile can leave that
+    range for CpGs near the bounds. With ``clip_to_unit_interval`` they are clipped and
+    the fraction affected is reported, since a clock evaluated outside its training
+    domain is not meaningful. Per-direction attributions are evaluated by adding the
+    directions one at a time, so they sum exactly to ``identity_years``.
+    """
+    shared = _shared_cpgs(
+        pd.Index([item for item in control.index if item in set(treated.index)]),
+        [item for item in clock.cpgs if item in set(subspace.cpgs)],
+        "shared",
+    )
+    matrix = subspace.matrix(shared)
+    control_values = control.loc[list(shared)].to_numpy(dtype=np.float64)
+    treated_values = treated.loc[list(shared)].to_numpy(dtype=np.float64)
+    difference = treated_values - control_values
+    gram = np.asarray(subspace.gram, dtype=np.float64)
+    coordinates = np.linalg.solve(gram, matrix.T @ difference)
+
+    columns = {"control": control_values, "treated": treated_values}
+    running = control_values.copy()
+    names = subspace.direction_names
+    for position, name in enumerate(names):
+        running = running + coordinates[position] * matrix[:, position]
+        columns[f"counterfactual::{name}"] = running.copy()
+    frame = pd.DataFrame(columns, index=list(shared))
+    if clip_to_unit_interval:
+        outside = int((frame.to_numpy() < 0).sum() + (frame.to_numpy() > 1).sum())
+        frame = frame.clip(lower=0.0, upper=1.0)
+    else:
+        outside = 0
+    ages = clock.predicted_age(frame)
+    control_age = float(ages["control"])
+    treated_age = float(ages["treated"])
+    attributions = []
+    previous = control_age
+    for name in names:
+        current = float(ages[f"counterfactual::{name}"])
+        attributions.append((name, current - previous))
+        previous = current
+    identity_years = previous - control_age
+    total = treated_age - control_age
+    return SubspaceContrast(
+        label=label,
+        unit=unit,
+        duration=duration,
+        control_age=control_age,
+        treated_age=treated_age,
+        total_years=total,
+        progress=tuple((name, float(coordinates[position])) for position, name in enumerate(names)),
+        attributable_years=tuple(attributions),
+        identity_years=identity_years,
+        retained_years=total - identity_years,
+        condition_number=subspace.condition_number,
+        shared_cpgs=len(shared),
+        clipped_values=outside,
+    )
+
+
 def summarize_subspace_contrasts(
     contrasts: Sequence[SubspaceContrast],
     *,
@@ -882,6 +1033,144 @@ def summarize_subspace_contrasts(
     return summarize_retained_rejuvenation(
         equivalent, clock=clock, axis=subspace, confidence_level=confidence_level
     )
+
+
+class NoiseBudget(BaseModel):
+    """How much of a study's scatter is assay noise rather than biology."""
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    units: int = Field(ge=2)
+    observed_standard_deviation: float = Field(ge=0)
+    technical_standard_deviation: float = Field(ge=0)
+    biological_standard_deviation: float = Field(ge=0)
+    technical_share_of_variance: float = Field(ge=0, le=1)
+    donors_for_target: int | None = None
+    replicate_arrays_for_target: int | None = None
+
+
+def retained_noise_budget(
+    clock: LinearClock,
+    subspace: IdentitySubspace,
+    contrasts: Sequence[SubspaceContrast] | Sequence[ReprogrammingContrast],
+    *,
+    replicates_per_profile: int = 1,
+    target_retained_years: float | None = None,
+    alpha: float = 0.05,
+    target_power: float = 0.8,
+) -> NoiseBudget:
+    r"""Split the scatter of retained-years estimates into assay noise and biology.
+
+    The retained estimate is \(w_\perp^\top d\) with
+    \(w_\perp = w - U G^{-1} U^\top w\), so with per-CpG sampling variance
+    \(\sigma_j^2\) and two independent profiles per contrast its technical variance is
+    \(2 \sum_j w_{\perp,j}^2 \sigma_j^2 / r\) for ``r`` replicate arrays per profile,
+    converted to years at the mean control's operating point. Subtracting that from the
+    observed between-unit variance leaves the biological part.
+
+    The distinction decides the next experiment. Scatter that is mostly technical is cut
+    by averaging more arrays per profile, which is cheap; scatter that is mostly
+    biological is cut only by more donors. With ``target_retained_years`` both counts are
+    reported: donors needed at the current array count, and arrays per profile needed to
+    bring the technical floor low enough for the donors already in hand.
+    ``replicate_arrays_for_target`` is ``None`` when no number of arrays would do, because
+    the biological scatter alone already exceeds what the current unit count can detect.
+    """
+    if not subspace.variance_per_cpg:
+        raise ValueError("the subspace carries no per-CpG variances; build it with replicate_pairs")
+    if replicates_per_profile < 1:
+        raise ValueError("replicates_per_profile must be at least 1")
+    if len(contrasts) < 2:
+        raise ValueError("at least two contrasts are required")
+    shared = _shared_cpgs(pd.Index(subspace.cpgs), clock.cpgs, "shared")
+    index = {cpg: position for position, cpg in enumerate(subspace.cpgs)}
+    rows = [index[item] for item in shared]
+    weights = clock.weights(shared)
+    matrix = subspace.matrix(shared)
+    gram = np.asarray(subspace.gram, dtype=np.float64)
+    orthogonal = weights - matrix @ np.linalg.solve(gram, matrix.T @ weights)
+    variance = np.asarray(subspace.variance_per_cpg, dtype=np.float64)[rows]
+    linear_variance = 2 * float((orthogonal**2) @ variance) / replicates_per_profile
+
+    frame = pd.DataFrame(
+        [{"unit": item.unit, "retained": item.retained_years} for item in contrasts]
+    )
+    by_unit = frame.groupby("unit", as_index=False).mean(numeric_only=True)
+    if len(by_unit) < 2:
+        raise ValueError("at least two units are required")
+    observed = float(by_unit["retained"].std(ddof=1))
+    mean_control = float(np.mean([item.control_age for item in contrasts]))
+    # Convert a linear-predictor variance to years with the transform's local slope.
+    if clock.transform == "identity":
+        slope = 1.0
+    else:
+        step = 1e-4
+        start = float(np.asarray(clock.to_years(_inverse_years(clock, mean_control))))
+        upper = float(np.asarray(clock.to_years(_inverse_years(clock, mean_control) + step)))
+        slope = (upper - start) / step
+    technical = float(np.sqrt(linear_variance)) * abs(slope)
+    # Contrasts are averaged within unit, so the technical floor on a unit mean shrinks.
+    per_unit = frame.groupby("unit").size().to_numpy(dtype=np.float64)
+    technical = technical * float(np.sqrt((1 / per_unit).mean()))
+    biological = float(np.sqrt(max(observed**2 - technical**2, 0.0)))
+    share = float(min(technical**2 / observed**2, 1.0)) if observed > 0 else 1.0
+    donors = None
+    arrays = None
+    if target_retained_years is not None:
+        donors = donors_needed_for_retained_rejuvenation(
+            retained_years=target_retained_years,
+            donor_standard_deviation=observed,
+            alpha=alpha,
+            target_power=target_power,
+        )
+        needed = _standard_deviation_for_power(
+            abs(target_retained_years), len(by_unit), alpha, target_power
+        )
+        if needed is not None and needed > biological:
+            budget = needed**2 - biological**2
+            arrays = max(int(np.ceil(technical**2 / budget)), 1)
+    return NoiseBudget(
+        units=len(by_unit),
+        observed_standard_deviation=observed,
+        technical_standard_deviation=technical,
+        biological_standard_deviation=biological,
+        technical_share_of_variance=share,
+        donors_for_target=donors,
+        replicate_arrays_for_target=arrays,
+    )
+
+
+def _inverse_years(clock: LinearClock, years: float) -> float:
+    """Invert the clock's age transform, for locating a local slope."""
+    if clock.transform == "identity":
+        return years
+    adult_age = 20.0
+    if years < 0:
+        return float(np.log((years + 1) / (1 + adult_age)))
+    return float((years - adult_age) / (1 + adult_age))
+
+
+def _standard_deviation_for_power(
+    effect: float, units: int, alpha: float, target_power: float
+) -> float | None:
+    """Largest per-unit SD at which ``units`` reach ``target_power`` for ``effect``."""
+    if units < 2:
+        return None
+    degrees_of_freedom = units - 1
+    critical = float(student_t.ppf(1 - alpha / 2, degrees_of_freedom))
+    low, high = 1e-9, max(effect * 100, 1.0)
+    for _ in range(200):
+        middle = (low + high) / 2
+        noncentrality = effect / middle * np.sqrt(units)
+        power = float(
+            nct.sf(critical, degrees_of_freedom, noncentrality)
+            + nct.cdf(-critical, degrees_of_freedom, noncentrality)
+        )
+        if power >= target_power:
+            low = middle
+        else:
+            high = middle
+    return low
 
 
 def contrasts_from_frame_subspace(

@@ -98,10 +98,14 @@ Three things follow, and none of them is visible from the clock readings alone.
    rather than argued away.
 3. **The MPTR result is underpowered.** All three clocks agree on roughly −7 to −9 retained
    years, but with three donors no interval excludes zero
-   (\(p\) = 0.079 for the multi-tissue clock). Per-contrast retained estimates scatter with
-   SD 15.4 years, so detecting a 10-year retained effect at 80% power needs about 21
-   donors. Replicate control profiles alone differ by 3.4 years of Horvath age, so most of
-   that scatter is measurement, not biology.
+   (\(p\) = 0.079 for the multi-tissue clock). Two scatter figures matter here and are not
+   interchangeable. Individual contrasts scatter with SD 15.4 years, which is what a design
+   with one contrast per donor would face: about 21 donors for 80% power at a 10-year
+   retained effect. Donor *means*, averaging the four or five contrasts each donor
+   contributes here, scatter with SD 4.8 years, which is the quantity
+   `summarize_retained_rejuvenation` actually does inference on: about 5 donors. Replicate
+   control profiles alone differ by 3.4 years of Horvath age, so most of that scatter is
+   measurement, not biology — quantified below.
 
 ### More than one confounder: identity subspaces
 
@@ -169,6 +173,59 @@ not to pick a favourite but to report \(s\) next to whatever clock is used. Hann
 further compromised here by having only 63 of its CpGs on this array, and in the
 continuous arm its drop and its axis component disagree in sign.
 
+### Any clock, not just linear ones
+
+The algebra above needs a weight vector. Neural clocks (AltumAge and the like) and clocks
+wrapped behind a `predict` call do not have one, and they are the clocks a programme is
+most likely to adopt next. `decompose_contrast_counterfactual` answers the same question
+without the algebra: it builds the counterfactual profile the control cell would have had
+if it had moved along the identity directions by the contrast's own coordinates,
+
+$$ b_k = b_{\text{control}} + \sum_{j \le k} a_j u_j, $$
+
+and reads the clock on each of them. The difference between consecutive counterfactual ages
+is that direction's attribution; whatever the clock still reads between the last
+counterfactual and the treated profile is retained. Any callable that maps a CpG-by-sample
+frame to ages works, through `CallableClock`.
+
+For a linear clock the two routes are the same calculation, and that is the test: across the
+13 MPTR contrasts the retained years agree to 7.1 × 10⁻¹⁴ years with clipping disabled. With
+clipping on they differ by up to 0.6 years, because 25 counterfactual beta values fall outside
+\([0, 1]\). Clipping is the default and the more defensible choice — a methylation fraction
+above 1 is not a state any cell can occupy, and a nonlinear clock evaluated there is
+extrapolating — but the discrepancy is reported as `clipped_values` rather than hidden.
+
+As a demonstration that the machinery is not quietly assuming linearity, putting the
+multi-tissue clock's linear predictor through a logistic squash
+(\(60/(1 + e^{-2L})\)) gives total −3.73 y, identity-attributable −0.41 y, retained
+−3.32 y (−9.65, +3.02) on the transient arm: compressed in magnitude, same partition.
+
+### How much of the scatter is the array?
+
+Retained rejuvenation is read off \(w_\perp = w - U G^{-1} U^\top w\), the part of the clock
+orthogonal to the identity subspace. Its technical variance follows from the per-CpG
+replicate variances already estimated for the noise correction:
+
+$$ \operatorname{Var}_{\text{tech}}\left(w_\perp^\top d\right) = \frac{2}{r} \sum_j w_{\perp,j}^2 \sigma_j^2, $$
+
+the factor 2 for the two profiles in a contrast and \(r\) for arrays averaged per profile.
+`retained_noise_budget` compares that floor against the observed donor-mean scatter and
+splits the difference into a biological term.
+
+| Arrays per profile | Observed donor-mean SD | Technical | Biological | Technical share of variance |
+|---:|---:|---:|---:|---:|
+| 1 | 4.8 y | 3.3 y | 3.5 y | 47% |
+| 2 | 4.8 y | 2.3 y | 4.2 y | 24% |
+| 4 | 4.8 y | 1.7 y | 4.5 y | 12% |
+
+Nearly half the variance between donors in the MPTR arm is the array, not the donor. That
+changes what the next experiment should buy: at one array per profile no number of donors is
+cheap, whereas duplicate arrays cut the technical SD by 30% for a fraction of the cost of a
+fourth donor. `replicate_arrays_for_target` returns `None` here, which is a real answer and
+not a missing one: with three donors the biological scatter alone already exceeds what the
+design can resolve at a 10-year target, so arrays cannot rescue it and donors are the only
+remaining lever.
+
 ## Usage
 
 ```python
@@ -228,14 +285,35 @@ contrasts = contrasts_from_frame_subspace(clock, subspace, profiles, pairs)
 report = summarize_subspace_contrasts(contrasts, clock=clock.name, subspace=subspace.name)
 ```
 
+For a clock that is not linear, and for the noise budget:
+
+```python
+from rejuvenatekit.reprogramming import (
+    CallableClock,
+    decompose_contrast_counterfactual,
+    retained_noise_budget,
+)
+
+neural = CallableClock(name="AltumAge", cpgs=tuple(model_cpgs), predict=model.predict)
+contrasts = [
+    decompose_contrast_counterfactual(
+        neural, subspace, control=profiles[pair["control"]], treated=profiles[pair["treated"]],
+        label=pair["treated"], unit=pair["unit"],
+    )
+    for pair in pairs
+]
+budget = retained_noise_budget(clock, subspace, contrasts, replicates_per_profile=2)
+```
+
 `examples/reprogramming_identity_adjusted.py` runs the whole reanalysis above, streaming
 the two GEO matrices and keeping only the clock CpGs. RejuvenateKit does not ship clock
 coefficients; pass them from `biolearn`, `pyaging` or the clock's own publication.
 
 ## What this does not do
 
-- **It assumes a linear clock.** Neural clocks such as AltumAge have no weight vector, and
-  the decomposition does not apply.
+- **The algebraic route assumes a linear clock.** Clocks with no weight vector go through
+  `decompose_contrast_counterfactual` instead, which needs no linearity but does need the
+  counterfactual profiles to be states the clock was trained to read.
 - **It only projects out directions you can measure.** `identity_subspace` handles several
   at once, but each needs its own reference samples, and one shorter than assay noise is
   refused rather than estimated. A confounder with no reference transition is still

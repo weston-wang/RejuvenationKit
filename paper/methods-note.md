@@ -40,7 +40,10 @@ analysis steps by simulation and on public data. Five failures stand out.
    exactly into the part attributable to movement along a measured dedifferentiation axis and the
    part orthogonal to it. Reanalysing published OSKM data, 76–110% of the clock drop during
    continuous reprogramming is attributable to the pluripotency axis, against 10–12% for
-   maturation-phase transient reprogramming.
+   maturation-phase transient reprogramming. The same partition is available for clocks with no
+   weight vector by evaluating them on counterfactual profiles, and the replicate variances that
+   correct the axis also bound the assay noise in the retained estimate: 47% of the between-donor
+   variance in the transient arm is the array rather than the donor.
 
 Applied to public NIA Interventions Testing Program lifespan data, the gain from rapamycin plus
 metformin matched the sum of the single-agent gains: departure from additivity −12.5 days in
@@ -224,6 +227,22 @@ diagonal inflation and the covariance between directions sharing a reference sam
 direction whose corrected squared length is non-positive is not estimable and is refused.
 Collinearity is assessed on the correlation matrix rather than \(G\), so that a short
 direction beside a long one is not mistaken for ill-conditioning.
+
+For clocks with no weight vector the same partition is obtained without the algebra. With
+coordinates \(a\) as above, define the counterfactual profiles
+\(b_k = b_C + \sum_{j \le k} a_j u_j\), optionally clipped to \([0, 1]\), and read the clock
+on each. Consecutive differences in predicted age attribute each direction, and the residual
+between \(b_K\) and the treated profile is retained. For a linear clock and no clipping this
+reproduces the algebraic decomposition exactly; clipping changes it only where a
+counterfactual beta value leaves the unit interval, and the number of clipped values is
+reported.
+
+The technical floor on the retained estimate follows from the same replicate variances. With
+\(w_\perp = w - U G^{-1} U^\top w\), the variance of \(w_\perp^\top d\) contributed by assay
+noise is \(2 \sum_j w_{\perp,j}^2 \sigma_j^2 / r\) for \(r\) arrays averaged per profile.
+Subtracting it from the observed between-unit variance of retained years leaves a biological
+term, and the two together say whether an underpowered result is short of donors or short of
+arrays.
 
 ### 2.11 Partial-reprogramming reanalysis
 
@@ -489,12 +508,15 @@ is close to optimal, and more animals are worth more than more visits.
   sampling error only, not cohort-to-cohort differences in treatment effects.
 - Lifespan comparisons and randomized longitudinal effects resample whole cages, but the
   combination-interaction analyses still treat animals as independent.
-- The reprogramming decomposition assumes a linear clock, so it does not apply to neural clocks,
-  and it can only project out directions with their own reference transitions: a confounder
-  nobody measured is still reported as retained. Low axis progress is evidence about methylation only, not about transgene expression,
+- The reprogramming decomposition can only project out directions with their own reference
+  transitions: a confounder nobody measured is still reported as retained. Clocks with no
+  weight vector are handled by the counterfactual route, which assumes instead that the clock
+  reads counterfactual profiles sensibly; values outside the unit interval are clipped and
+  counted rather than trusted. Low axis progress is evidence about methylation only, not about transgene expression,
   karyotype or tumourigenicity.
 - The partial-reprogramming reanalysis has three or four donors per arm. Its retained-years
-  intervals for transient reprogramming include zero.
+  intervals for transient reprogramming include zero, and the noise budget's split of that
+  scatter rests on a between-donor variance estimated with two degrees of freedom.
 
 ## 6. Availability
 
