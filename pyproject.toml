@@ -36,6 +36,7 @@ dev = [
   "pytest>=8.4",
   "pytest-cov>=6.2",
   "ruff>=0.12",
+  "statsmodels>=0.14",
   "twine>=6.1",
 ]
 docs = [

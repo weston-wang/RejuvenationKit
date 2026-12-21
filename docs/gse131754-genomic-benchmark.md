@@ -19,8 +19,11 @@ mechanism panels:
 
 Pinned source-file SHA-256:
 `dbd9c37015a17729fc800dfda537b58f64e694af60e4aaeaece748d9d97c7e90`.
-The complete aligned matrix content hash printed by the reference run was
-`56c21c5630ec176fa85d584a60e106987ca030baeed77fc9e1106b4b0ba87c26`.
+The example prints the raw matrix's content hash (`GenomicMatrix.content_hash`, schema
+`rejuvenatekit.genomic-matrix-hash/v2`) as its input fingerprint:
+`962ac465cac26f27ee0ed6fe4ee4b4ce59d80bc342a59f3016ccea14e8f24641`. It was verified identical
+under Python 3.11 with numpy 1.26 and Python 3.13 with numpy 2.2. The hash covers values and
+aligned identifiers only, so it changes only if the data or the hash schema changes.
 
 - mTORC1 and hepatic lipogenesis;
 - autophagy and lysosomal function;
