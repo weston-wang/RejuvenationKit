@@ -4,6 +4,16 @@ Lifespan studies end in survival curves. `rejuvenatekit.survival` compares arms 
 mean survival time (RMST)**: the area under the Kaplan–Meier curve up to a prespecified horizon τ,
 equal to the mean lifespan counted only up to τ.
 
+## Command line
+
+```bash
+rejuvenatekit lifespan lifespan.csv --time age_days --event died --group group \
+    --control Control --strata site --cluster cage --by sex --output report.md
+```
+
+`--event` accepts 1/0, true/false or dead/censored. Without `--horizon`, the horizon is the
+90th percentile of control lifespans, rounded down to 10.
+
 ## Why RMST rather than a hazard ratio
 
 A Cox hazard ratio summarizes the whole curve with one number only if the treatment effect is

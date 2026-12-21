@@ -58,6 +58,19 @@ python -m venv .venv && source .venv/bin/activate
 python -m pip install -e .
 ```
 
+## No Python needed for a lifespan report
+
+Export one row per animal to CSV (columns for lifespan or censoring age, death indicator and
+group; optionally site, cage and sex), then run:
+
+```bash
+rejuvenatekit lifespan lifespan.csv --control Control --strata site --cluster cage --by sex \
+    --output lifespan_report.md
+```
+
+The report compares every arm with control by restricted mean survival time. It states the
+methods, the horizon rule, the software version and the input file's SHA-256.
+
 ## Two examples
 
 Plan a two-gene combination study around the interaction, not the single-agent effects:

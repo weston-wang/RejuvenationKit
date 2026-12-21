@@ -69,6 +69,9 @@ visualization = [
   "matplotlib>=3.9",
 ]
 
+[project.scripts]
+rejuvenatekit = "rejuvenatekit.cli:main"
+
 [project.urls]
 Changelog = "https://github.com/weston-wang/RejuvenationKit/blob/main/CHANGELOG.md"
 Documentation = "https://github.com/weston-wang/RejuvenationKit#readme"

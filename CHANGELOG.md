@@ -7,6 +7,12 @@ Keep a Changelog format.
 
 ### Added
 
+- **Command line.** `rejuvenatekit lifespan data.csv ...` writes a Markdown report: RMST
+  comparisons of every arm against control, by sex if requested, stratified by site and
+  clustered by cage, with methods, software version and the input file's SHA-256.
+- **Cage and litter clustering.** `cluster_column` in `compare_survival_to_control_stratified`
+  resamples whole cages. Interval coverage under cage effects was 95–96%, against 86–88% for the
+  animal-level analysis.
 - **Many-to-one comparisons.** `many_to_one`: Dunnett comparisons of several arms against one
   shared control (via `scipy.stats.dunnett`), and exact control-group allocation near the √k
   rule.
