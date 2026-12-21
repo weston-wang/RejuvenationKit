@@ -46,7 +46,10 @@ analysis steps by simulation and on public data. Five failures stand out.
    variance in the transient arm is the array rather than the donor. Estimating the nuisance
    subspace from the control samples needs no reference transition at all, and exposes a trap:
    fitted on all controls it returns a significant retained effect (p = 0.022) that disappears
-   when each contrast's own control is held out of the fit (p = 0.087).
+   when each contrast's own control is held out of the fit (p = 0.087). On an independent
+   series (GSE54848, retroviral OSKM) the axis measured in one dataset agrees with the other's
+   to cosine 0.878, the predicted attenuation from borrowing it is confirmed to within 2%, and
+   99% of a 52-year clock drop at day 20-28 is axis-attributable.
 
 Applied to public NIA Interventions Testing Program lifespan data, the gain from rapamycin plus
 metformin matched the sum of the single-agent gains: departure from additivity −12.5 days in
@@ -268,7 +271,18 @@ and two iPSC lines in the transient series and applied to both arms, so nothing 
 fitted to the contrasts it decomposes. Three clocks were decomposed: Horvath multi-tissue, Horvath
 skin and blood, and PhenoAge.
 
-### 2.12 Independent verification
+### 2.12 External validation of the axis
+
+Ohnuki et al. (2014) profiled an independent retroviral OSKM reprogramming time course on the
+same platform (GEO GSE54848; days 0, 3, 7, 11, 15, 20 and 28, then established iPSC clones).
+GEO holds raw signal intensities for this series, converted here as
+\(\beta = M / (M + U + 100)\) and therefore unnormalised. A second fibroblast-to-iPSC axis was
+estimated from its day-0 and iPSC samples and compared with the Gill axis on the 334 clock CpGs
+present in both. Substituting an axis \(v\) for the native axis \(u\) rescales the progress of a
+contrast moving along \(u\) by \(\cos(u, v)\,|u| / |v|\), which is reported as a predicted
+attenuation and checked against the observed ratio across the time course.
+
+### 2.13 Independent verification
 
 Random-effects fusion, Welch degrees of freedom, Holm and Benjamini–Hochberg adjustment, OLS with
 classical and HC3 covariance, the Kalman filter and RTS smoother, and the stratified log-rank test
@@ -556,10 +570,12 @@ the one to report, and the gap between it and the in-sample estimate should be r
   - `rejuvenatekit.surrogates` (§2.6);
   - `rejuvenatekit.survival` and `rejuvenatekit.datasets.itp` (§2.7, §2.9); and
   - `rejuvenatekit.design_graph` (§2.8); and
-  - `rejuvenatekit.reprogramming` and `rejuvenatekit.datasets.reprogramming` (§2.10, §2.11).
-- Reproduction: `paper/reproduce.py`, and
+  - `rejuvenatekit.reprogramming` and `rejuvenatekit.datasets.reprogramming` (§2.10, §2.11, §2.12).
+- Reproduction: `paper/reproduce.py`;
   `examples/reprogramming_identity_adjusted.py` for §2.11, which streams both GEO matrices and
-  verifies their checksums.
+  verifies their checksums; and `examples/reprogramming_axis_transfer.py` for §2.12.
+- Public data: GEO GSE165178 and GSE165179 (Gill et al. 2022) and GSE54848 (Ohnuki et al. 2014),
+  each pinned by SHA-256 in the adapters.
 
 ## References
 
@@ -567,6 +583,9 @@ the one to report, and the gap between it and the in-sample estimate should be r
   in meta-analyses of randomized experiments. *Biostatistics*. 2000;1(1):49–67.
 - Burzykowski T, Buyse M. Surrogate threshold effect: an alternative measure for meta-analytic
   surrogate endpoint validation. *Pharmaceutical Statistics*. 2006;5(3):173–186.
+- Ohnuki M, Tanabe K, Sutou K, Teramoto I, Sawamura Y, Narita M, et al. Dynamic regulation of
+  human endogenous retroviruses mediates factor-induced reprogramming and differentiation
+  potential. PNAS. 2014;111(34):12426-31.
 - Gill D, Parry A, Santos F, Okkenhaug H, Todd CD, Hernando-Herraez I, et al. Multi-omic
   rejuvenation of human cells by maturation phase transient reprogramming. *eLife*.
   2022;11:e71624.

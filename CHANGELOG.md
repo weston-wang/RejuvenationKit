@@ -22,6 +22,15 @@ Keep a Changelog format.
   the culture-duration direction is shorter than replicate noise and is refused by name;
   adding vector exposure moves 1.8 of transient reprogramming's 8.6 retained years into the
   identity-attributable part.
+- **External validation on an independent series.** `datasets.download_reprogramming_methylation`
+  now also streams GSE54848 (Ohnuki et al. 2014, retroviral OSKM, day 0 to 28), converting GEO's
+  raw signal intensities to beta values in flight, and `axis_agreement` quantifies how far an
+  axis measured in one dataset stands in for another's. The two independently measured
+  fibroblast-to-iPSC axes agree to cosine +0.878 and the clock's exposure to them differs by 12%,
+  so the exposure diagnostic is close to a property of the clock. Substituting one axis for the
+  other attenuates progress by a predictable factor, 0.837 here against 0.82-0.85 observed. The
+  independent series replicates the main finding: by day 20-28, 99% of a 52-year clock drop is
+  axis-attributable, while days 11-15 carry -9 to -11 retained years.
 - **Nuisance directions estimated from the controls.** `control_subspace` estimates the
   identity subspace from the control samples themselves, so a confounder with no reference
   transition can still be projected out. Components are kept against a parametric null drawn

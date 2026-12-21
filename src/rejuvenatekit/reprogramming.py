@@ -51,6 +51,7 @@ from scipy.stats import nct
 from scipy.stats import t as student_t
 
 __all__ = [
+    "AxisAgreement",
     "CallableClock",
     "ClockExposure",
     "ClockFunction",
@@ -64,6 +65,7 @@ __all__ = [
     "RetainedRejuvenationReport",
     "SubspaceContrast",
     "SubspaceDirection",
+    "axis_agreement",
     "clock_exposure",
     "contrasts_from_frame",
     "contrasts_from_frame_subspace",
@@ -336,6 +338,80 @@ def dedifferentiation_axis(
         target_samples=len(target_columns),
         noise_variance_removed=float(noise),
         variance_per_cpg=tuple(float(value) for value in variance) if replicate_pairs else (),
+    )
+
+
+class AxisAgreement(BaseModel):
+    """How far a dedifferentiation axis measured elsewhere can stand in for your own.
+
+    Measuring a fibroblast-to-iPSC axis costs reference arrays a programme may not want
+    to spend, so the practical question is whether someone else's axis will do. Two
+    numbers answer it. The cosine says how far the directions agree. The attenuation
+    factor says what substituting one for the other does to the progress estimate: for a
+    contrast that moves purely along the native axis ``u``, a substitute ``v`` reports
+
+        s_v / s_u = cos(u, v) * |u| / |v|,
+
+    so a borrowed axis generally *under*-reports progress. That is the dangerous
+    direction for induction-window decisions, which is why the factor is reported
+    separately from the cosine rather than left implied by it.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    native: str = Field(min_length=1)
+    substitute: str = Field(min_length=1)
+    shared_cpgs: int = Field(ge=2)
+    cosine: float = Field(ge=-1, le=1)
+    native_length: float = Field(gt=0)
+    substitute_length: float = Field(gt=0)
+    progress_attenuation: float
+    clock_exposure_ratio: float | None = None
+
+
+def axis_agreement(
+    native: DedifferentiationAxis,
+    substitute: DedifferentiationAxis,
+    *,
+    clock: LinearClock | None = None,
+) -> AxisAgreement:
+    """Compare two independently measured axes on the CpGs they share.
+
+    ``native`` is the axis the contrasts actually move along, ``substitute`` the one that
+    would be used in its place. Lengths are taken after the errors-in-variables
+    correction when the axes carry one, since an uncorrected length inflates the
+    denominator and flatters the substitute.
+
+    Pass ``clock`` to compare what complete reprogramming would read on each axis. A
+    ratio near 1 means the clock-exposure diagnostic is a property of the clock rather
+    than of the dataset it was measured in, and can be quoted once per clock.
+    """
+    shared = [cpg for cpg in native.cpgs if cpg in set(substitute.cpgs)]
+    if len(shared) < 2:
+        raise ValueError("the axes share fewer than two CpGs")
+    first = native.restricted(shared)
+    second = substitute.restricted(shared)
+    native_length = float(np.linalg.norm(first))
+    substitute_length = float(np.linalg.norm(second))
+    if native_length <= 0 or substitute_length <= 0:
+        raise ValueError("an axis restricted to the shared CpGs has zero length")
+    cosine = float(first @ second / (native_length * substitute_length))
+    ratio: float | None = None
+    if clock is not None:
+        weights = clock.weights(shared)
+        exposure = float(weights @ first)
+        if exposure == 0:
+            raise ValueError("the clock has no exposure to the native axis")
+        ratio = float(weights @ second / exposure)
+    return AxisAgreement(
+        native=native.name,
+        substitute=substitute.name,
+        shared_cpgs=len(shared),
+        cosine=cosine,
+        native_length=native_length,
+        substitute_length=substitute_length,
+        progress_attenuation=cosine * native_length / substitute_length,
+        clock_exposure_ratio=ratio,
     )
 
 

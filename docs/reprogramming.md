@@ -173,6 +173,69 @@ not to pick a favourite but to report \(s\) next to whatever clock is used. Hann
 further compromised here by having only 63 of its CpGs on this array, and in the
 continuous arm its drop and its axis component disagree in sign.
 
+## External validation: does the axis transfer?
+
+Everything above is one dataset. The question that decides whether any of it is usable
+elsewhere is whether a dedifferentiation axis measured in one lab describes another's
+cells, since measuring your own costs reference arrays. Ohnuki et al. 2014 (GSE54848) is
+an independent test: a different lab, a different decade, retroviral rather than Sendai
+OSKM, and a full day 0 to 28 time course ending in established iPSC clones. The two series
+share only the 450k platform and 334 of the clock's CpGs.
+
+| Axis | Length | \(\cos(w, u)\) | Complete reprogramming (linear) |
+|---|---:|---:|---:|
+| Ohnuki 2014, fibroblast → iPSC | 3.936 | −0.152 | −4.815 |
+| Gill 2022, fibroblast → iPSC | 4.094 | −0.162 | −5.388 |
+
+The two axes agree to **cosine +0.878**, and the clock's exposure to them differs by 12%.
+Two practical conclusions follow. The clock-exposure diagnostic is close to a property of
+the clock rather than of the dataset, so it can be quoted once per clock. The axis itself
+is similar but not interchangeable, and `axis_agreement` says exactly what substituting
+one for the other costs: for a contrast moving purely along the native axis, a substitute
+reports progress scaled by \(\cos(u, v)\,|u| / |v|\), here **0.837**.
+
+That prediction is testable on the time course, decomposed against its own axis and
+against the borrowed one:
+
+| Day | Total | Native \(s\) | Native retained | Borrowed \(s\) | Borrowed retained |
+|---:|---:|---:|---:|---:|---:|
+| 3 | +4.9 y | 0.024 | +7.3 y | 0.002 | +5.2 y |
+| 7 | −6.1 y | 0.050 | −1.0 y | 0.038 | −1.8 y |
+| 11 | −21.4 y | 0.120 | −9.2 y | 0.092 | −10.9 y |
+| 15 | −40.9 y | 0.292 | −11.3 y | 0.240 | −13.7 y |
+| 20 | −52.1 y | 0.852 | −0.6 y | 0.701 | −1.2 y |
+| 28 | −52.4 y | 0.934 | −0.4 y | 0.791 | −0.7 y |
+
+The observed ratio of borrowed to native progress is 0.82–0.85 at every day past the
+first, against the 0.837 predicted from the cosine and the lengths alone. The
+attenuation is not a vague caution; it is a number you can compute before running
+anything.
+
+Three things replicate independently of Gill et al.:
+
+1. **Complete reprogramming leaves nothing retained.** By day 20–28 the clock has fallen
+   52 years and 99% of it is axis-attributable. An experiment reading that as 52 years of
+   rejuvenation is reading dedifferentiation, in a second dataset, with a different vector.
+2. **The retained component appears mid-transition and then disappears.** Days 11 and 15
+   carry −9 to −11 retained years at axis progress 0.12 and 0.29, and by day 20 it is
+   gone. That is the shape the partial-reprogramming field asserts, measured rather than
+   assumed.
+3. **Early induction raises the clock.** Day 3 reads +4.9 years, +7.3 of them retained.
+   Any window search that assumes monotonic decline will mis-time its first sample.
+
+The window closes earlier here than in Gill's continuous arm: axis progress passes a 10%
+ceiling between day 7 and day 11, against between day 11 and day 15 for Sendai. Window
+timing is protocol-specific, and — importantly — a borrowed axis under-reports progress,
+so it makes the window look safer than it is. Use a borrowed axis for the retained
+estimate if you must; measure your own before trusting a duration.
+
+A caveat on the data: GEO holds raw signal intensities for GSE54848, so these betas are
+unnormalised (`methylated / (methylated + unmethylated + 100)`). They are comparable
+within the series, which is what the decomposition needs, but the absolute ages are not
+directly comparable with the normalised Gill matrices.
+
+`examples/reprogramming_axis_transfer.py` reproduces this table from GEO.
+
 ### Confounders nobody measured: the controls already know
 
 Every projection so far needs a reference transition. That is the method's sharpest

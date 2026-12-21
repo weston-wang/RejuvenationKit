@@ -14,6 +14,7 @@ from rejuvenatekit.reprogramming import (
     InductionWindow,
     LinearClock,
     ReprogrammingContrast,
+    axis_agreement,
     clock_exposure,
     contrasts_from_frame,
     contrasts_from_frame_subspace,
@@ -525,7 +526,7 @@ def test_dataset_adapter_streams_filters_and_verifies(tmp_path, monkeypatch) -> 
 def test_pinned_series_checksums_are_recorded() -> None:
     from rejuvenatekit.datasets import REPROGRAMMING_SERIES
 
-    assert set(REPROGRAMMING_SERIES) == {"continuous", "transient"}
+    assert set(REPROGRAMMING_SERIES) == {"continuous", "time_course", "transient"}
     for series in REPROGRAMMING_SERIES.values():
         assert re.fullmatch(r"[0-9a-f]{64}", series.sha256)
         assert series.url.startswith("https://ftp.ncbi.nlm.nih.gov/geo/series/")
@@ -1088,3 +1089,126 @@ def test_held_out_controls_keep_an_orthogonal_treatment_effect() -> None:
             group_labels=labels,
             null_draws=10,
         )
+
+
+def test_axis_agreement_predicts_the_attenuation_of_a_borrowed_axis() -> None:
+    random = np.random.default_rng(307)
+    origin = random.uniform(0.3, 0.7, len(CPGS))
+    native_direction = random.normal(0, 0.05, len(CPGS))
+    # A substitute that is 20 degrees away and 25% longer.
+    perpendicular = random.normal(0, 0.05, len(CPGS))
+    perpendicular -= (
+        native_direction
+        * float(perpendicular @ native_direction)
+        / float(native_direction @ native_direction)
+    )
+    perpendicular *= np.linalg.norm(native_direction) / np.linalg.norm(perpendicular)
+    angle = np.deg2rad(20.0)
+    substitute_direction = 1.25 * (np.cos(angle) * native_direction + np.sin(angle) * perpendicular)
+    frame = pd.DataFrame(
+        {
+            "fib": origin,
+            "ipsc": origin + native_direction,
+            "other_fib": origin,
+            "other_ipsc": origin + substitute_direction,
+        },
+        index=list(CPGS),
+    )
+    clock = linear_clock()
+    native = dedifferentiation_axis(
+        frame, origin_columns=["fib"], target_columns=["ipsc"], cpgs=clock.cpgs, name="native"
+    )
+    substitute = dedifferentiation_axis(
+        frame,
+        origin_columns=["other_fib"],
+        target_columns=["other_ipsc"],
+        cpgs=clock.cpgs,
+        name="substitute",
+    )
+    agreement = axis_agreement(native, substitute, clock=clock)
+    assert agreement.shared_cpgs == len(clock.cpgs)
+    assert agreement.cosine == pytest.approx(np.cos(angle), abs=1e-9)
+    assert agreement.substitute_length == pytest.approx(1.25 * agreement.native_length, rel=1e-9)
+    assert agreement.progress_attenuation == pytest.approx(np.cos(angle) / 1.25, rel=1e-9)
+
+    # The factor is exactly what substituting the axis does to a pure-axis contrast.
+    treated = pd.Series(origin + 0.3 * native_direction, index=list(CPGS))
+    control = pd.Series(origin, index=list(CPGS))
+    true_progress = decompose_contrast(
+        clock, native, control=control, treated=treated, label="x", unit="u"
+    ).axis_progress
+    borrowed_progress = decompose_contrast(
+        clock, substitute, control=control, treated=treated, label="x", unit="u"
+    ).axis_progress
+    assert borrowed_progress / true_progress == pytest.approx(
+        agreement.progress_attenuation, rel=1e-9
+    )
+    assert agreement.clock_exposure_ratio is not None
+    assert axis_agreement(native, substitute).clock_exposure_ratio is None
+
+    short = dedifferentiation_axis(
+        frame.iloc[:3], origin_columns=["fib"], target_columns=["ipsc"], cpgs=CPGS[:3]
+    )
+    with pytest.raises(ValueError, match="fewer than two CpGs"):
+        axis_agreement(native, short.model_copy(update={"cpgs": ("zzz1", "zzz2", "zzz3")}))
+
+
+def test_time_course_adapter_converts_signal_intensities(tmp_path, monkeypatch) -> None:
+    import gzip
+    import hashlib
+    import io
+
+    from rejuvenatekit.datasets import reprogramming as adapter
+
+    body = (
+        b"# comment one\n"
+        b"# comment two\n"
+        b"# comment three\n"
+        b"\tGSM1\t\t\tGSM2\t\t\n"
+        b"ID_REF\tUnmethylated\tMethylated\tPval\tUnmethylated\tMethylated\tPval\n"
+        b"cg00000001\t900\t100\t0\t100\t800\t0\n"
+        b"cg99999999\t500\t500\t0\t500\t500\t0\n"
+        b"cg00000002\t0\t0\t0\tnull\tnull\t0\n"
+    )
+    payload = gzip.compress(body)
+    series = adapter.ReprogrammingSeries(
+        accession="GSETEST",
+        url="https://example.invalid/s.gz",
+        sha256=hashlib.sha256(payload).hexdigest(),
+        description="test",
+        layout="signal_intensities",
+        header_rows=5,
+        sample_titles=(("GSM1", "Day0"), ("GSM2", "Day28")),
+    )
+    monkeypatch.setitem(adapter.REPROGRAMMING_SERIES, "time_course", series)
+
+    class FakeResponse(io.BytesIO):
+        def __enter__(self) -> FakeResponse:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            self.close()
+
+    monkeypatch.setattr(adapter, "urlopen", lambda *a, **k: FakeResponse(payload))
+    target = tmp_path / "time_course.csv"
+    adapter.download_reprogramming_methylation("time_course", ["cg00000001", "cg00000002"], target)
+    frame = adapter.read_reprogramming_methylation(target)
+    assert list(frame.columns) == ["Day0", "Day28"]
+    assert list(frame.index) == ["cg00000001", "cg00000002"]
+    # beta = methylated / (methylated + unmethylated + 100)
+    assert frame.loc["cg00000001", "Day0"] == pytest.approx(100 / 1100, abs=1e-6)
+    assert frame.loc["cg00000001", "Day28"] == pytest.approx(800 / 1000, abs=1e-6)
+    # An all-zero probe still has the offset in the denominator; unreadable values are blank.
+    assert frame.loc["cg00000002", "Day0"] == pytest.approx(0.0)
+    assert np.isnan(frame.loc["cg00000002", "Day28"])
+
+
+def test_pinned_time_course_series() -> None:
+    from rejuvenatekit.datasets import REPROGRAMMING_SERIES
+
+    series = REPROGRAMMING_SERIES["time_course"]
+    assert series.accession == "GSE54848"
+    assert series.layout == "signal_intensities"
+    assert len(series.sha256) == 64
+    assert len(series.sample_titles) == 30
+    assert dict(series.sample_titles)["GSM1345997"] == "Day0_1"

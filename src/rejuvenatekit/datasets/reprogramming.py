@@ -11,9 +11,17 @@ Series:
   SSEA4+ (reprogramming) and CD13+ (failing to reprogram) fractions of the same well.
 * ``GSE165179`` -- maturation-phase transient reprogramming against untreated negative
   controls, plus parental fibroblasts and iPSC lines.
+* ``GSE54848`` -- an independent retroviral OSKM reprogramming time course (days 0, 3, 7,
+  11, 15, 20, 28, then established iPSC clones and ES lines), used to check whether a
+  dedifferentiation axis measured in one dataset transfers to another. GEO holds raw
+  signal intensities for this series rather than beta values, so the adapter converts
+  them as ``methylated / (methylated + unmethylated + 100)`` while streaming.
 
-Source: Gill et al., "Multi-omic rejuvenation of human cells by maturation phase
-transient reprogramming", eLife 2022, https://doi.org/10.7554/eLife.71624
+Sources: Gill et al., "Multi-omic rejuvenation of human cells by maturation phase
+transient reprogramming", eLife 2022, https://doi.org/10.7554/eLife.71624; Ohnuki et al.,
+"Dynamic regulation of human endogenous retroviruses mediates factor-induced
+reprogramming and differentiation potential", PNAS 2014,
+https://doi.org/10.1073/pnas.1413299111
 """
 
 from __future__ import annotations
@@ -45,12 +53,23 @@ _USER_AGENT = (
 
 @dataclass(frozen=True)
 class ReprogrammingSeries:
-    """One GEO series: where its processed matrix lives and what it should hash to."""
+    """One GEO series: where its processed matrix lives and what it should hash to.
+
+    ``layout`` is ``"beta"`` for a comma-separated matrix of beta values, or
+    ``"signal_intensities"`` for GEO's tab-separated unmethylated/methylated/detection
+    triplets, which are converted to beta values while streaming. A signal-intensity
+    series also pins ``header_rows``, the lines before the first probe, and
+    ``sample_titles``, the GSM-to-title mapping, so no second request to GEO is needed
+    and the column names of a filtered file are reproducible.
+    """
 
     accession: str
     url: str
     sha256: str
     description: str
+    layout: str = "beta"
+    header_rows: int = 1
+    sample_titles: tuple[tuple[str, str], ...] = ()
 
 
 REPROGRAMMING_SERIES: dict[str, ReprogrammingSeries] = {
@@ -72,7 +91,93 @@ REPROGRAMMING_SERIES: dict[str, ReprogrammingSeries] = {
         sha256="282986b9fcdbf6a897d6fbd32e925b438f4498e90c2e23c6619621d5a3a603e6",
         description="Maturation-phase transient reprogramming, controls, fibroblasts, iPSC",
     ),
+    "time_course": ReprogrammingSeries(
+        accession="GSE54848",
+        url=(
+            "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE54nnn/GSE54848/suppl/"
+            "GSE54848_signal_intensities.txt.gz"
+        ),
+        sha256="922ec498cb73e50d1c0ec1501075d7a8c165988cac0f8605c291e29c9e087dbb",
+        description="Independent retroviral OSKM time course, day 0 to 28, iPSC and ES lines",
+        layout="signal_intensities",
+        header_rows=5,
+        sample_titles=(
+            ("GSM1345997", "Day0_1"),
+            ("GSM1345998", "Day0_2"),
+            ("GSM1345999", "Day0_3"),
+            ("GSM1346000", "Day3_1"),
+            ("GSM1346001", "Day3_2"),
+            ("GSM1346002", "Day7_1"),
+            ("GSM1346003", "Day7_2"),
+            ("GSM1346004", "Day7_3"),
+            ("GSM1346005", "Day11_1"),
+            ("GSM1346006", "Day11_2"),
+            ("GSM1346007", "Day11_3"),
+            ("GSM1346008", "Day15_1"),
+            ("GSM1346009", "Day15_2"),
+            ("GSM1346010", "Day20_1"),
+            ("GSM1346011", "Day20_2"),
+            ("GSM1346012", "Day28_1"),
+            ("GSM1346013", "Day28_2"),
+            ("GSM1346014", "Day28_3"),
+            ("GSM1346015", "p1_1"),
+            ("GSM1346016", "p1_2"),
+            ("GSM1346017", "p1_3"),
+            ("GSM1346018", "p2_1"),
+            ("GSM1346019", "p2_2"),
+            ("GSM1346020", "p2_3"),
+            ("GSM1346021", "p3_1"),
+            ("GSM1346022", "p3_2"),
+            ("GSM1346023", "p3_3"),
+            ("GSM1346024", "H9_1"),
+            ("GSM1346025", "H9_2"),
+            ("GSM1346026", "201B7"),
+        ),
+    ),
 }
+
+
+def _signal_intensity_rows(
+    handle: Iterable[bytes],
+    wanted: frozenset[str],
+    series: ReprogrammingSeries,
+) -> Iterable[str]:
+    """Convert GEO signal-intensity triplets to beta values, one CSV line at a time.
+
+    The accession row names the samples in column order and the row after it labels each
+    triplet. Beta is ``methylated / (methylated + unmethylated + 100)``, the offset being
+    Illumina's own convention for stabilising the ratio at low intensity. Raw intensities
+    are not normalised, so betas from this series are comparable within it but should not
+    be pooled with a normalised matrix from another.
+    """
+    titles = dict(series.sample_titles)
+    columns: list[str] = []
+    for position, raw in enumerate(handle, start=1):
+        line = raw.decode("utf-8", errors="strict").rstrip("\r\n")
+        if position == series.header_rows - 1:
+            accessions = [item.strip() for item in line.split("\t") if item.strip()]
+            columns = [titles.get(item, item) for item in accessions]
+            yield "ID_REF," + ",".join(columns) + "\n"
+            continue
+        if position < series.header_rows:
+            continue
+        if position == series.header_rows:
+            continue
+        fields = line.split("\t")
+        probe = fields[0]
+        if probe not in wanted:
+            continue
+        values = []
+        for index in range(len(columns)):
+            try:
+                unmethylated = float(fields[1 + index * 3])
+                methylated = float(fields[2 + index * 3])
+            except (IndexError, ValueError):
+                values.append("")
+                continue
+            total = methylated + unmethylated + 100
+            values.append(f"{methylated / total:.6f}" if total > 0 else "")
+        yield probe + "," + ",".join(values) + "\n"
 
 
 def _filtered_rows(handle: Iterable[bytes], wanted: frozenset[str]) -> Iterable[str]:
@@ -140,7 +245,12 @@ def download_reprogramming_methylation(
         reader = _HashingReader(response)
         with gzip.GzipFile(fileobj=reader) as unzipped, partial.open("w") as output:
             rows = 0
-            for line in _filtered_rows(unzipped, wanted):
+            lines = (
+                _signal_intensity_rows(unzipped, wanted, series)
+                if series.layout == "signal_intensities"
+                else _filtered_rows(unzipped, wanted)
+            )
+            for line in lines:
                 output.write(line)
                 rows += 1
         digest = reader.hexdigest
