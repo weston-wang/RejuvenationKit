@@ -22,6 +22,15 @@ Keep a Changelog format.
   the culture-duration direction is shorter than replicate noise and is refused by name;
   adding vector exposure moves 1.8 of transient reprogramming's 8.6 retained years into the
   identity-attributable part.
+- **Cell composition as an identity subspace, for tissue experiments.** `composition_subspace`
+  builds directions from purified cell-type reference profiles, and the coordinates it returns
+  are the estimated proportion changes themselves, reported by `proportion_changes` with the
+  baseline's change implied by the simplex constraint. On purified blood cell types (GSE35069,
+  also added as a pinned series) the estimated granulocyte change from PBMC to whole blood is
+  +0.437 (SD 0.109) against a true +0.55 to +0.70; on synthetic mixtures with exact ground truth
+  the proportion changes come back to mean |error| 0.027, and a simulated -5.0-year within-cell
+  effect on top of a 35-point granulocyte shift returns -5.0 (-6.1, -3.9) retained with +0.5
+  attributed to composition.
 - **`rejuvenatekit reprogramming` command.** The decomposition runs on a programme's own data
   from the command line: a methylation matrix, a sample sheet and one or more clock
   coefficient files in, a Markdown report out, carrying clock exposure, the split with

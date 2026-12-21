@@ -16,6 +16,7 @@ from rejuvenatekit.reprogramming import (
     ReprogrammingContrast,
     axis_agreement,
     clock_exposure,
+    composition_subspace,
     contrasts_from_frame,
     contrasts_from_frame_subspace,
     control_subspace,
@@ -526,7 +527,12 @@ def test_dataset_adapter_streams_filters_and_verifies(tmp_path, monkeypatch) -> 
 def test_pinned_series_checksums_are_recorded() -> None:
     from rejuvenatekit.datasets import REPROGRAMMING_SERIES
 
-    assert set(REPROGRAMMING_SERIES) == {"continuous", "time_course", "transient"}
+    assert set(REPROGRAMMING_SERIES) == {
+        "blood_reference",
+        "continuous",
+        "time_course",
+        "transient",
+    }
     for series in REPROGRAMMING_SERIES.values():
         assert re.fullmatch(r"[0-9a-f]{64}", series.sha256)
         assert series.url.startswith("https://ftp.ncbi.nlm.nih.gov/geo/series/")
@@ -1212,3 +1218,108 @@ def test_pinned_time_course_series() -> None:
     assert len(series.sha256) == 64
     assert len(series.sample_titles) == 30
     assert dict(series.sample_titles)["GSM1345997"] == "Day0_1"
+    blood = REPROGRAMMING_SERIES["blood_reference"]
+    assert blood.accession == "GSE35069"
+    assert blood.accession_row is False
+    assert blood.header_rows == 1
+    assert len(blood.sample_titles) == 60
+    assert [title for _, title in blood.sample_titles][:2] == ["WB_1", "WB_2"]
+
+
+def test_composition_subspace_recovers_known_proportion_changes() -> None:
+    random = np.random.default_rng(401)
+    clock = linear_clock()
+    types = ("alpha", "beta", "gamma")
+    pure = {name: random.uniform(0.2, 0.8, len(CPGS)) for name in types}
+    frame = pd.DataFrame(index=list(CPGS))
+    references: dict[str, list[str]] = {}
+    for name, profile in pure.items():
+        columns = []
+        for replicate in range(3):
+            column = f"{name}_ref{replicate}"
+            frame[column] = profile + random.normal(0, 0.002, len(CPGS))
+            columns.append(column)
+        references[name] = columns
+    fit = composition_subspace(frame, references=references, cpgs=clock.cpgs, baseline="alpha")
+    assert fit.baseline == "alpha"
+    assert fit.cell_types == ("beta", "gamma")
+
+    before = {"alpha": 0.5, "beta": 0.3, "gamma": 0.2}
+    after = {"alpha": 0.2, "beta": 0.5, "gamma": 0.3}
+    mixture = lambda weights: sum(  # noqa: E731
+        share * pure[name] for name, share in weights.items()
+    )
+    contrast = decompose_contrast_subspace(
+        clock,
+        fit.subspace,
+        control=pd.Series(mixture(before), index=list(CPGS)),
+        treated=pd.Series(mixture(after), index=list(CPGS)),
+        label="shift",
+        unit="donor",
+    )
+    recovered = dict(fit.proportion_changes(contrast))
+    assert set(recovered) == set(types)
+    for name in types:
+        assert recovered[name] == pytest.approx(after[name] - before[name], abs=0.02)
+    # Proportions sum to one, so the changes must sum to zero.
+    assert sum(recovered.values()) == pytest.approx(0.0, abs=1e-9)
+    # A pure composition shift leaves nothing retained.
+    assert abs(contrast.retained_years) < 0.05 * max(abs(contrast.total_years), 1e-9) + 0.05
+
+
+def test_composition_subspace_separates_a_within_cell_effect() -> None:
+    random = np.random.default_rng(409)
+    clock = linear_clock()
+    weights = clock.weights(CPGS)
+    pure = {name: random.uniform(0.2, 0.8, len(CPGS)) for name in ("one", "two")}
+    frame = pd.DataFrame(index=list(CPGS))
+    references = {}
+    for name, profile in pure.items():
+        frame[f"{name}_a"] = profile + random.normal(0, 0.002, len(CPGS))
+        frame[f"{name}_b"] = profile + random.normal(0, 0.002, len(CPGS))
+        references[name] = [f"{name}_a", f"{name}_b"]
+    fit = composition_subspace(frame, references=references, cpgs=clock.cpgs)
+    matrix = fit.subspace.matrix(CPGS)
+    orthogonal = weights - matrix @ np.linalg.solve(matrix.T @ matrix, matrix.T @ weights)
+    control = 0.7 * pure["one"] + 0.3 * pure["two"]
+    composition_shift = 0.4 * pure["one"] + 0.6 * pure["two"]
+    effect = -0.3 * orthogonal / np.linalg.norm(orthogonal)
+    contrast = decompose_contrast_subspace(
+        clock,
+        fit.subspace,
+        control=pd.Series(control, index=list(CPGS)),
+        treated=pd.Series(composition_shift + effect, index=list(CPGS)),
+        label="both",
+        unit="donor",
+    )
+    changes = dict(fit.proportion_changes(contrast))
+    assert changes["two"] == pytest.approx(0.3, abs=0.02)
+    assert changes["one"] == pytest.approx(-0.3, abs=0.02)
+    # The within-cell effect lowers the clock and must land entirely in the retained part.
+    expected = float(weights @ effect)
+    assert contrast.retained_years < 0
+    assert contrast.retained_years == pytest.approx(
+        clock.predicted_age(pd.DataFrame({"x": control + effect}, index=list(CPGS))).iloc[0]
+        - clock.predicted_age(pd.DataFrame({"x": control}, index=list(CPGS))).iloc[0],
+        rel=0.2,
+    )
+    assert expected < 0
+
+
+def test_composition_subspace_guards_its_inputs() -> None:
+    random = np.random.default_rng(411)
+    frame = pd.DataFrame(
+        {name: random.uniform(0.2, 0.8, len(CPGS)) for name in ("a_1", "b_1")},
+        index=list(CPGS),
+    )
+    with pytest.raises(ValueError, match="at least two cell types"):
+        composition_subspace(frame, references={"a": ["a_1"]}, cpgs=CPGS)
+    with pytest.raises(ValueError, match="baseline 'missing' is not among"):
+        composition_subspace(
+            frame, references={"a": ["a_1"], "b": ["b_1"]}, cpgs=CPGS, baseline="missing"
+        )
+    fit = composition_subspace(frame, references={"a": ["a_1"], "b": ["b_1"]}, cpgs=CPGS)
+    with pytest.raises(ValueError, match="must not also be a direction"):
+        fit.model_copy(update={"cell_types": ("a",)}).validate_fit()
+    with pytest.raises(ValueError, match="one direction is required per"):
+        fit.model_copy(update={"cell_types": ("b", "c")}).validate_fit()

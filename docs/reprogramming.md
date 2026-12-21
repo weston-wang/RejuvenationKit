@@ -173,6 +173,57 @@ not to pick a favourite but to report \(s\) next to whatever clock is used. Hann
 further compromised here by having only 63 of its CpGs on this array, and in the
 continuous arm its drop and its axis component disagree in sign.
 
+## In vivo: the confounder is composition
+
+In culture the confounder is the cell becoming something else. In tissue it is the
+*sample* becoming something else. An intervention that shifts the proportions of cell
+types in a biopsy — immune infiltration, a change in the ratio of parenchyma to stroma —
+moves every clock, with no cell having aged or rejuvenated by a day. This is the standing
+objection to in vivo epigenetic rejuvenation claims, and it is the same projection with
+different directions.
+
+Under a linear mixture model a profile is \(b = \sum_k p_k m_k\) over cell-type mean
+profiles with proportions summing to one. Hold one type as the baseline and the
+differences \(m_k - m_{\text{baseline}}\) span every movement a composition change can
+produce. The subspace coordinates are then no longer abstract: they *are* the estimated
+proportion changes, one per non-baseline type, with the baseline's change equal to minus
+their sum. `composition_subspace` builds them from reference profiles and
+`proportion_changes` reports them in those units, so they can be checked against biology
+rather than taken on trust.
+
+Two checks on purified blood cell types (GSE35069), which also hold whole blood and PBMC
+from the same six donors:
+
+**Against haematology.** Whole blood differs from PBMC essentially by granulocytes. The
+estimated granulocyte proportion change from PBMC to whole blood is **+0.437 (SD 0.109)**
+against a true +0.55 to +0.70. Right sign, right order, under-estimated — the clock's 353
+CpGs were never chosen to separate cell types, and on them the types are collinear
+(correlation condition number 86.3).
+
+**Against exact ground truth.** Synthetic mixtures of the same sorted profiles with known
+proportions recover the changes to **mean |error| 0.027, worst 0.088**, and a pure
+composition shift leaves −0.0 years within-cell. Adding a simulated within-cell effect of
+−5.0 years on top of a 35-point granulocyte shift returns retained **−5.0 years (−6.1,
+−3.9)** with +0.5 years attributed to composition: the two are separated, not traded off.
+
+The practical rules this implies:
+
+- Report the composition-attributable share next to any in vivo clock change. A tissue
+  clock reversal with no composition analysis is uninterpretable, and the arithmetic is
+  cheap once reference profiles exist.
+- Read the condition number before the per-type coordinates. On clock CpGs the *total*
+  composition attribution is well determined while the split between, say, CD4 and CD8 is
+  not. Use a deconvolution-specific CpG panel if the per-type numbers matter.
+- This is a diagnostic, not a replacement for deconvolution. It answers "how much of this
+  clock change could composition explain?", not "what is the composition?".
+
+The algebra is species-agnostic — the directions are whatever reference profiles exist —
+so the same call applies to mouse tissue given sorted or single-cell reference profiles
+on the same platform. That is the form the question takes for in vivo OSK: of the clock
+change in this kidney or skin, how much is the tissue changing composition?
+
+`examples/composition_attributable_clock_change.py` reproduces both checks from GEO.
+
 ## External validation: does the axis transfer?
 
 Everything above is one dataset. The question that decides whether any of it is usable

@@ -55,6 +55,7 @@ __all__ = [
     "CallableClock",
     "ClockExposure",
     "ClockFunction",
+    "CompositionSubspaceFit",
     "ControlSubspaceFit",
     "DedifferentiationAxis",
     "IdentitySubspace",
@@ -67,6 +68,7 @@ __all__ = [
     "SubspaceDirection",
     "axis_agreement",
     "clock_exposure",
+    "composition_subspace",
     "contrasts_from_frame",
     "contrasts_from_frame_subspace",
     "control_subspace",
@@ -926,6 +928,90 @@ def _assemble_subspace(
         noise_variance_per_cpg=float(noise),
         variance_per_cpg=tuple(float(value) for value in variance) if replicate_pairs else (),
     )
+
+
+class CompositionSubspaceFit(BaseModel):
+    """Cell-type composition as an identity subspace, for tissue experiments.
+
+    In culture the confounder is the cell becoming something else. In tissue it is the
+    *sample* becoming something else: an intervention that shifts the proportions of the
+    cell types in a biopsy moves every clock, with no cell having aged or rejuvenated.
+    Reported clock reversals in vivo are routinely argued about on exactly this point.
+
+    Under a linear mixture model a profile is ``b = sum_k p_k m_k`` over cell-type mean
+    profiles ``m_k`` with proportions summing to one. Fixing one type as the baseline,
+    the differences ``m_k - m_baseline`` span every movement a composition change can
+    produce, so the ordinary subspace projection applies and the coordinates it returns
+    *are* the estimated proportion changes, one per non-baseline type. That makes them
+    checkable against biology: they should lie in ``[-1, 1]``, and the implied baseline
+    change is minus their sum.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    subspace: IdentitySubspace
+    baseline: str = Field(min_length=1)
+    cell_types: tuple[str, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_fit(self) -> CompositionSubspaceFit:
+        """Require one direction per non-baseline cell type."""
+        if self.baseline in self.cell_types:
+            raise ValueError("the baseline cell type must not also be a direction")
+        if len(self.cell_types) != len(self.subspace.directions):
+            raise ValueError("one direction is required per non-baseline cell type")
+        return self
+
+    def proportion_changes(self, contrast: SubspaceContrast) -> tuple[tuple[str, float], ...]:
+        """Return the estimated proportion change of every cell type, baseline included.
+
+        The baseline's change is minus the sum of the others, because proportions sum to
+        one. A set of changes that leaves ``[-1, 1]``, or that implies a negative
+        proportion, means the reference profiles do not describe these samples.
+        """
+        changes = dict(contrast.progress)
+        ordered = [(name, float(changes[name])) for name in self.cell_types]
+        return (*ordered, (self.baseline, -float(sum(value for _, value in ordered))))
+
+
+def composition_subspace(
+    profiles: pd.DataFrame,
+    *,
+    references: Mapping[str, Sequence[str]],
+    cpgs: Sequence[str],
+    baseline: str | None = None,
+    name: str = "cell composition",
+    replicate_pairs: Sequence[tuple[str, str]] = (),
+) -> CompositionSubspaceFit:
+    """Build composition directions from reference profiles of each cell type.
+
+    ``references`` maps each cell type to the columns holding its purified reference
+    samples. One type is held as the baseline -- the first key, or ``baseline`` if given
+    -- and a direction is built from the baseline to each other type.
+
+    The same errors-in-variables correction applies, since each direction is a weighted
+    sum of reference samples, and the same refusal: a cell type whose profile is not
+    further from the baseline than assay noise is not estimable and is named.
+    """
+    if len(references) < 2:
+        raise ValueError("at least two cell types are required")
+    names = list(references)
+    chosen = names[0] if baseline is None else baseline
+    if chosen not in references:
+        raise ValueError(f"baseline {chosen!r} is not among the reference cell types")
+    others = [item for item in names if item != chosen]
+    directions = [
+        {"name": item, "origin": list(references[chosen]), "target": list(references[item])}
+        for item in others
+    ]
+    subspace = identity_subspace(
+        profiles,
+        directions=directions,
+        cpgs=cpgs,
+        name=name,
+        replicate_pairs=replicate_pairs,
+    )
+    return CompositionSubspaceFit(subspace=subspace, baseline=chosen, cell_types=tuple(others))
 
 
 class ControlSubspaceFit(BaseModel):

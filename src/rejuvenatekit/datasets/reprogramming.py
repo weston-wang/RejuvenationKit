@@ -69,6 +69,7 @@ class ReprogrammingSeries:
     description: str
     layout: str = "beta"
     header_rows: int = 1
+    accession_row: bool = True
     sample_titles: tuple[tuple[str, str], ...] = ()
 
 
@@ -134,6 +135,83 @@ REPROGRAMMING_SERIES: dict[str, ReprogrammingSeries] = {
             ("GSM1346026", "201B7"),
         ),
     ),
+    "blood_reference": ReprogrammingSeries(
+        accession="GSE35069",
+        url=(
+            "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE35nnn/GSE35069/suppl/"
+            "GSE35069_Matrix_signal_intensities.txt.gz"
+        ),
+        sha256="3d650bcc644c71180cd34ef04f3ad90a365ce9448d1caa9201d0aeac2ab41424",
+        description=(
+            "Purified blood cell types from six donors, plus whole blood and PBMC from the "
+            "same donors: reference profiles for cell-composition directions"
+        ),
+        layout="signal_intensities",
+        header_rows=1,
+        accession_row=False,
+        sample_titles=(
+            ("GSM861635", "WB_1"),
+            ("GSM861636", "WB_2"),
+            ("GSM861637", "WB_3"),
+            ("GSM861638", "WB_4"),
+            ("GSM861639", "WB_5"),
+            ("GSM861640", "WB_6"),
+            ("GSM861641", "PBMC_1"),
+            ("GSM861642", "PBMC_2"),
+            ("GSM861643", "PBMC_3"),
+            ("GSM861644", "PBMC_4"),
+            ("GSM861645", "PBMC_5"),
+            ("GSM861646", "PBMC_6"),
+            ("GSM861647", "Gran_1"),
+            ("GSM861648", "Gran_2"),
+            ("GSM861649", "Gran_3"),
+            ("GSM861650", "Gran_4"),
+            ("GSM861651", "Gran_5"),
+            ("GSM861652", "Gran_6"),
+            ("GSM861653", "CD4+_1"),
+            ("GSM861654", "CD4+_2"),
+            ("GSM861655", "CD4+_3"),
+            ("GSM861656", "CD4+_4"),
+            ("GSM861657", "CD4+_5"),
+            ("GSM861658", "CD4+_6"),
+            ("GSM861659", "CD8+_1"),
+            ("GSM861660", "CD8+_2"),
+            ("GSM861661", "CD8+_3"),
+            ("GSM861662", "CD8+_4"),
+            ("GSM861663", "CD8+_5"),
+            ("GSM861664", "CD8+_6"),
+            ("GSM861665", "CD14+_1"),
+            ("GSM861666", "CD14+_2"),
+            ("GSM861667", "CD14+_3"),
+            ("GSM861668", "CD14+_4"),
+            ("GSM861669", "CD14+_5"),
+            ("GSM861670", "CD14+_6"),
+            ("GSM861671", "CD19+_1"),
+            ("GSM861672", "CD19+_2"),
+            ("GSM861673", "CD19+_3"),
+            ("GSM861674", "CD19+_4"),
+            ("GSM861675", "CD19+_5"),
+            ("GSM861676", "CD19+_6"),
+            ("GSM861677", "CD56+_1"),
+            ("GSM861678", "CD56+_2"),
+            ("GSM861679", "CD56+_3"),
+            ("GSM861680", "CD56+_4"),
+            ("GSM861681", "CD56+_5"),
+            ("GSM861682", "CD56+_6"),
+            ("GSM861683", "Neu_1"),
+            ("GSM861684", "Neu_2"),
+            ("GSM861685", "Neu_3"),
+            ("GSM861686", "Neu_4"),
+            ("GSM861687", "Neu_5"),
+            ("GSM861688", "Neu_6"),
+            ("GSM861689", "Eos_1"),
+            ("GSM861690", "Eos_2"),
+            ("GSM861691", "Eos_3"),
+            ("GSM861692", "Eos_4"),
+            ("GSM861693", "Eos_5"),
+            ("GSM861694", "Eos_6"),
+        ),
+    ),
 }
 
 
@@ -144,24 +222,36 @@ def _signal_intensity_rows(
 ) -> Iterable[str]:
     """Convert GEO signal-intensity triplets to beta values, one CSV line at a time.
 
-    The accession row names the samples in column order and the row after it labels each
-    triplet. Beta is ``methylated / (methylated + unmethylated + 100)``, the offset being
+    Beta is ``methylated / (methylated + unmethylated + 100)``, the offset being
     Illumina's own convention for stabilising the ratio at low intensity. Raw intensities
-    are not normalised, so betas from this series are comparable within it but should not
-    be pooled with a normalised matrix from another.
+    are not normalised, so betas from such a series are comparable within it but should
+    not be pooled with a normalised matrix from another.
+
+    Some series name their samples in an accession row above the column labels; others
+    only number them, and their order follows the series' sample list. ``accession_row``
+    says which, and ``sample_titles`` supplies the names either way.
     """
     titles = dict(series.sample_titles)
     columns: list[str] = []
     for position, raw in enumerate(handle, start=1):
         line = raw.decode("utf-8", errors="strict").rstrip("\r\n")
-        if position == series.header_rows - 1:
+        if series.accession_row and position == series.header_rows - 1:
             accessions = [item.strip() for item in line.split("\t") if item.strip()]
             columns = [titles.get(item, item) for item in accessions]
             yield "ID_REF," + ",".join(columns) + "\n"
             continue
-        if position < series.header_rows:
-            continue
         if position == series.header_rows:
+            if not series.accession_row:
+                triplets = (len(line.split("\t")) - 1) // 3
+                if triplets != len(series.sample_titles):
+                    raise ValueError(
+                        f"{series.accession} has {triplets} sample columns but "
+                        f"{len(series.sample_titles)} pinned titles"
+                    )
+                columns = [title for _, title in series.sample_titles]
+                yield "ID_REF," + ",".join(columns) + "\n"
+            continue
+        if position < series.header_rows:
             continue
         fields = line.split("\t")
         probe = fields[0]
