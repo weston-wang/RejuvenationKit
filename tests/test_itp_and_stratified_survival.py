@@ -160,3 +160,71 @@ def test_stratified_comparison_validates_inputs() -> None:
         )
     with pytest.raises(ValueError, match="group indicator"):
         log_rank_components([1.0, 2.0], [True, True], [True])
+
+
+def caged_frame(random: np.random.Generator, frailty_sd: float, cages: int) -> pd.DataFrame:
+    rows = []
+    for group, scale in (("A", 1000.0), ("Control", 900.0)):
+        for site in ("s1", "s2"):
+            for cage in range(cages):
+                shared = np.exp(random.normal(0, frailty_sd))
+                rows.extend(
+                    {
+                        "group": group,
+                        "site": site,
+                        "cage": f"{group}-{site}-{cage}",
+                        "time": lifetime,
+                        "died": True,
+                    }
+                    for lifetime in random.weibull(2, 4) * scale * shared
+                )
+    return pd.DataFrame(rows)
+
+
+def test_cage_clustering_restores_coverage_under_cage_effects() -> None:
+    random = np.random.default_rng(7)
+    grid = np.linspace(0, 900, 4001)
+    shared = np.exp(random.normal(0, 0.3, 800))
+
+    def rmst(scale: float) -> float:
+        return float(
+            np.mean([np.trapezoid(np.exp(-((grid / (scale * f)) ** 2)), grid) for f in shared])
+        )
+
+    truth = rmst(1000.0) - rmst(900.0)
+    kwargs = {
+        "time_column": "time",
+        "event_column": "died",
+        "group_column": "group",
+        "control_label": "Control",
+        "strata_column": "site",
+        "horizon": 900.0,
+    }
+    animal = clustered = 0
+    replicates = 120
+    for replicate in range(replicates):
+        frame = caged_frame(random, 0.3, 4)
+        naive = compare_survival_to_control_stratified(frame, **kwargs).contrasts[0]
+        caged = compare_survival_to_control_stratified(
+            frame, cluster_column="cage", bootstrap_samples=200, random_seed=replicate, **kwargs
+        ).contrasts[0]
+        animal += naive.confidence_interval[0] <= truth <= naive.confidence_interval[1]
+        clustered += caged.confidence_interval[0] <= truth <= caged.confidence_interval[1]
+        assert caged.degrees_of_freedom < naive.degrees_of_freedom
+    assert clustered / replicates > 0.9
+    assert clustered > animal
+
+
+def test_cage_clustering_needs_two_cages_per_cell() -> None:
+    frame = caged_frame(np.random.default_rng(8), 0.0, 1)
+    with pytest.raises(ValueError, match="fewer than two clusters"):
+        compare_survival_to_control_stratified(
+            frame,
+            time_column="time",
+            event_column="died",
+            group_column="group",
+            control_label="Control",
+            strata_column="site",
+            cluster_column="cage",
+            horizon=900.0,
+        )

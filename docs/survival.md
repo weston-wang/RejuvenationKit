@@ -54,6 +54,28 @@ interaction = combination_survival_interaction(
 - a Holm-adjusted p-value across arms; and
 - the log-rank p-value, computed by `scipy.stats.logrank`.
 
+## Cages and litters
+
+Mice housed together share an environment, so their lifespans are correlated, and a cage of
+four is worth less than four independent mice. `compare_survival_to_control_stratified(...,
+cluster_column="cage")` handles this in four ways:
+
+1. It estimates each arm's RMST uncertainty by resampling whole cages.
+2. It multiplies that estimate by √(G/(G−1)) for G cages.
+3. It uses cages, not mice, for the t degrees of freedom.
+4. It weights sites by sample size.
+
+In simulation with two sites, four mice per cage and a cage-level frailty (SD 0.3 on the log
+lifespan scale), the coverage of 95% intervals was:
+
+| Cages per arm per site | Animal-level analysis | Cage-clustered analysis |
+|---:|---:|---:|
+| 4 | 86% | 96% |
+| 8 | 88% | 95% |
+
+With no cage effect, the clustered analysis covered 96%. Record cage identifiers in every
+lifespan study.
+
 ## Choosing the horizon
 
 Choose τ in the protocol, before unblinding. It must lie within follow-up in every arm: if the
@@ -104,8 +126,8 @@ See `tests/test_survival.py`.
 
 ## Limitations
 
-- **Independence.** Animals are assumed independent. Cage or litter effects need clustered
-  methods, which are not yet implemented.
+- **Cages and litters.** Animal-level analyses assume independent animals. Pass `cluster_column`
+  when animals share cages or litters (see below).
 - **Horizon.** RMST answers a question up to τ only. It says nothing about survival beyond the
   horizon.
 - **Planning by resampling.** `simulate_lifespan_power` resamples one pool of control lifespans

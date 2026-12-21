@@ -26,9 +26,9 @@ important gap.
 
 These are ordered by how often they block a real preclinical aging analysis.
 
-1. **Clustered designs.** Mice share cages and litters; dogs share clinics. Treating them as
-   independent overstates precision. This needs random-effect or cluster-robust variants of the
-   treatment-effect and combination analyses, and cluster-aware design planning.
+1. **Clustered designs beyond lifespan.** Lifespan comparisons now resample whole cages or litters.
+   The longitudinal treatment-effect and combination analyses still treat animals as independent,
+   and design planning does not yet account for clustering.
 2. **Hazard models.** Restricted mean survival time, site-stratified comparisons, combination
    interactions and resampling-based power planning are implemented. Cox models are still missing
    for designs where hazard ratios are the prespecified estimand.
