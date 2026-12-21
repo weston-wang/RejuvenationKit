@@ -46,6 +46,7 @@ nav:
       - Working with research teams: collaborate.md
       - Architecture: architecture.md
       - Roadmap: roadmap.md
+      - Releasing: releasing.md
       - Publishing and citation: publishing.md
 plugins:
   - search
