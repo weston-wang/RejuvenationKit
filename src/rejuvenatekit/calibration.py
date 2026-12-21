@@ -34,6 +34,17 @@ slope was 0.8 or above the corrected estimate recovered the truth to within 8%, 
 and above to within 21%. Below about 0.5 the correction over-corrects, by up to 70% at a
 slope of 0.14, because dividing by a small and noisy slope is unstable; the correction
 refuses there by default.
+
+One caution the same validation produced. :attr:`ClockResolution.slope` is measured from
+cross-validated predictions, which come from clocks fitted on a fraction of the reference
+cohort and are therefore more shrunk than the clock a study actually uses. It is a *lower*
+bound on the real gain, so dividing by it over-corrects. On GSE40279 the fold clocks'
+slope was 0.523 while the clock fitted on every reference scored 0.679 on samples it had
+never seen, and the observed attenuation of known age shifts was 0.70 to 0.77. Where a
+study can spare reference individuals the clock never trains on, :func:`clock_gain`
+measures the gain of the clock it will actually use, which is the quantity wanted. Where
+it cannot, the observed estimate and the over-corrected one bracket the truth, and
+:attr:`AttenuationCorrection.bracket` returns that pair.
 """
 
 from __future__ import annotations
@@ -52,8 +63,10 @@ from rejuvenatekit.reprogramming import AgeTransform, LinearClock, RetainedRejuv
 __all__ = [
     "AttenuationCorrection",
     "CalibrationSpread",
+    "ClockGain",
     "CombinedRetainedInterval",
     "clock_calibration_spread",
+    "clock_gain",
     "combine_calibration_and_donor_error",
     "correct_for_attenuation",
     "precision_floor_units",
@@ -235,6 +248,75 @@ def clock_calibration_spread(
     )
 
 
+class ClockGain(BaseModel):
+    """One clock's measured gain: how much of a real age change it registers.
+
+    Unlike :attr:`ClockResolution.slope`, which is measured from cross-validated
+    predictions and so describes the fold clocks rather than the clock in hand, this is
+    measured for a given clock on individuals it never trained on. It is the quantity the
+    attenuation correction wants.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str
+    samples: int = Field(ge=3)
+    age_window: tuple[float, float]
+    slope: float
+    slope_standard_error: float = Field(ge=0)
+    bias: float
+
+
+def clock_gain(
+    clock: LinearClock,
+    profiles: pd.DataFrame,
+    *,
+    ages: Mapping[str, float],
+    window: tuple[float, float] | None = None,
+    name: str | None = None,
+) -> ClockGain:
+    """Measure ``clock``'s gain on individuals of known age that it never trained on.
+
+    ``ages`` names those individuals. They must be outside the clock's training set --
+    nothing here can check that, and a clock scored on its own training samples reports a
+    gain near one whatever it would do in the field.
+
+    Hold a slice of the reference cohort out of the fit for this. It costs a few arrays
+    and it replaces a factor the correction would otherwise have to guess at from the
+    fold clocks, which are more shrunk than the clock being used.
+    """
+    missing = [sample for sample in ages if sample not in profiles.columns]
+    if missing:
+        raise ValueError(f"the matrix has no columns for samples {missing[:5]}")
+    low, high = window if window is not None else (-np.inf, np.inf)
+    if high < low:
+        raise ValueError("the age window must be non-empty")
+    chosen = {sample: float(value) for sample, value in ages.items() if low <= float(value) <= high}
+    if len(chosen) < 3:
+        raise ValueError(
+            f"only {len(chosen)} of the supplied individuals fall in the window; at least "
+            "three are required to measure a gain"
+        )
+    predicted = clock.predicted_age(profiles)
+    true = np.asarray(list(chosen.values()), dtype=np.float64)
+    estimated = np.asarray([float(predicted[sample]) for sample in chosen], dtype=np.float64)
+    centred = true - true.mean()
+    spread = float(centred @ centred)
+    if spread <= 0:
+        raise ValueError("the supplied ages must not all be equal")
+    slope = float((centred @ (estimated - estimated.mean())) / spread)
+    residuals = estimated - (estimated.mean() + slope * centred)
+    variance = float((residuals**2).sum() / max(len(chosen) - 2, 1))
+    return ClockGain(
+        name=name if name is not None else f"{clock.name} gain",
+        samples=len(chosen),
+        age_window=(float(true.min()), float(true.max())),
+        slope=slope,
+        slope_standard_error=float(np.sqrt(variance / spread)),
+        bias=float((estimated - true).mean()),
+    )
+
+
 class AttenuationCorrection(BaseModel):
     """A retained-years estimate with the clock's shrinkage divided out.
 
@@ -261,11 +343,28 @@ class AttenuationCorrection(BaseModel):
         """How much larger the corrected estimate is than the observed one."""
         return float(self.corrected / self.observed) if self.observed != 0 else 1.0
 
+    @property
+    def bracket(self) -> tuple[float, float]:
+        """The observed and corrected estimates, ordered, as a bracket on the truth.
+
+        With a slope taken from cross-validated predictions the correction over-corrects,
+        because the fold clocks it describes are more shrunk than the clock in hand. The
+        observed estimate then understates the effect and the corrected one overstates
+        it, so the truth lies between them. Validated on known age shifts in GSE40279,
+        where the bracket covered the truth at both -5 and -10 years. It says nothing
+        useful about an effect near zero, where both ends are small.
+
+        With a slope from :func:`clock_gain`, measured on individuals the clock in hand
+        never trained on, the corrected value is the estimate and the bracket is only a
+        sanity check.
+        """
+        return (min(self.observed, self.corrected), max(self.observed, self.corrected))
+
 
 def correct_for_attenuation(
     estimate: float,
     standard_error: float,
-    resolution: ClockResolution,
+    resolution: ClockResolution | ClockGain,
     *,
     clock: str,
     confidence_level: float = 0.95,

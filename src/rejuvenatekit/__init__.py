@@ -19,8 +19,10 @@ from rejuvenatekit.bridges import (
 )
 from rejuvenatekit.calibration import (
     CalibrationSpread,
+    ClockGain,
     CombinedRetainedInterval,
     clock_calibration_spread,
+    clock_gain,
     combine_calibration_and_donor_error,
     precision_floor_units,
 )
@@ -253,6 +255,7 @@ __all__ = [
     "ChangeDetectionModel",
     "ChangeDetectionReport",
     "ClockFit",
+    "ClockGain",
     "ClockResolution",
     "CohortAllocation",
     "CombinationAnalysisReport",
@@ -402,6 +405,7 @@ __all__ = [
     "age_acceleration",
     "balanced_factorial_allocation",
     "clock_calibration_spread",
+    "clock_gain",
     "clock_observations",
     "clock_resolution",
     "clock_table_from_biolearn",

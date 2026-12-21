@@ -17,6 +17,27 @@ Keep a Changelog format.
   on the scale of years or attenuated towards zero by a named factor. A programme no longer
   has to assemble five functions correctly to get the checks that decide whether its result
   means anything.
+- **Known-truth validation on real arrays.** Every check above is a refusal, which leaves
+  untested the question they exist to answer: does this chain find a real effect of known size?
+  `datasets` pins Hannum et al. 2013 (GSE40279: 656 whole-blood arrays, ages 19-101, nine
+  plates) through a new `series_matrix` layout that locates a GEO series matrix's
+  variable-length header rather than counting it. Chronological age then supplies the effect at
+  no cost in assumptions, and `examples/age_shift_positive_control.py` runs the whole chain --
+  clock fitted on a disjoint part of the cohort with folds over plates, pairs matched on plate
+  and sex, composition projected out, calibration spread added, attenuation divided out. A known
+  ten-year shift comes back as -9.50 y against -5.77 y uncorrected (error 0.45 y); five years as
+  -6.47 y against -3.93 y; and zero as -0.60 y. The uncorrected estimate -- what a study would
+  publish -- understates a real shift by 23 to 42% while the clock correlates with age at +0.72
+  and passes the resolution check.
+- **`clock_gain`, and the fold-clock caveat it uncovered.** `ClockResolution.slope` is measured
+  from cross-validated predictions, which come from clocks fitted on a fraction of the reference
+  cohort and are therefore more shrunk than the clock a study uses: it is a *lower* bound on the
+  real gain, so dividing by it over-corrects (0.545 against a measured 0.608 on one split, 0.523
+  against 0.679 on a larger one). `clock_gain` measures the gain of the clock in hand on
+  individuals it never trained on, which is the quantity wanted, and
+  `AttenuationCorrection.bracket` gives the observed and over-corrected estimates as a bracket
+  for studies that cannot spare the individuals. The bracket covered the truth at both non-zero
+  shifts above.
 - **Attenuation: a fitted clock's gain, and how to divide it out.** A clock fitted on a narrow
   band of reference age has its coefficients shrunk, so a year of real biological change registers
   as less than a year of clock change and every estimate read off it is pulled towards zero. The

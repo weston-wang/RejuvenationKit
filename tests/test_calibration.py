@@ -316,3 +316,62 @@ def test_resolution_slope_reads_the_shrinkage_of_a_narrow_cohort() -> None:
         slopes.append(clock_resolution(fitted, window=(0.0, 10.0)).slope)
     assert slopes[0] < 0.6 < slopes[1]
     assert slopes[1] == pytest.approx(1.0, abs=0.2)
+
+
+def test_clock_gain_measures_the_clock_in_hand_not_the_fold_clocks() -> None:
+    """Cross-validated slope describes clocks fitted on less data, so it reads lower."""
+    from rejuvenatekit.calibration import clock_gain
+    from rejuvenatekit.clock_fitting import clock_resolution
+
+    random = np.random.default_rng(751)
+    frame, ages, groups = reference_cohort(random, animals=30, noise=0.05)
+    held_out = dict(list(ages.items())[:10])
+    trained = {k: v for k, v in ages.items() if k not in held_out}
+    fitted = fit_clock(
+        frame,
+        ages=trained,
+        groups={k: v for k, v in groups.items() if k in trained},
+        name="clock",
+    )
+    cross_validated = clock_resolution(fitted, window=(0.0, 10.0)).slope
+    measured = clock_gain(fitted.clock, frame, ages=held_out, name="gain")
+    assert measured.samples == len(held_out)
+    assert measured.slope_standard_error > 0
+    # Both describe the same signal, but the fold clocks saw four fifths of the cohort, so
+    # the cross-validated figure understates the gain of the clock actually returned.
+    assert measured.slope > cross_validated
+    # And the correction accepts either, taking the slope from whichever it is given.
+    from rejuvenatekit.calibration import correct_for_attenuation
+
+    by_gain = correct_for_attenuation(-1.0, 0.1, measured, clock="clock")
+    assert by_gain.corrected == pytest.approx(-1.0 / measured.slope)
+
+
+def test_clock_gain_guards_its_inputs() -> None:
+    from rejuvenatekit.calibration import clock_gain
+
+    random = np.random.default_rng(757)
+    frame, ages, groups = reference_cohort(random, animals=10)
+    fitted = fit_clock(frame, ages=ages, groups=groups, name="clock")
+    with pytest.raises(ValueError, match="no columns for samples"):
+        clock_gain(fitted.clock, frame, ages={"ghost": 1.0})
+    with pytest.raises(ValueError, match="age window must be non-empty"):
+        clock_gain(fitted.clock, frame, ages=ages, window=(3.0, 1.0))
+    with pytest.raises(ValueError, match="three are required"):
+        clock_gain(fitted.clock, frame, ages=ages, window=(100.0, 200.0))
+    with pytest.raises(ValueError, match="ages must not all be equal"):
+        clock_gain(fitted.clock, frame, ages=dict.fromkeys(ages, 2.0))
+
+
+def test_attenuation_bracket_holds_the_two_estimates() -> None:
+    from rejuvenatekit.calibration import correct_for_attenuation
+
+    correction = correct_for_attenuation(-0.30, 0.05, resolution_with(0.6), clock="clock")
+    low, high = correction.bracket
+    assert low == pytest.approx(-0.5)
+    assert high == pytest.approx(-0.30)
+    assert low <= correction.observed <= high
+    assert low <= correction.corrected <= high
+    # A positive estimate brackets the other way round, still ordered.
+    rising = correct_for_attenuation(0.30, 0.05, resolution_with(0.6), clock="clock")
+    assert rising.bracket == (pytest.approx(0.30), pytest.approx(0.5))

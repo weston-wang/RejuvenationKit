@@ -529,6 +529,7 @@ def test_pinned_series_checksums_are_recorded() -> None:
     from rejuvenatekit.datasets import REPROGRAMMING_SERIES
 
     assert set(REPROGRAMMING_SERIES) == {
+        "age_reference",
         "blood_reference",
         "continuous",
         "mouse_in_vivo",
@@ -538,6 +539,7 @@ def test_pinned_series_checksums_are_recorded() -> None:
     for series in REPROGRAMMING_SERIES.values():
         assert re.fullmatch(r"[0-9a-f]{64}", series.sha256)
         assert series.url.startswith("https://ftp.ncbi.nlm.nih.gov/geo/series/")
+        assert series.layout in {"beta", "signal_intensities", "series_matrix"}
 
 
 def subspace_frame(
@@ -1433,9 +1435,11 @@ def test_metadata_fetcher_parses_sample_characteristics(monkeypatch) -> None:
     assert list(frame["accession"]) == ["GSM1", "GSM2", "GSM3"]
     assert list(frame["genotype"]) == ["WT", "4F", "4F"]
     assert frame.loc[0, "mouse_strain"] == "c57/B6"
-    # The matrix column comes from the chip position in the title, where there is one.
+    # The matrix column comes from the chip position in the title, where there is one,
+    # and falls back to the accession where the title carries none -- which is how a GEO
+    # series matrix names its columns.
     assert frame.loc[0, "column"] == "X204529320080_R01C01"
-    assert pd.isna(frame.loc[2, "column"])
+    assert frame.loc[2, "column"] == "GSM3"
     assert "malformed line without a colon" not in frame.columns
 
     with pytest.raises(ValueError, match="unknown arm"):
@@ -1493,3 +1497,50 @@ def test_pinned_mouse_series() -> None:
     assert series.accession == "GSE190665"
     assert series.layout == "beta"
     assert re.fullmatch(r"[0-9a-f]{64}", series.sha256)
+
+
+def test_series_matrix_adapter_finds_a_header_of_unknown_length(tmp_path, monkeypatch) -> None:
+    """A GEO series matrix header runs to its ID_REF line, however long it is."""
+    import gzip
+    import io
+
+    from rejuvenatekit.datasets import reprogramming as adapter
+
+    body = (
+        b'!Series_title\t"Something"\n'
+        b'!Sample_geo_accession\t"GSM1"\t"GSM2"\n'
+        b'!Sample_characteristics_ch1\t"age (y): 40"\t"age (y): 80"\n'
+        b"!series_matrix_table_begin\n"
+        b'"ID_REF"\t"GSM1"\t"GSM2"\n'
+        b'"cg00000001"\t0.1\t0.2\n'
+        b'"cg00000002"\t0.3\t0.4\n'
+        b'"cg00000003"\tnull\t0.5\n'
+        b'"cg00000004"\t0.6\t0.7\n'
+        b"!series_matrix_table_end\n"
+    )
+
+    class FakeResponse(io.BytesIO):
+        def __enter__(self) -> FakeResponse:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            self.close()
+
+    compressed = io.BytesIO()
+    with gzip.GzipFile(fileobj=compressed, mode="wb") as handle:
+        handle.write(body)
+    payload = compressed.getvalue()
+    monkeypatch.setattr(adapter, "urlopen", lambda *a, **k: FakeResponse(payload))
+    destination = tmp_path / "filtered.csv"
+    adapter.download_reprogramming_methylation(
+        "age_reference",
+        ["cg00000001", "cg00000003", "cg00000004"],
+        destination,
+        verify_checksum=False,
+    )
+    frame = adapter.read_reprogramming_methylation(destination)
+    # The header's own length is not pinned, the columns are the accessions, and the
+    # probe with a missing value is dropped rather than carried as a gap.
+    assert list(frame.columns) == ["GSM1", "GSM2"]
+    assert list(frame.index) == ["cg00000001", "cg00000004"]
+    assert frame.loc["cg00000004", "GSM2"] == pytest.approx(0.7)

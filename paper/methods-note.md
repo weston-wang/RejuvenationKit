@@ -70,6 +70,14 @@ nominally significant cells out of fifteen, with signs that contradict each othe
 and durations and a wild-type control arm scattering as widely. We argue that this resolution
 check belongs before the decomposition rather than after it.
 
+Because every check above is a refusal, we also validated the chain against an effect of known
+size in real arrays, using chronological age as that effect: in 656 whole-blood arrays spanning
+ages 19 to 101, with the clock fitted on a disjoint part of the cohort and folds over plates, a
+known ten-year shift was recovered as 9.50 years once the clock's measured gain was divided out,
+against 5.77 years uncorrected. The uncorrected estimate -- what a study would publish --
+understated the known shift by 23% at ten years and 42% at five, with no fit statistic exposing
+the bias.
+
 All methods are implemented, with tests, in the open-source RejuvenateKit Python package. Its core
 estimators are also tested against independent implementations in statsmodels and scipy.
 
@@ -343,7 +351,23 @@ is therefore a floor on a fitted-clock study's precision that no number of treat
 reaches, and the count at which further treated individuals buy less than a chosen fraction of the
 remaining half-width follows in closed form.
 
-### 2.16 In vivo partial reprogramming
+### 2.16 Known-truth validation on real arrays
+
+The clock machinery of §§2.13-2.15 was checked against an effect of known size in real data,
+using chronological age as that effect. In Hannum et al. (2013) (GEO GSE40279; 656 whole-blood
+450K arrays, ages 19-101, nine plates, four collection sites) two individuals ten years apart
+differ by exactly ten years, so no effect is planted and the array noise, batch structure and
+between-person variation are the real thing. A clock was fitted on a disjoint part of the cohort
+with folds over whole plates; a quarter of the reference cohort was withheld from the fit solely
+to measure \(\alpha\) for the clock returned. Contrast pairs were matched on plate and sex, so
+batch and sex cancel within the contrast, and blood composition was projected out through a
+composition subspace built from the GSE35069 cell-type reference (§2.10). A shift of zero years
+was carried as a negative control.
+
+This validates the clock chain, not the identity decomposition: no reprogramming takes place, so
+the identity term only removes composition. The axis machinery was validated separately in §2.12.
+
+### 2.17 In vivo partial reprogramming
 
 Browder et al. (2022) induced OSK in 4F mice for 1, 7 and 10 months (GEO GSE190665; 168
 mammalian-array profiles, six tissues, 95 untreated and 73 induced arrays). A clock was fitted per
@@ -353,7 +377,7 @@ subspace built by §2.10's composition route. Age matching is load-bearing: the 
 0.25 y and 1.75-2.25 y, so a contrast against its mean reads chronological age rather than
 treatment.
 
-### 2.17 Independent verification
+### 2.18 Independent verification
 
 Random-effects fusion, Welch degrees of freedom, Holm and Benjamini–Hochberg adjustment, OLS with
 classical and HC3 covariance, the Kalman filter and RTS smoother, and the stratified log-rank test
@@ -572,6 +596,29 @@ the clock is accounted for. This reverses the usual instinct about where a repro
 marginal animal belongs: for an in-house clock it belongs in the reference cohort, and preferably
 spread across the age window, which is the same spread §2.13's resolution check reads.
 
+**Table 11f. Known-truth validation on GSE40279: a real shift, recovered.**
+
+Clock: held-out MAE 7.91 y against a mean-only 11.82 y, \(r = +0.720\), folds over plates; inside
+45-85 y an age-acceleration SD of 8.64 y against a chronological spread of 10.73 y. Cross-validated
+slope \(\alpha = 0.545\); gain of the clock returned, measured on 70 withheld individuals,
+\(\alpha = 0.608\).
+
+| True shift | Pairs | Observed | Corrected by CV slope | Corrected by measured gain | Error | Bracket |
+|---:|---:|---:|---:|---:|---:|---|
+| +0.1 y | 77 | −0.60 y | −1.09 y | −0.98 y | 1.03 y | −1.09 to −0.60 |
+| −5.1 y | 82 | −3.93 y | −7.20 y | −6.47 y | 1.38 y | −7.20 to −3.93 |
+| −9.9 y | 57 | −5.77 y | −10.58 y | −9.50 y | 0.45 y | −10.58 to −5.77 |
+
+The uncorrected estimate -- what a study would publish -- understates the known shift by 23% at ten
+years and 42% at five, while the clock correlates with chronological age at +0.720 and passes the
+resolution check: no fit statistic exposes the bias. Correcting by the gain of the clock returned
+recovers the shift to 0.45 y at ten years. Correcting by the cross-validated slope over-corrects,
+which is how we found that the cross-validated slope describes the fold clocks -- fitted on a
+fraction of the cohort, and so more shrunk -- rather than the clock in hand; on this cohort the two
+differed by 0.545 against 0.608, and in a larger reference split by 0.523 against 0.679. Where a
+study cannot withhold individuals to measure the gain, the uncorrected and over-corrected estimates
+bracket the truth, which they did at both non-zero shifts.
+
 **Table 12. Adding a vector-exposure direction (Horvath multi-tissue).**
 
 | Arm | Directions | Total | Identity-attributable | Retained (95% CI) |
@@ -723,7 +770,7 @@ the one to report, and the gap between it and the in-sample estimate should be r
   - `rejuvenatekit.reprogramming` and `rejuvenatekit.datasets.reprogramming` (§2.10, §2.11, §2.12).
 - Reproduction: `paper/reproduce.py`;
   `examples/reprogramming_identity_adjusted.py` for §2.11, which streams both GEO matrices and
-  verifies their checksums; `examples/reprogramming_axis_transfer.py` for §2.12; and `examples/fitted_clock_resolution.py` for §2.13 and `examples/clock_calibration_error.py` for §2.15 and `examples/attenuation_correction.py` for §2.14, none of which needs a download.
+  verifies their checksums; `examples/reprogramming_axis_transfer.py` for §2.12; and `examples/fitted_clock_resolution.py` for §2.13 and `examples/clock_calibration_error.py` for §2.15 and `examples/attenuation_correction.py` for §2.14; and `examples/age_shift_positive_control.py` for §2.16, which streams GSE40279 and GSE35069 and verifies their checksums.
 - Public data: GEO GSE165178 and GSE165179 (Gill et al. 2022) and GSE54848 (Ohnuki et al. 2014),
   each pinned by SHA-256 in the adapters.
 

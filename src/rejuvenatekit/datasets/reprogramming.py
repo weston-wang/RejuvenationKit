@@ -56,12 +56,14 @@ _USER_AGENT = (
 class ReprogrammingSeries:
     """One GEO series: where its processed matrix lives and what it should hash to.
 
-    ``layout`` is ``"beta"`` for a comma-separated matrix of beta values, or
+    ``layout`` is ``"beta"`` for a comma-separated matrix of beta values,
     ``"signal_intensities"`` for GEO's tab-separated unmethylated/methylated/detection
-    triplets, which are converted to beta values while streaming. A signal-intensity
-    series also pins ``header_rows``, the lines before the first probe, and
-    ``sample_titles``, the GSM-to-title mapping, so no second request to GEO is needed
-    and the column names of a filtered file are reproducible.
+    triplets, which are converted to beta values while streaming, or ``"series_matrix"``
+    for a GEO series matrix file, whose variable-length quoted header ends at an
+    ``ID_REF`` line and whose columns are GSM accessions. A signal-intensity series also
+    pins ``header_rows``, the lines before the first probe, and ``sample_titles``, the
+    GSM-to-title mapping, so no second request to GEO is needed and the column names of a
+    filtered file are reproducible.
     """
 
     accession: str
@@ -135,6 +137,19 @@ REPROGRAMMING_SERIES: dict[str, ReprogrammingSeries] = {
             ("GSM1346025", "H9_2"),
             ("GSM1346026", "201B7"),
         ),
+    ),
+    "age_reference": ReprogrammingSeries(
+        accession="GSE40279",
+        url=(
+            "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE40nnn/GSE40279/matrix/"
+            "GSE40279_series_matrix.txt.gz"
+        ),
+        sha256="1f6ef8b5ce08f9a5f1c09b047b36d1f3342757b6e8e19dce0398581bb76807eb",
+        description=(
+            "Hannum et al. 2013 whole blood, 656 arrays, ages 19-101, nine plates: an "
+            "age-spread reference cohort for fitting a clock and for known-truth checks"
+        ),
+        layout="series_matrix",
     ),
     "mouse_in_vivo": ReprogrammingSeries(
         accession="GSE190665",
@@ -296,6 +311,34 @@ def _filtered_rows(handle: Iterable[bytes], wanted: frozenset[str]) -> Iterable[
             yield line
 
 
+def _series_matrix_rows(handle: Iterable[bytes], wanted: frozenset[str]) -> Iterable[str]:
+    """Filter a GEO series matrix, whose header length is not known in advance.
+
+    The header runs to a line beginning ``"ID_REF"``, however many ``!Series_`` and
+    ``!Sample_`` lines precede it, so it is found rather than counted. Values are
+    tab-separated and quoted; a probe whose beta value is missing for any sample is
+    dropped, because a clock fitted on partially missing rows is not reproducible.
+    """
+    started = False
+    for raw in handle:
+        line = raw.decode("utf-8", errors="strict").rstrip("\r\n")
+        if not started:
+            if line.startswith('"ID_REF"') or line.startswith("ID_REF"):
+                started = True
+                fields = [item.strip().strip('"') for item in line.split("\t")]
+                yield "ID_REF," + ",".join(fields[1:]) + "\n"
+            continue
+        if line.startswith("!"):
+            continue
+        fields = [item.strip().strip('"') for item in line.split("\t")]
+        if fields[0] not in wanted:
+            continue
+        values = fields[1:]
+        if any(value in ("", "null", "NA", "NaN") for value in values):
+            continue
+        yield fields[0] + "," + ",".join(values) + "\n"
+
+
 class _HashingReader(io.RawIOBase):
     """Wrap a stream so the SHA-256 of everything read is available afterwards."""
 
@@ -348,11 +391,11 @@ def download_reprogramming_methylation(
         reader = _HashingReader(response)
         with gzip.GzipFile(fileobj=reader) as unzipped, partial.open("w") as output:
             rows = 0
-            lines = (
-                _signal_intensity_rows(unzipped, wanted, series)
-                if series.layout == "signal_intensities"
-                else _filtered_rows(unzipped, wanted)
-            )
+            readers = {
+                "signal_intensities": lambda: _signal_intensity_rows(unzipped, wanted, series),
+                "series_matrix": lambda: _series_matrix_rows(unzipped, wanted),
+            }
+            lines = readers.get(series.layout, lambda: _filtered_rows(unzipped, wanted))()
             for line in lines:
                 output.write(line)
                 rows += 1
@@ -423,6 +466,13 @@ def download_reprogramming_metadata(arm: str, *, timeout: float = 120.0) -> pd.D
     if "title" in frame.columns:
         positions = frame["title"].str.extract(r"(\d{10,}_R\d\dC\d\d)$")[0]
         frame["column"] = ("X" + positions).where(positions.notna())
+    # A series whose titles carry no chip position names its matrix columns by accession,
+    # so fall back to that rather than leaving the join key empty.
+    if "accession" in frame.columns:
+        column = frame.get("column")
+        frame["column"] = (
+            frame["accession"] if column is None else column.fillna(frame["accession"])
+        )
     return frame
 
 

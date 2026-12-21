@@ -395,6 +395,15 @@ at a slope of 0.07 — because dividing by a small, noisy slope is unstable, so 
 refuses there unless told otherwise. A clock needing more than a factor of two of correction
 should be refitted, not patched.
 
+The slope has one catch, found by checking the correction against known age shifts in
+real data (below). `clock_resolution` measures it from *cross-validated* predictions,
+which come from the fold clocks — each fitted on a fraction of the reference cohort, and so
+more shrunk than the clock a study actually uses. It is a **lower bound** on the real gain,
+and dividing by it over-corrects. Where a study can spare reference individuals the clock
+never trains on, `clock_gain` measures the gain of the clock in hand, which is the quantity
+wanted; where it cannot, the observed estimate and the over-corrected one bracket the truth,
+and `AttenuationCorrection.bracket` returns that pair.
+
 Read against GSE190665 the slopes settle the question:
 
 | Tissue | Kidney | Liver | Lung | Muscle | Skin | Spleen |
@@ -690,6 +699,63 @@ fourth donor. `replicate_arrays_for_target` returns `None` here, which is a real
 not a missing one: with three donors the biological scatter alone already exceeds what the
 design can resolve at a 10-year target, so arrays cannot rescue it and donors are the only
 remaining lever.
+
+## Does any of this find a real effect?
+
+Everything downstream of a clock was checked against public reprogramming series. The clock
+machinery above was checked on synthetic profiles and on a series where it *refuses* to
+report anything. That leaves the question it exists to answer untested: when a real effect
+of known size is present in real data, does this chain report it, and report it correctly?
+
+Chronological age supplies the known effect at no cost in assumptions. In Hannum et al.
+2013 (GSE40279, pinned as the `age_reference` arm: 656 whole-blood arrays, ages 19 to 101,
+nine plates, four collection sites) a 60-year-old contrasted against a 70-year-old differs
+by exactly ten years. Nothing is planted — array noise, batch structure, probe correlations
+and between-person variation are the real thing — and the answer is on the sample sheet.
+
+`examples/age_shift_positive_control.py` runs the chain as a study would. The clock is
+fitted on a disjoint part of the cohort with **folds over whole plates**, so it has seen
+neither the contrast samples nor their batch; a quarter of the reference cohort is held
+back purely to measure the clock's gain. Treated and control are matched on plate and sex,
+so batch and sex cancel in the contrast rather than being adjusted for. Blood composition —
+the confounder of every whole-blood clock reading — is projected out through a composition
+subspace from the GSE35069 cell-type reference. The donor interval is widened by the clock's
+calibration spread, and the attenuation is divided out. A shift of zero is the negative
+control.
+
+The clock: held-out MAE 7.91 y against a mean-only 11.82 y, r = +0.720, folds over plates;
+inside 45–85 y an age-acceleration SD of 8.64 y against a chronological spread of 10.73 y,
+so it resolves the window. Cross-validated slope +0.545; measured gain of the clock in hand,
+on 70 untouched individuals, +0.608.
+
+| True shift | Pairs | Observed | By CV slope | By measured gain | Error | Bracket |
+| ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| +0.1 y | 77 | −0.60 y | −1.09 y | −0.98 y | 1.03 y | −1.09 to −0.60 |
+| −5.1 y | 82 | −3.93 y | −7.20 y | −6.47 y | 1.38 y | −7.20 to −3.93 |
+| −9.9 y | 57 | −5.77 y | −10.58 y | **−9.50 y** | **0.45 y** | −10.58 to −5.77 |
+
+Three things to take from it.
+
+**The attenuation is real and large on real data.** The observed column — what a study
+would publish — understates the known shift by 23% at ten years and 42% at five. No fit
+statistic shows this: the same clock correlates with chronological age at +0.72 and passes
+the resolution check.
+
+**Correcting by the gain of the clock in hand recovers the shift**, to 0.45 y at ten years.
+Correcting by the cross-validated slope over-corrects, which is how the fold-clock caveat
+above was found rather than assumed.
+
+**The bracket covers the truth** at both non-zero shifts. Where no individuals can be
+spared to measure the gain, reporting the observed and over-corrected estimates as a
+bracket is the honest alternative to a point estimate. It says nothing useful near zero,
+where both ends are small — which is also where the negative control correctly lands.
+
+What this does *not* establish: that the decomposition separates rejuvenation from
+dedifferentiation correctly in a reprogramming experiment. There is no reprogramming here,
+so the identity term is doing nothing but projecting out composition. The axis machinery was
+validated separately against Gill and Ohnuki. What is established is that the clock chain —
+fitting, resolution, calibration, attenuation — carries a real effect of known size through
+real array data to within half a year at ten.
 
 ## One command, your own data
 
