@@ -26,7 +26,7 @@ change in biological age in years. A clock-age change in years cannot be fused d
 unitless pathway score.
 
 ```python
-from rejuvenationkit import (
+from rejuvenatekit import (
     FusionConfig,
     Modality,
     ModalityCalibration,

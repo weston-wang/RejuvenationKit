@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
 
 study = Study(
     study_id="demo-study",

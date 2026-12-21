@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.genomics.networks import (
+from rejuvenatekit.genomics.networks import (
     EvidenceChannelColumn,
     InteractionDirection,
     InteractionEdge,
@@ -18,13 +18,13 @@ from rejuvenationkit.genomics.networks import (
     SelfLoopPolicy,
     load_interaction_network_frame,
 )
-from rejuvenationkit.genomics.resources import (
+from rejuvenatekit.genomics.resources import (
     FeatureCollection,
     FeatureDomain,
     QueryProvenance,
     ResourceSnapshot,
 )
-from rejuvenationkit.genomics.schemas import FeatureNamespace, GenomicFeatureType
+from rejuvenatekit.genomics.schemas import FeatureNamespace, GenomicFeatureType
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 

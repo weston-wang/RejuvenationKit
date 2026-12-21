@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.surrogates import (
+from rejuvenatekit.surrogates import (
     SurrogateUnitEffect,
     fit_trial_level,
     individual_level_association,

@@ -1,6 +1,6 @@
 """Demonstrate Phase 2 fusion on synthetic canine treatment-response estimates."""
 
-from rejuvenationkit import (
+from rejuvenatekit import (
     FusionConfig,
     MissingModalityPolicy,
     Modality,
@@ -24,7 +24,7 @@ def response(modality: Modality, estimate: float, standard_error: float) -> Moda
 
 def print_result(name: str, result: object) -> None:
     """Print a compact human-readable result without adding a table dependency."""
-    from rejuvenationkit.fusion import FusionResult
+    from rejuvenatekit.fusion import FusionResult
 
     if not isinstance(result, FusionResult):
         raise TypeError("result must be a FusionResult")

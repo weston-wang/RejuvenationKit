@@ -1,6 +1,6 @@
 # Contributing
 
-RejuvenationKit welcomes small, testable contributions grounded in a real research decision.
+RejuvenateKit welcomes small, testable contributions grounded in a real research decision.
 
 ## Development
 
@@ -22,7 +22,7 @@ The optional Parquet path has a separate dependency boundary. Install `.[arrow]`
 - Document failure modes, missing-data behavior, and determinism.
 
 Public APIs require type hints and docstrings. Experimental APIs belong under
-`rejuvenationkit.experimental` until their validation contract is stable.
+`rejuvenatekit.experimental` until their validation contract is stable.
 
 ## Study evaluations
 

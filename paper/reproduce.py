@@ -1,4 +1,4 @@
-"""Regenerate every table in the RejuvenationKit methods note.
+"""Regenerate every table in the RejuvenateKit methods note.
 
 Usage::
 
@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from rejuvenationkit import (
+from rejuvenatekit import (
     FusionConfig,
     Modality,
     ModalityEstimate,
@@ -28,9 +28,16 @@ from rejuvenationkit import (
     age_acceleration,
     simulate_trial_level_precision,
 )
-from rejuvenationkit._small_sample import variance_corrected, welch_critical_values
-from rejuvenationkit.detection import _leave_one_out_scores, _regularized_covariance
-from rejuvenationkit.genomics.concordance import InterventionContrast, intervention_concordance
+from rejuvenatekit._small_sample import variance_corrected, welch_critical_values
+from rejuvenatekit.design_graph import CohortAllocation, DesignGraph, interaction_contrast
+from rejuvenatekit.detection import _leave_one_out_scores, _regularized_covariance
+from rejuvenatekit.genomics.concordance import InterventionContrast, intervention_concordance
+from rejuvenatekit.survival import (
+    SurvivalContrast,
+    compare_survival_to_control,
+    compare_survival_to_control_stratified,
+    restricted_mean_survival,
+)
 
 
 def detector_calibration(replicates: int) -> pd.DataFrame:
@@ -315,14 +322,14 @@ def surrogate_precision(replicates: int) -> pd.DataFrame:
 
 def public_reanalysis(path: Path, permutations: int) -> pd.DataFrame:
     """Table 7: GSE131754 cross-intervention concordance (downloads if absent)."""
-    from rejuvenationkit.datasets import (
+    from rejuvenatekit.datasets import (
         INTERVENTION_CONTROLS,
         download_counts,
         filtered_log2_cpm,
         intervention_sample_table,
         read_counts,
     )
-    from rejuvenationkit.genomics.concordance import StrataPolicy, concordance_family
+    from rejuvenatekit.genomics.concordance import StrataPolicy, concordance_family
 
     values = filtered_log2_cpm(read_counts(download_counts(path)))
     family = concordance_family(
@@ -338,12 +345,226 @@ def public_reanalysis(path: Path, permutations: int) -> pd.DataFrame:
     return family.to_frame()
 
 
+def rmst_interval_coverage(replicates: int) -> pd.DataFrame:
+    """Table 8: coverage of RMST difference intervals with few animals per arm."""
+    from scipy.stats import norm
+
+    random = np.random.default_rng(808)
+    horizon = 800.0
+    grid = np.linspace(0, horizon, 100_001)
+    truth = np.trapezoid(np.exp(-((grid / 1000) ** 2)), grid) - np.trapezoid(
+        np.exp(-((grid / 900) ** 2)), grid
+    )
+    rows = []
+    for per_arm in (10, 15, 20):
+        textbook = corrected = valid = 0
+        for _ in range(replicates):
+            arms = []
+            for scale in (1000.0, 900.0):
+                lifetimes = random.weibull(2, per_arm) * scale
+                censoring = random.uniform(300, 1500, per_arm)
+                arms.append((np.minimum(lifetimes, censoring), lifetimes <= censoring))
+            try:
+                report = compare_survival_to_control({"treated": arms[0]}, arms[1], horizon=horizon)
+            except ValueError:
+                continue  # an arm's last animal was censored before the horizon
+            valid += 1
+            low, high = report.contrasts[0].confidence_interval
+            corrected += low <= truth <= high
+            raw = [
+                restricted_mean_survival(*arm, horizon, small_sample_correction=False)
+                for arm in arms
+            ]
+            error = np.hypot(raw[0][1], raw[1][1])
+            textbook += abs(raw[0][0] - raw[1][0] - truth) <= norm.ppf(0.975) * error
+        rows.append(
+            {
+                "animals_per_arm": per_arm,
+                "studies_analyzable": valid,
+                "textbook_normal_interval": textbook / max(valid, 1),
+                "corrected_welch_t_interval": corrected / max(valid, 1),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def staged_design_variances() -> pd.DataFrame:
+    """Table 9: interaction variance of staged two-cohort designs (exact)."""
+    contrast = interaction_contrast("AB", "A", "B", "control")
+    first = CohortAllocation(name="cohort1", animals={"control": 20, "A": 20, "B": 20})
+    designs = {
+        "all four arms in one cohort": [
+            CohortAllocation(name="single", animals={"control": 20, "A": 20, "B": 20, "AB": 20})
+        ],
+        "cohort 2 = AB + control": [
+            first,
+            CohortAllocation(name="c2", animals={"AB": 20, "control": 20}),
+        ],
+        "cohort 2 = AB + A": [first, CohortAllocation(name="c2", animals={"AB": 20, "A": 20})],
+        "cohort 2 = AB + A + B": [
+            first,
+            CohortAllocation(name="c2", animals={"AB": 20, "A": 20, "B": 20}),
+        ],
+    }
+    return pd.DataFrame(
+        {
+            "design": name,
+            "animals": sum(sum(item.animals.values()) for item in cohorts),
+            "interaction_variance_sigma2_over_20": DesignGraph(cohorts).contrast_variance(contrast)
+            * 20,
+        }
+        for name, cohorts in designs.items()
+    )
+
+
+def _itp_contrasts(
+    frame: pd.DataFrame,
+    sex: str,
+    control: str,
+    horizon: float,
+    groups: list[str] | None = None,
+) -> tuple[SurvivalContrast, ...]:
+    subset = frame[frame.sex == sex]
+    if groups is not None:
+        subset = subset[subset.group.isin(groups)]
+    return compare_survival_to_control_stratified(
+        subset,
+        time_column="age_days",
+        event_column="died",
+        group_column="group",
+        control_label=control,
+        strata_column="site",
+        horizon=horizon,
+    ).contrasts
+
+
+def itp_reanalysis(cache: Path) -> pd.DataFrame:
+    """Table 10: ITP C2011/C2009 site-stratified RMST and cross-cohort additivity."""
+    import warnings
+
+    from scipy.stats import t as student_t
+
+    from rejuvenatekit.datasets.itp import download_itp_lifespan, read_itp_lifespan
+
+    warnings.filterwarnings("ignore", module="openpyxl")
+    c2011 = read_itp_lifespan(download_itp_lifespan("C2011", cache / "ITP_C2011_Lifespan.xlsx"))
+    c2009 = read_itp_lifespan(download_itp_lifespan("C2009", cache / "ITP_C2009_Lifespan.xlsx"))
+    rows = []
+    for sex in ("f", "m"):
+        horizon = float(
+            np.floor(
+                min(
+                    np.percentile(
+                        frame.loc[(frame.group == "Control") & (frame.sex == sex), "age_days"], 90
+                    )
+                    for frame in (c2011, c2009)
+                )
+                / 50
+            )
+            * 50
+        )
+
+        for item in _itp_contrasts(c2011, sex, "Control", horizon):
+            rows.append(
+                {
+                    "sex": sex,
+                    "contrast": f"C2011 {item.label}",
+                    "estimate_days": item.estimate,
+                    "ci_low": item.confidence_interval[0],
+                    "ci_high": item.confidence_interval[1],
+                    "holm_p": item.adjusted_p_value,
+                    "log_rank_p": item.log_rank_p_value,
+                }
+            )
+        added = _itp_contrasts(c2011, sex, "Met", horizon, ["Met", "MetRapa"])[0]
+        alone = _itp_contrasts(c2009, sex, "Control", horizon, ["Control", "Rapa_mid"])[0]
+        variance = added.standard_error**2 + alone.standard_error**2
+        df = variance**2 / (
+            added.standard_error**4 / added.degrees_of_freedom
+            + alone.standard_error**4 / alone.degrees_of_freedom
+        )
+        estimate = added.estimate - alone.estimate
+        half = float(student_t.ppf(0.975, df)) * np.sqrt(variance)
+        rows.append(
+            {
+                "sex": sex,
+                "contrast": "departure from additivity",
+                "estimate_days": estimate,
+                "ci_low": estimate - half,
+                "ci_high": estimate + half,
+                "holm_p": None,
+                "log_rank_p": None,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def itp_design_prediction(cache: Path) -> pd.DataFrame:
+    """Table 11: design-graph prediction of the ITP interaction standard error."""
+    import warnings
+
+    from rejuvenatekit.datasets.itp import download_itp_lifespan, read_itp_lifespan
+
+    warnings.filterwarnings("ignore", module="openpyxl")
+    c2011 = read_itp_lifespan(download_itp_lifespan("C2011", cache / "ITP_C2011_Lifespan.xlsx"))
+    c2009 = read_itp_lifespan(download_itp_lifespan("C2009", cache / "ITP_C2009_Lifespan.xlsx"))
+    contrast = interaction_contrast("MetRapa", "Met", "Rapa", "Control")
+    rows = []
+    for sex in ("f", "m"):
+        first = c2011[(c2011.sex == sex) & c2011.group.isin(["Control", "Met", "MetRapa"])]
+        second = c2009[(c2009.sex == sex) & c2009.group.isin(["Control", "Rapa_mid"])]
+        frame = pd.concat(
+            [
+                first.assign(block="C2011-" + first.site),
+                second.assign(
+                    block="C2009-" + second.site, group=second.group.replace({"Rapa_mid": "Rapa"})
+                ),
+            ]
+        )
+        capped = np.minimum(frame.age_days, 1050.0)
+        cells = frame.groupby(["block", "group"])
+        residual = capped - capped.groupby([frame.block, frame.group]).transform("mean")
+        variance = float((residual**2).sum() / (len(frame) - cells.ngroups))
+        cohorts = [
+            CohortAllocation(name=name, animals=block.group.value_counts().to_dict())
+            for name, block in frame.groupby("block")
+        ]
+        concurrent = []
+        for name, block in first.assign(block="C2011-" + first.site).groupby("block"):
+            counts = block.group.value_counts().to_dict()
+            counts["Rapa"] = counts["Met"]
+            concurrent.append(CohortAllocation(name=name, animals=counts))
+        rows.append(
+            {
+                "sex": sex,
+                "predicted_interaction_se_days": float(
+                    np.sqrt(
+                        DesignGraph(cohorts).contrast_variance(contrast, residual_variance=variance)
+                    )
+                ),
+                "mice_actual_design": len(frame),
+                "predicted_se_with_rapa_arm_in_c2011": float(
+                    np.sqrt(
+                        DesignGraph(concurrent).contrast_variance(
+                            contrast, residual_variance=variance
+                        )
+                    )
+                ),
+                "mice_with_rapa_arm_in_c2011": sum(
+                    sum(item.animals.values()) for item in concurrent
+                ),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def main() -> None:
     """Run every table and write CSVs."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--quick", action="store_true", help="few replicates, for smoke tests")
     parser.add_argument("--output", type=Path, default=Path("paper/results"))
     parser.add_argument("--gse131754", type=Path, default=None, help="count-matrix cache path")
+    parser.add_argument("--itp", type=Path, default=None, help="ITP lifespan cache directory")
     args = parser.parse_args()
     scale = 0.02 if args.quick else 1.0
     replicates = lambda full: max(int(full * scale), 3)  # noqa: E731
@@ -354,11 +575,16 @@ def main() -> None:
         "table4_shared_control_concordance": lambda: shared_control_concordance(replicates(100)),
         "table5_age_acceleration_leakage": lambda: age_acceleration_leakage(replicates(300)),
         "table6_surrogate_precision": lambda: surrogate_precision(replicates(150)),
+        "table8_rmst_interval_coverage": lambda: rmst_interval_coverage(replicates(3_000)),
+        "table9_staged_design_variances": staged_design_variances,
     }
     if args.gse131754 is not None:
         tables["table7_gse131754_concordance"] = lambda: public_reanalysis(
             args.gse131754, 19 if args.quick else 999
         )
+    if args.itp is not None:
+        tables["table10_itp_lifespan"] = lambda: itp_reanalysis(args.itp)
+        tables["table11_itp_design_prediction"] = lambda: itp_design_prediction(args.itp)
     args.output.mkdir(parents=True, exist_ok=True)
     for name, build in tables.items():
         table = build()

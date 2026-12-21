@@ -90,7 +90,7 @@ centered domain-distance threshold, immutable domain metadata, and conversion to
 extra supplies scikit-learn:
 
 ```bash
-python -m pip install "rejuvenationkit[genomics]"
+python -m pip install "rejuvenatekit[genomics]"
 ```
 
 Cross-validation is an internal calibration estimate, not proof of external validity. A signature

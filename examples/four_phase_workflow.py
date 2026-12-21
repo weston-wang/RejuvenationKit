@@ -13,11 +13,11 @@ from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from rejuvenationkit.audit import Phase1AuditConfig
-from rejuvenationkit.bridges import TimedEvidenceBatch, TimedEvidenceMeasurement
-from rejuvenationkit.combinations import AssignmentMechanism, FactorialCombinationConfig
-from rejuvenationkit.endpoints import SubjectEndpoint, SubjectEndpointBatch, study_artifact_hash
-from rejuvenationkit.evidence import (
+from rejuvenatekit.audit import Phase1AuditConfig
+from rejuvenatekit.bridges import TimedEvidenceBatch, TimedEvidenceMeasurement
+from rejuvenatekit.combinations import AssignmentMechanism, FactorialCombinationConfig
+from rejuvenatekit.endpoints import SubjectEndpoint, SubjectEndpointBatch, study_artifact_hash
+from rejuvenatekit.evidence import (
     CalibrationReference,
     CalibrationValidationStatus,
     EffectDirection,
@@ -26,10 +26,10 @@ from rejuvenationkit.evidence import (
     EvidenceEstimate,
     EvidenceFusionConfig,
 )
-from rejuvenationkit.qc import ExpectedVisit, FeatureRule, QCConfig, VisitFeature
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
-from rejuvenationkit.state import LinearGaussianStateConfig, StateChannel
-from rejuvenationkit.workflow import (
+from rejuvenatekit.qc import ExpectedVisit, FeatureRule, QCConfig, VisitFeature
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.state import LinearGaussianStateConfig, StateChannel
+from rejuvenatekit.workflow import (
     Phase1WorkflowConfig,
     Phase2FusionInput,
     Phase2WorkflowConfig,
@@ -347,7 +347,7 @@ def _print_summary(
     temporary: bool,
 ) -> None:
     """Print phase dispositions and the scientific safety boundaries exercised."""
-    print("Synthetic RejuvenationKit four-phase workflow")
+    print("Synthetic RejuvenateKit four-phase workflow")
     for disposition in report.dispositions:
         print(f"{disposition.phase.value}: {disposition.status.value} ({disposition.reason})")
     print(
@@ -379,7 +379,7 @@ def main(output_dir: Path | None = None) -> None:
         report = run_example(output_dir)
         _print_summary(report, output_dir=output_dir, temporary=False)
         return
-    with TemporaryDirectory(prefix="rejuvenationkit-four-phase-") as raw_directory:
+    with TemporaryDirectory(prefix="rejuvenatekit-four-phase-") as raw_directory:
         temporary_output = Path(raw_directory) / "workflow-bundle"
         report = run_example(temporary_output)
         _print_summary(report, output_dir=temporary_output, temporary=True)

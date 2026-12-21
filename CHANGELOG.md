@@ -7,16 +7,58 @@ Keep a Changelog format.
 
 ### Added
 
-- `rejuvenationkit.genomics.concordance`: cross-intervention concordance of effect vectors with
+- **Command line.** `rejuvenatekit lifespan data.csv ...` writes a Markdown report: RMST
+  comparisons of every arm against control, by sex if requested, stratified by site and
+  clustered by cage, with methods, software version and the input file's SHA-256.
+- **Cage and litter clustering.** `cluster_column` in `compare_survival_to_control_stratified`
+  resamples whole cages. Interval coverage under cage effects was 95–96%, against 86–88% for the
+  animal-level analysis.
+- **Many-to-one comparisons.** `many_to_one`: Dunnett comparisons of several arms against one
+  shared control (via `scipy.stats.dunnett`), and exact control-group allocation near the √k
+  rule.
+- **Lifespan analysis.** `survival`: restricted mean survival time with a small-sample variance
+  correction and Welch t intervals; arms against control, plain or site-stratified, with Holm
+  adjustment and log-rank tests (stratified log-rank matches statsmodels); the 2 x 2
+  combination interaction on the RMST scale; and power planning by resampling real control
+  lifespans.
+- **Public ITP data.** `datasets.itp`: checksum-pinned downloads of the NIA Interventions Testing
+  Program lifespan cohorts for 2004–2021 from the Mouse Phenome Database, and a reanalysis of
+  cohorts C2011 and C2009.
+- **Design graphs.** `design_graph`: the information Laplacian of multi-cohort and multi-site
+  designs, giving the exact variance of any contrast (effective resistance) and its estimability.
+- **Documentation.** A design guide for multi-arm and combination studies, the
+  collaboration page, and a roadmap focused on open gaps.
+- **Verification.** Cross-checks of core estimators against statsmodels, scipy and lifelines,
+  and tests that execute every README example.
+- **Methods note.** Tables 8–11 added, and two signal-processing ideas recorded as tested and
+  rejected (`paper/explorations/`).
+- `rejuvenatekit.genomics.concordance`: cross-intervention concordance of effect vectors with
   shared-control noise removed, a disjoint-control cross-check, within-stratum permutation tests
   and Holm adjustment. GSE131754 helpers (`filtered_log2_cpm`, `intervention_sample_table`,
   `INTERVENTION_CONTROLS`) and a public reanalysis example.
-- `rejuvenationkit.surrogates`: meta-analytic surrogate-endpoint validation. It includes
+- `rejuvenatekit.surrogates`: meta-analytic surrogate-endpoint validation. It includes
   trial-level R² with parametric-bootstrap intervals, individual-level R², the surrogate
   threshold effect, leave-one-unit-out prediction checks, and a trial-count precision planner.
-- `rejuvenationkit.clocks`: adapters for biolearn and pyaging clock outputs into typed
+- `rejuvenatekit.clocks`: adapters for biolearn and pyaging clock outputs into typed
   observations, and leakage-safe age acceleration fitted on reference samples only.
 - `paper/`: a methods-note draft and `reproduce.py`, which regenerates every table.
+- `randomization_strata` in `RandomizedTreatmentEffectEvaluator.evaluate()` permutes labels within
+  strata or blocks and records them in provenance.
+- Holm-adjusted permutation p-values across follow-up visits
+  (`holm_adjusted_permutation_p_value`).
+
+### Changed
+
+- `recommend_two_by_two_design` uses exact noncentral-t power instead of a normal approximation,
+  which under-recommended animals at small cell sizes.
+- The README and documentation were rewritten around measured results, and experimental modules
+  are labeled as such.
+- Renamed the project from RejuvenationKit to **RejuvenateKit**. The distribution and import
+  package are now `rejuvenatekit` (`import rejuvenatekit`). Serialized artifact schema identifiers
+  changed from `rejuvenationkit.*` to `rejuvenatekit.*`, so hashes of previously saved models,
+  reports, and manifests no longer validate; regenerate them.
+- Documented that Phase 4 single-intervention coefficients are simple effects under 0/1 coding.
+- Tests that need the optional `pysam` dependency now skip when it is not installed.
 
 ### Fixed
 
@@ -45,18 +87,6 @@ Keep a Changelog format.
   supplied covariance (`EvidenceDispersionPolicy.MULTIPLICATIVE`, default). The half-width is
   `max(z, t_{k-1} sqrt(Q/(k-1))) x SE`, and the reported SE is scaled by `sqrt(max(1, Q/(k-1)))`.
   `EvidenceDispersionPolicy.FIXED` keeps the previous behavior.
-
-### Added
-
-- `randomization_strata` in `RandomizedTreatmentEffectEvaluator.evaluate()` permutes labels within
-  strata or blocks and records them in provenance.
-- Holm-adjusted permutation p-values across follow-up visits
-  (`holm_adjusted_permutation_p_value`).
-
-### Changed
-
-- Documented that Phase 4 single-intervention coefficients are simple effects under 0/1 coding.
-- Tests that need the optional `pysam` dependency now skip when it is not installed.
 
 ## [0.4.0a1] - 2026-08-21
 

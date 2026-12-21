@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from rejuvenationkit.datasets.gse131754 import (
+from rejuvenatekit.datasets.gse131754 import (
     GSE131754_SHA256,
     GSE131754_URL,
     build_genomic_matrix,
@@ -22,7 +22,7 @@ from rejuvenationkit.datasets.gse131754 import (
     read_counts,
     select_rapamycin_and_controls,
 )
-from rejuvenationkit.genomics import (
+from rejuvenatekit.genomics import (
     GenomicMatrix,
     SignatureContrastConfig,
     estimate_signature_contrasts,

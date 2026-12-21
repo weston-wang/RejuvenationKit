@@ -4,7 +4,7 @@ from math import isclose
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit import (
+from rejuvenatekit import (
     CalibrationReference,
     CalibrationValidationStatus,
     CrossModalityCovariancePolicy,

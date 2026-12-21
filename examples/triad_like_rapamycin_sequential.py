@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from rejuvenationkit import (
+from rejuvenatekit import (
     ExpectedVisit,
     Modality,
     Observation,
@@ -214,7 +214,7 @@ def main() -> None:
             encoding="utf-8",
         )
         if args.plots:
-            from rejuvenationkit.visualization import save_sequential_figures
+            from rejuvenatekit.visualization import save_sequential_figures
 
             for path in save_sequential_figures(
                 report,

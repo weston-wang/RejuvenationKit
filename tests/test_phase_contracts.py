@@ -2,16 +2,16 @@ from datetime import UTC, datetime
 
 import pytest
 
-from rejuvenationkit.combinations import (
+from rejuvenatekit.combinations import (
     AssignmentMechanism,
     FactorialCombinationAnalysis,
     FactorialCombinationConfig,
     InteractionEstimate,
 )
-from rejuvenationkit.fusion import ModalityEstimate, PrecisionWeightedFusion
-from rejuvenationkit.qc import BaselineLongitudinalQC
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
-from rejuvenationkit.state import LinearGaussianStateEstimator
+from rejuvenatekit.fusion import ModalityEstimate, PrecisionWeightedFusion
+from rejuvenatekit.qc import BaselineLongitudinalQC
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.state import LinearGaussianStateEstimator
 
 
 @pytest.fixture

@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.longitudinal import (
+from rejuvenatekit.longitudinal import (
     AggregationPolicy,
     LongitudinalAlignmentError,
     LongitudinalChannel,
@@ -14,8 +14,8 @@ from rejuvenationkit.longitudinal import (
     complete_visit_vectors,
     extract_visit_aligned_values,
 )
-from rejuvenationkit.qc import ExpectedVisit, VisitFeature
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.qc import ExpectedVisit, VisitFeature
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
 VISIT = ExpectedVisit(

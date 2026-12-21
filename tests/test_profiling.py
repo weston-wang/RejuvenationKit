@@ -2,13 +2,13 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from rejuvenationkit.longitudinal import (
+from rejuvenatekit.longitudinal import (
     LongitudinalAlignmentError,
     LongitudinalExclusionReason,
 )
-from rejuvenationkit.profiling import FeatureDistribution, StudyProfile, StudyProfiler
-from rejuvenationkit.qc import ExpectedVisit, QCConfig, VisitFeature
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.profiling import FeatureDistribution, StudyProfile, StudyProfiler
+from rejuvenatekit.qc import ExpectedVisit, QCConfig, VisitFeature
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
 

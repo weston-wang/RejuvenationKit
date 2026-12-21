@@ -4,18 +4,18 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.genomics.annotations import (
+from rejuvenatekit.genomics.annotations import (
     FunctionalAnnotationResult,
     FunctionalAssociation,
     read_functional_annotations,
 )
-from rejuvenationkit.genomics.resources import (
+from rejuvenatekit.genomics.resources import (
     FeatureCollection,
     FeatureDomain,
     QueryProvenance,
     ResourceSnapshot,
 )
-from rejuvenationkit.genomics.schemas import FeatureNamespace, GenomicFeatureType
+from rejuvenatekit.genomics.schemas import FeatureNamespace, GenomicFeatureType
 
 
 def domain(*, species_taxon_id: int = 9615) -> FeatureDomain:

@@ -6,8 +6,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from rejuvenationkit.datasets import gse131754
-from rejuvenationkit.datasets.gse131754 import (
+from rejuvenatekit.datasets import gse131754
+from rejuvenatekit.datasets.gse131754 import (
     build_genomic_matrix,
     build_study,
     descriptive_log2_fold_changes,
@@ -17,7 +17,7 @@ from rejuvenationkit.datasets.gse131754 import (
     read_counts,
     select_rapamycin_and_controls,
 )
-from rejuvenationkit.genomics import MatrixScale
+from rejuvenatekit.genomics import MatrixScale
 
 
 def matrix() -> pd.DataFrame:

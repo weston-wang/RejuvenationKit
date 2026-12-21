@@ -1,92 +1,59 @@
 # Roadmap
 
-## Phase 1: aging-qc
+## Current state
 
-- [x] Define range, missingness, temporal, replicate, and batch checks.
-- [x] Produce machine-readable findings and human-readable summaries.
-- [x] Validate on synthetic longitudinal studies with injected faults.
-- [x] Add expected-visit schedules and visit-level missingness.
-- [x] Add subject-relative schedules anchored to enrollment or intervention time.
-- [x] Add treatment/batch confounding diagnostics.
-- [x] Add visit coverage, complete-case retention, and paired-analysis readiness profiles.
-- [x] Add visit/timepoint, site, clinic, plate, run, operator, lot, manufacturing-batch, and
-  sequencing-lane confounding diagnostics.
-- [x] Add distribution, robust-outlier, and attrition-bias diagnostics.
-- [x] Add covariance-aware multivariate change detection with empirical false-alarm calibration.
-- [x] Validate one detector across aligned longitudinal clinical and metabolomic channels.
-- [x] Add covariance, threshold, whitened-innovation, and component-energy visual diagnostics.
-- [x] Exercise calibrated thresholds on held-out public longitudinal aging data.
-- [x] Add sequential detection across three or more visits with persistence requirements.
-- [x] Add cross-validated calibration and randomized group-level treatment-effect inference.
-- [x] Package Phase 1 into a reproducible one-command study-audit workflow.
-- [x] Exercise the audit workflow against public longitudinal canine data and document the boundary
-  between the prior online reference run and bounded adapter fixtures used in CI.
+The core analyses for small multi-arm studies exist, are cross-checked against statsmodels and
+scipy, and are calibrated by simulation:
 
-## Phase 2: aging-fusion
+- randomized longitudinal treatment effects;
+- factorial and combination analysis, with design planning;
+- shared-control concordance;
+- surrogate evaluation;
+- clock integration and age acceleration;
+- evidence fusion;
+- latent-state estimation;
+- lifespan comparisons by restricted mean survival time, with site stratification and power
+  planning;
+- design graphs for staged and multi-cohort programs;
+- many-to-one (Dunnett) comparisons with shared-control allocation planning; and
+- data-quality checks.
 
-- [x] Define calibrated modality estimates and missing-modality behavior.
-- [x] Implement baseline uncertainty-aware fusion.
-- [x] Quantify modality disagreement and leave-one-modality-out sensitivity.
-- [x] Add evidence-level estimands, provenance, and multiple estimates per modality.
-- [x] Implement covariance-aware generalized least-squares fusion and conditioning diagnostics.
-- [x] Add evidence- and modality-level influence plus hierarchical modality balancing.
-- [x] Define dense/sparse genome-scale sample and feature matrix contracts.
-- [x] Add expression, methylation, AnnData-like, VCF/BCF, and genomic-interval adapters.
-- [x] Add prespecified signature scoring, subject-clustered uncertainty, and feature-effect
-  aggregation.
-- [x] Add leakage-aware genomic target calibration with domain and overlap checks.
-- [x] Add a revision-pinned, optional Hugging Face genome-embedding interface.
-- [x] Demonstrate correlated genomic and clinical evidence in a synthetic canine workflow.
-- [x] Exercise signature and covariance inference on a prespecified external public benchmark,
-  with its small-sample and no-ground-truth limits stated explicitly.
-- [x] Add a versioned, ambiguity-reporting cross-species ortholog adapter.
-- [x] Add provider-neutral feature domains, immutable resource snapshots, secret-free query
-  provenance, and separate canonical raw-resource/query/normalized-result hashes.
-- [x] Add archived functional-annotation imports and versioned gene/protein-set contracts.
-- [x] Add directionless overrepresentation analysis with an explicit measured background,
-  term-size audit, and local multiple-testing correction.
-- [x] Add archived interaction-network imports with provider mappings, confidence semantics,
-  evidence channels, seed coverage, thresholding, and truncation audits.
-- [x] Add allele- and assembly-specific variant annotation requests, consequence imports, and
-  strict joins to dosage matrices without pretending to normalize equivalent indels.
-- [x] Add public sequencing study/sample/experiment/run manifests without assuming runs or
-  BioSamples are independent subjects; report subject counts only for verified mappings.
-- [x] Add linear/log protein-abundance matrices and provenance-bound Ensembl/HCOP-like ortholog
-  imports with explicit confidence semantics and translation-loss audits.
-- [x] Validate the external-context boundary with archived GO- and STRING-shaped fixtures.
-- [x] Add a separate, statistically explicit and reference-tested directional ranked-set analysis
-  contract, bounded to association with a fixed pre-ranked universe.
-- [x] Add provider-specific export helpers only where exact upstream release, licensing,
-  pagination, and response-checksum semantics can be preserved.
-- [x] Add chunked/Arrow import paths for full-scale annotation, network, and variant dumps, with
-  resumable bounded-memory ingestion and deterministic manifests.
+The genome-resource modules (annotations, enrichment, networks, variants, sequence embeddings) are
+experimental. No external group has yet applied the package to its own study. That is the most
+important gap.
 
-## Phase 3: aging-state
+## Needed before routine use on real studies
 
-- [x] Define exact, typed observation channels and continuous-time linear-Gaussian state models.
-- [x] Implement irregular-time Kalman filtering, Joseph covariance updates, and RTS smoothing.
-- [x] Support partially observed channel vectors without inventing missing measurements.
-- [x] Preserve coverage, exclusion, covariance, and source-study provenance in typed reports.
-- [x] Add model-conditional future forecasts with uncertainty propagation.
-- [x] Add disjoint held-out one-step forecast calibration and innovation diagnostics.
-- [x] Add empirically calibrated innovation change-point detection.
-- [x] Add explicit Phase 2 evidence-to-observation and Phase 3 state-to-endpoint bridges.
-- [x] Document and exercise the complete state-estimation workflow on deterministic synthetic data.
+These are ordered by how often they block a real preclinical aging analysis.
 
-## Phase 4: full SDK
+1. **Clustered designs beyond lifespan.** Lifespan comparisons now resample whole cages or litters.
+   The longitudinal treatment-effect and combination analyses still treat animals as independent,
+   and design planning does not yet account for clustering.
+2. **Hazard models.** Restricted mean survival time, site-stratified comparisons, combination
+   interactions and resampling-based power planning are implemented. Cox models are still missing
+   for designs where hazard ratios are the prespecified estimand.
+3. **External validation.** Apply the package to at least one completed intervention study with
+   the group that ran it, and publish the comparison with their original analysis, whatever it
+   shows.
 
-- [x] Define one-endpoint-per-independent-subject contracts with exact estimands and artifact hashes.
-- [x] Add explicit raw-study and latent-state endpoint construction with missing-subject audits.
-- [x] Implement prespecified factorial main-effect and interaction estimands for randomized or
-  explicitly observational multi-intervention studies.
-- [x] Add classical and HC3 uncertainty, endpoint-precision policies, covariate adjustment,
-  identifiability diagnostics, and interaction-family multiplicity correction.
-- [x] Add balanced factorial allocation and an approximate two-by-two interaction-design helper.
-- [x] Document and exercise a deterministic synthetic canine combination-therapy workflow.
-- [x] Complete the fail-closed end-to-end Phase 1-to-4 workflow, result manifest, and public exports.
-- [x] Stabilize the integrated public APIs and pass the full local and CI release-validation suite.
+## Tested and not adopted
 
-## Release step (maintainer approval required)
+Two signal-processing ideas were built, tested on real or realistic data, and not added to the
+package. Both are documented with reproducible scripts in `paper/explorations/`:
 
-- [ ] Commit the reviewed diff, push it, publish the versioned documentation, tag the release, and
-  verify the resulting PyPI and archival artifacts.
+- **Graph Wiener filtering of gene-level effects on a pathway graph.** It did not improve
+  agreement between independent estimates.
+- **Matched-filter tests across repeated visits.** Under correlated visit noise it barely beat a
+  final-visit test.
+
+## Project
+
+- **Release.** Publish to PyPI under `rejuvenatekit`, archive releases on Zenodo for a DOI, and
+  publish the documentation site.
+- **Methods note.** Revise the [draft](https://github.com/weston-wang/RejuvenationKit/blob/main/paper/methods-note.md)
+  with outside statistical review, then submit it.
+- **Experimental modules.** Either validate the genome-resource modules to the standard of the
+  core, or move them to a separate package so the core stays small.
+
+If you run preclinical aging studies and one of these gaps blocks you, open an issue describing
+the design. Priorities follow real studies.

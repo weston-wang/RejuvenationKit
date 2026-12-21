@@ -1,0 +1,5 @@
+design,animals,interaction_variance_sigma2_over_20
+all four arms in one cohort,80,4.0
+cohort 2 = AB + control,100,8.000000000000005
+cohort 2 = AB + A,100,3.9999999999999885
+cohort 2 = AB + A + B,120,2.999999999999999

@@ -3,13 +3,13 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "rejuvenationkit"
+name = "rejuvenatekit"
 version = "0.4.0a1"
-description = "Engineering-grade auditing and analysis for longitudinal rejuvenation studies."
+description = "Statistical checks for small preclinical aging studies: multi-arm designs, shared controls, aging-clock endpoints, and repeated visits."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
-authors = [{ name = "RejuvenationKit contributors" }]
+authors = [{ name = "RejuvenateKit contributors" }]
 keywords = ["aging", "longevity", "biomarkers", "bioinformatics", "state-estimation"]
 classifiers = [
   "Development Status :: 3 - Alpha",
@@ -30,12 +30,15 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "build>=1.2",
+  "lifelines>=0.27",
   "mypy>=1.16",
+  "openpyxl>=3.1",
   "pandas-stubs>=2.2",
   "pre-commit>=4.2",
   "pytest>=8.4",
   "pytest-cov>=6.2",
   "ruff>=0.12",
+  "statsmodels>=0.14",
   "twine>=6.1",
 ]
 docs = [
@@ -43,6 +46,7 @@ docs = [
   "mkdocstrings[python]>=0.29",
 ]
 public-data = [
+  "openpyxl>=3.1",
   "pyreadr>=0.5",
 ]
 genomics = [
@@ -65,6 +69,9 @@ visualization = [
   "matplotlib>=3.9",
 ]
 
+[project.scripts]
+rejuvenatekit = "rejuvenatekit.cli:main"
+
 [project.urls]
 Changelog = "https://github.com/weston-wang/RejuvenationKit/blob/main/CHANGELOG.md"
 Documentation = "https://github.com/weston-wang/RejuvenationKit#readme"
@@ -73,10 +80,10 @@ Releases = "https://github.com/weston-wang/RejuvenationKit/releases"
 Source = "https://github.com/weston-wang/RejuvenationKit"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/rejuvenationkit"]
+packages = ["src/rejuvenatekit"]
 
 [tool.pytest.ini_options]
-addopts = "--strict-markers --strict-config --cov=rejuvenationkit --cov-report=term-missing"
+addopts = "--strict-markers --strict-config --cov=rejuvenatekit --cov-report=term-missing"
 testpaths = ["tests"]
 
 [tool.coverage.run]
@@ -101,7 +108,7 @@ ignore = ["D203", "D213"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
-packages = ["rejuvenationkit"]
+packages = ["rejuvenatekit"]
 
 [[tool.mypy.overrides]]
 module = ["scipy", "scipy.*"]

@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.genomics.enrichment import (
+from rejuvenatekit.genomics.enrichment import (
     FunctionalGeneSet,
     GeneSetCollection,
     MultipleTestingMethod,
@@ -13,12 +13,12 @@ from rejuvenationkit.genomics.enrichment import (
     gene_set_collection_from_frame,
     run_overrepresentation,
 )
-from rejuvenationkit.genomics.resources import (
+from rejuvenatekit.genomics.resources import (
     FeatureCollection,
     FeatureDomain,
     ResourceSnapshot,
 )
-from rejuvenationkit.genomics.schemas import FeatureNamespace, GenomicFeatureType
+from rejuvenatekit.genomics.schemas import FeatureNamespace, GenomicFeatureType
 
 
 def _domain(**updates: object) -> FeatureDomain:
@@ -272,7 +272,7 @@ def test_resource_and_query_provenance_are_complete_and_reproducible() -> None:
         executed_at=datetime(2026, 8, 15, 9, tzinfo=UTC),
     )
 
-    assert first.provenance.provider_id == "rejuvenationkit.offline_ora"
+    assert first.provenance.provider_id == "rejuvenatekit.offline_ora"
     assert first.provenance.resources == (request.gene_sets.resource,)
     assert first.provenance.resources[0].resource_release == "2026-08-01"
     assert first.provenance.domain == request.background_universe.domain

@@ -4,8 +4,8 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit import EffectDirection
-from rejuvenationkit.genomics import (
+from rejuvenatekit import EffectDirection
+from rejuvenatekit.genomics import (
     FeatureNamespace,
     GeneSignature,
     GenomicFeatureType,
@@ -16,7 +16,7 @@ from rejuvenationkit.genomics import (
     read_ortholog_map,
     translate_signature,
 )
-from rejuvenationkit.genomics.resources import (
+from rejuvenatekit.genomics.resources import (
     FeatureCollection,
     FeatureDomain,
     QueryProvenance,
@@ -80,7 +80,7 @@ def query_provenance(
         retrieved_at=resource.retrieved_at,
         input_hash=resolved_query.content_hash,
         query_parameters={"operation": "homology"},
-        software_versions={"rejuvenationkit": "0.3.0"},
+        software_versions={"rejuvenatekit": "0.3.0"},
     )
 
 

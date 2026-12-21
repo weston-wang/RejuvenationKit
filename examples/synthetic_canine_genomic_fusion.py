@@ -1,6 +1,6 @@
 """Demonstrate covariance-aware genomic and multimodal fusion in a canine trial.
 
-All values are synthetic. The workflow illustrates what RejuvenationKit can
+All values are synthetic. The workflow illustrates what RejuvenateKit can
 measure and diagnose; it does not estimate an observed rapamycin effect in dogs.
 """
 
@@ -10,7 +10,7 @@ from hashlib import sha256
 
 import numpy as np
 
-from rejuvenationkit import (
+from rejuvenatekit import (
     CalibrationReference,
     CalibrationValidationStatus,
     EffectDirection,
@@ -25,7 +25,7 @@ from rejuvenationkit import (
     MissingCovariancePolicy,
     Modality,
 )
-from rejuvenationkit.genomics import (
+from rejuvenatekit.genomics import (
     FeatureNamespace,
     GeneSignature,
     GenomicFeature,

@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-message: "If you use RejuvenationKit in research, please cite the software release."
-title: "RejuvenationKit"
+message: "If you use RejuvenateKit in research, please cite the software release."
+title: "RejuvenateKit"
 type: software
 authors:
   - family-names: "Wang"

@@ -93,7 +93,7 @@ better, or simply an artifact of the chosen nonlinear scale. Call it synergy or 
 when a scientific definition, causal design, and scale-specific interpretation justify that claim.
 
 ```python
-from rejuvenationkit.combinations import (
+from rejuvenatekit.combinations import (
     AssignmentMechanism,
     CovarianceEstimator,
     EndpointWeighting,
@@ -189,13 +189,23 @@ selecting models after seeing the data. Those choices require a broader prespeci
 
 ## Design recommendation
 
-`recommend_two_by_two_design()` provides an approximate equal-allocation sample size for a
-continuous Gaussian 2 x 2 interaction contrast. Inputs are target interaction, residual standard
-deviation, alpha, power, number of multiplicity tests, and expected dropout. It reports analyzable
-and enrollment counts per cell plus the expected interaction standard error.
+`recommend_two_by_two_design()` returns the smallest equal cell size whose exact power reaches
+the target for a continuous Gaussian 2 x 2 interaction contrast. The contrast has standard error
+\(2\sigma/\sqrt{n}\) and is tested with \(4n-4\) degrees of freedom, so power comes from the
+noncentral t distribution. A normal approximation under-recommends animals at small cell sizes:
+for an interaction of 2 residual SDs it would choose 8 animals per cell, which reaches about 78%
+power, while the exact calculation chooses 9 (simulated power 84%). Inputs are target
+interaction, residual standard deviation, alpha, power, number of multiplicity tests, and
+expected dropout. It reports analyzable and enrollment counts per cell plus the expected
+interaction standard error.
+
+Interactions are expensive. The interaction contrast has standard error \(2\sigma/\sqrt{n}\),
+against \(\sigma\sqrt{2/n}\) for a two-arm comparison. Detecting an interaction of a given size
+therefore needs twice the animals per cell, and four times the total animals, of a
+treated-versus-control comparison of the same effect size. Plan combination studies around the interaction, not around the single-agent effects.
 
 This calculator assumes independent subjects, common residual variance, equal cell allocation,
-and a two-sided normal approximation. It is not a planner for survival outcomes, repeated-measures
+and a two-sided classical t-test. It is not a planner for survival outcomes, repeated-measures
 models, clustered clinics or litters, adaptive allocation, or uncertain variance estimates. Use
 simulation or a design-specific method when those conditions matter.
 

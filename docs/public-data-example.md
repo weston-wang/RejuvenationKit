@@ -1,6 +1,6 @@
 # Public rapamycin data example
 
-The `public_gse131754_rapamycin.py` example runs RejuvenationKit against the public
+The `public_gse131754_rapamycin.py` example runs RejuvenateKit against the public
 [GSE131754 RNA-seq dataset](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE131754).
 The study contains liver expression profiles from several lifespan-extending interventions.
 The example selects rapamycin and age/sex-matched control samples at 6 and 12 months.
@@ -37,7 +37,7 @@ not invent clinic dates.
 
 ## What this can establish
 
-This example demonstrates that RejuvenationKit can ingest a real public intervention dataset and
+This example demonstrates that RejuvenateKit can ingest a real public intervention dataset and
 produce an analysis-ready, typed, quality-checked representation. The descriptive contrasts can
 identify candidate treatment-responsive genes for later analysis.
 
@@ -51,5 +51,5 @@ It cannot establish that rapamycin extends lifespan or rejuvenates an organism:
 - gene selection and exploratory contrasts are not an independently validated Phase 2 estimator.
 
 A formal follow-up should use a count-aware model such as DESeq2 or edgeR, pre-register contrasts,
-control false discovery, and validate signatures in an independent dataset. RejuvenationKit Phase
+control false discovery, and validate signatures in an independent dataset. RejuvenateKit Phase
 2 can later consume those calibrated effects rather than replace assay-specific statistics.

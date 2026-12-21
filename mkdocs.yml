@@ -1,38 +1,50 @@
-site_name: RejuvenationKit
-site_description: Uncertainty-aware analysis for longitudinal rejuvenation studies
+site_name: RejuvenateKit
+site_description: Statistical checks for small preclinical aging studies
 theme:
   name: material
 nav:
   - Home: index.md
-  - Architecture: architecture.md
-  - Data model: data-model.md
-  - Phase 1 QC: phase-1-qc.md
-  - Multivariate change detection: multivariate-change-detection.md
-  - DSP visualization: dsp-visualization.md
-  - Sequential response detection: sequential-treatment-response.md
-  - Randomized treatment effects: randomized-treatment-effects.md
-  - Surrogate-endpoint validation: surrogate-validation.md
-  - One-command study audit: study-audit.md
-  - DAP audit case study: dap-audit-case-study.md
-  - Multimodal fusion: multimodal-fusion.md
-  - Covariance-aware fusion: covariance-aware-fusion.md
-  - Phase 2 architecture and use cases: phase-2-architecture-and-use-cases.md
-  - Genome-scale data model: genomic-data-model.md
-  - Genomic signatures: genomic-signatures.md
-  - Using biolearn and pyaging clocks: clock-integration.md
-  - Cross-species genomics: cross-species-genomics.md
-  - External biology resources: external-biology-resources.md
-  - Hugging Face genomics: huggingface-genomics.md
-  - Public genomic benchmark: gse131754-genomic-benchmark.md
-  - Shared-control concordance reanalysis: gse131754-concordance-reanalysis.md
-  - Phase 3 state estimation: phase-3-state.md
-  - Phase 4 combination analysis: phase-4-combinations.md
-  - Four-phase workflow: four-phase-workflow.md
-  - Public-data example: public-data-example.md
-  - Canine public-data example: canine-public-data-example.md
-  - Canine multimodal example: canine-multimodal-example.md
-  - Publishing and citation: publishing.md
-  - Roadmap: roadmap.md
+  - Study design:
+      - Multi-arm and combination studies: design-guide.md
+      - Combination analysis: phase-4-combinations.md
+      - Staged and multi-cohort designs: design-graphs.md
+  - Treatment effects:
+      - Randomized treatment effects: randomized-treatment-effects.md
+      - Multivariate change detection: multivariate-change-detection.md
+      - Sequential response detection: sequential-treatment-response.md
+      - Latent-state estimation: phase-3-state.md
+      - Lifespan and survival: survival.md
+  - Biomarkers and clocks:
+      - Using biolearn and pyaging clocks: clock-integration.md
+      - Surrogate-endpoint validation: surrogate-validation.md
+      - Combining evidence across assays: multimodal-fusion.md
+      - Covariance-aware fusion: covariance-aware-fusion.md
+      - Genomic signatures: genomic-signatures.md
+  - Data quality:
+      - One-command study audit: study-audit.md
+      - Quality control: phase-1-qc.md
+      - Data model: data-model.md
+  - Public-data analyses:
+      - ITP lifespan reanalysis: itp-lifespan-reanalysis.md
+      - Shared-control concordance reanalysis: gse131754-concordance-reanalysis.md
+      - GSE131754 pathway benchmark: gse131754-genomic-benchmark.md
+      - Dog Aging Project audit: dap-audit-case-study.md
+      - Rapamycin RNA-seq example: public-data-example.md
+      - Canine blood chemistry example: canine-public-data-example.md
+      - Canine multimodal example: canine-multimodal-example.md
+  - Experimental:
+      - Genome-scale data model: genomic-data-model.md
+      - Cross-species genomics: cross-species-genomics.md
+      - External biology resources: external-biology-resources.md
+      - Hugging Face genomics: huggingface-genomics.md
+      - Phase 2 architecture: phase-2-architecture-and-use-cases.md
+      - Four-phase workflow: four-phase-workflow.md
+      - Visualization: dsp-visualization.md
+  - Project:
+      - Working with research teams: collaborate.md
+      - Architecture: architecture.md
+      - Roadmap: roadmap.md
+      - Publishing and citation: publishing.md
 plugins:
   - search
   - mkdocstrings

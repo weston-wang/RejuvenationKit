@@ -3,12 +3,12 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.endpoints import (
+from rejuvenatekit.endpoints import (
     EndpointExclusion,
     SubjectEndpoint,
     SubjectEndpointBatch,
 )
-from rejuvenationkit.evidence import EffectDirection, Estimand
+from rejuvenatekit.evidence import EffectDirection, Estimand
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
 ESTIMAND = Estimand(

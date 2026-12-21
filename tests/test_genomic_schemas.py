@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 from scipy import sparse
 
-from rejuvenationkit.genomics import (
+from rejuvenatekit.genomics import (
     FeatureNamespace,
     GenomicFeature,
     GenomicFeatureType,
@@ -14,6 +14,8 @@ from rejuvenationkit.genomics import (
     GenomicSample,
     MatrixScale,
 )
+
+PINNED_CONTENT_HASH = "ff4b46389cf982fc3f23be33ea871948277ec3c1be7af68941d2fc5e57f48774"
 
 
 def sample(sample_id: str) -> GenomicSample:
@@ -558,3 +560,16 @@ def test_hash_relevant_metadata_rejects_ambiguous_values() -> None:
             source_id="matrix-v1",
             software_versions={"pipeline": " latest"},
         )
+
+
+def test_content_hash_is_pinned_across_platforms_and_library_versions() -> None:
+    # Published benchmark fingerprints rely on this value never drifting with numpy,
+    # pandas, or Python versions. Change it only together with the hash schema.
+    matrix = GenomicMatrix(
+        values=np.asarray([[0.0, 1.0], [2.0, np.nan]]),
+        samples=(sample("s1"), sample("s2")),
+        features=(feature("g1"), feature("g2")),
+        scale=MatrixScale.NORMALIZED_EXPRESSION,
+        provenance=provenance(),
+    )
+    assert matrix.content_hash == PINNED_CONTENT_HASH

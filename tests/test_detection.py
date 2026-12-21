@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.detection import (
+from rejuvenatekit.detection import (
     ChangeDetectionConfig,
     ChangeDetectionModel,
     ChangeDetectionReport,
@@ -17,14 +17,14 @@ from rejuvenationkit.detection import (
     _leave_one_out_scores,
     _regularized_covariance,
 )
-from rejuvenationkit.longitudinal import (
+from rejuvenatekit.longitudinal import (
     AggregationPolicy,
     LongitudinalAlignmentError,
     LongitudinalChannel,
     LongitudinalExclusionReason,
 )
-from rejuvenationkit.qc import ExpectedVisit, VisitFeature
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.qc import ExpectedVisit, VisitFeature
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
 FEATURES = (

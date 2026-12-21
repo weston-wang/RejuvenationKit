@@ -5,8 +5,8 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.datasets import filtered_log2_cpm, intervention_sample_table
-from rejuvenationkit.genomics.concordance import (
+from rejuvenatekit.datasets import filtered_log2_cpm, intervention_sample_table
+from rejuvenatekit.genomics.concordance import (
     ConcordanceFamily,
     InterventionContrast,
     StrataPolicy,

@@ -43,11 +43,11 @@ jobs:
       - run: python -m twine check dist/*
       - name: Smoke-test the built wheel
         run: |
-          python -m venv /tmp/rejuvenationkit-wheel-smoke
-          /tmp/rejuvenationkit-wheel-smoke/bin/python -m pip install dist/*.whl
-          /tmp/rejuvenationkit-wheel-smoke/bin/python -m pip check
-          /tmp/rejuvenationkit-wheel-smoke/bin/python -c \
-            'import rejuvenationkit; import rejuvenationkit.genomics; print(rejuvenationkit.__version__)'
+          python -m venv /tmp/rejuvenatekit-wheel-smoke
+          /tmp/rejuvenatekit-wheel-smoke/bin/python -m pip install dist/*.whl
+          /tmp/rejuvenatekit-wheel-smoke/bin/python -m pip check
+          /tmp/rejuvenatekit-wheel-smoke/bin/python -c \
+            'import rejuvenatekit; import rejuvenatekit.genomics; print(rejuvenatekit.__version__)'
 
   arrow:
     runs-on: ubuntu-latest

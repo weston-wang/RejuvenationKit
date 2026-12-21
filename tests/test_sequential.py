@@ -9,9 +9,9 @@ import pytest
 from numpy.typing import NDArray
 from pydantic import ValidationError
 
-from rejuvenationkit.qc import ExpectedVisit, VisitFeature
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
-from rejuvenationkit.sequential import (
+from rejuvenatekit.qc import ExpectedVisit, VisitFeature
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.sequential import (
     SequentialDetectionConfig,
     SequentialDetectionModel,
     SequentialDetectionPoint,

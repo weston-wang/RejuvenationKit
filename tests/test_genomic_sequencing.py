@@ -4,9 +4,9 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.genomics.resources import FeatureDomain, QueryProvenance, ResourceSnapshot
-from rejuvenationkit.genomics.schemas import FeatureNamespace, GenomicFeatureType
-from rejuvenationkit.genomics.sequencing import (
+from rejuvenatekit.genomics.resources import FeatureDomain, QueryProvenance, ResourceSnapshot
+from rejuvenatekit.genomics.schemas import FeatureNamespace, GenomicFeatureType
+from rejuvenatekit.genomics.sequencing import (
     ExternalSequencingFile,
     ExternalSequencingRun,
     ExternalSequencingSample,

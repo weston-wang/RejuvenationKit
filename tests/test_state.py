@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
-from rejuvenationkit.state import (
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.state import (
     LinearGaussianStateConfig,
     LinearGaussianStateEstimator,
     StateChannel,

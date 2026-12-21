@@ -8,21 +8,21 @@ import pytest
 matplotlib = pytest.importorskip("matplotlib")
 matplotlib.use("Agg")
 
-from rejuvenationkit.detection import (  # noqa: E402
+from rejuvenatekit.detection import (  # noqa: E402
     ChangeDetectionModel,
     ChangeDetectionReport,
     SubjectChangeDetection,
 )
-from rejuvenationkit.longitudinal import AggregationPolicy  # noqa: E402
-from rejuvenationkit.schemas import Modality  # noqa: E402
-from rejuvenationkit.sequential import (  # noqa: E402
+from rejuvenatekit.longitudinal import AggregationPolicy  # noqa: E402
+from rejuvenatekit.schemas import Modality  # noqa: E402
+from rejuvenatekit.sequential import (  # noqa: E402
     ModalityEvidence,
     SequentialDetectionModel,
     SequentialDetectionPoint,
     SequentialDetectionReport,
     SubjectSequentialDetection,
 )
-from rejuvenationkit.visualization import (  # noqa: E402
+from rejuvenatekit.visualization import (  # noqa: E402
     plot_covariance_structure,
     plot_detection_scores,
     plot_sequential_classification,

@@ -7,8 +7,8 @@ import pytest
 from pydantic import ValidationError
 from scipy.stats import t as student_t
 
-from rejuvenationkit import EffectDirection, Modality
-from rejuvenationkit.genomics import (
+from rejuvenatekit import EffectDirection, Modality
+from rejuvenatekit.genomics import (
     FeatureEffect,
     FeatureEffectBatch,
     FeatureNamespace,

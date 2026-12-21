@@ -7,9 +7,9 @@ from typing import cast
 
 import pytest
 
-from rejuvenationkit.bridges import TimedEvidenceBatch
-from rejuvenationkit.endpoints import SubjectEndpointBatch
-from rejuvenationkit.workflow import (
+from rejuvenatekit.bridges import TimedEvidenceBatch
+from rejuvenatekit.endpoints import SubjectEndpointBatch
+from rejuvenatekit.workflow import (
     Phase2FusionInput,
     PhaseExecutionStatus,
     RejuvenationWorkflowRequest,

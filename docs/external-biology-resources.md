@@ -1,6 +1,6 @@
 # External biology resources
 
-RejuvenationKit can preserve biological context acquired from external services without making a
+RejuvenateKit can preserve biological context acquired from external services without making a
 live service part of the scientific analysis. The core package is **offline and provider-neutral**:
 save a response or export, hash it, describe the exact resource and query, and then pass the saved
 table through an explicit importer.
@@ -38,7 +38,7 @@ optional plugin / provider export / local reference file
 
 ## Frozen snapshot and query workflow
 
-The contracts in `rejuvenationkit.genomics.resources` establish the reproducibility boundary:
+The contracts in `rejuvenatekit.genomics.resources` establish the reproducibility boundary:
 
 1. `FeatureDomain` declares the species taxonomy ID, feature type, identifier namespace, and
    optional genome assembly. Domain equality is exact.
@@ -126,7 +126,7 @@ destination.
 NDJSON is available with the core dependencies. Parquet and lazy Parquet reads require:
 
 ```bash
-python -m pip install "rejuvenationkit[arrow]"
+python -m pip install "rejuvenatekit[arrow]"
 ```
 
 Lazy Parquet reads honor pandas schema metadata for object-backed text columns. This keeps a file

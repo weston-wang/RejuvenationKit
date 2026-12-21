@@ -19,7 +19,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from rejuvenationkit.surrogates import (
+from rejuvenatekit.surrogates import (
     individual_level_association,
     unit_effects_from_subjects,
     validate_surrogate,

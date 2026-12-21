@@ -16,7 +16,7 @@ The visualization module turns a `ChangeDetectionReport` into four engineering d
 | `plot_subject_decomposition` | Contrasts original channel innovations with whitened component energy |
 
 ```python
-from rejuvenationkit.visualization import save_detection_figures
+from rejuvenatekit.visualization import save_detection_figures
 
 paths = save_detection_figures(
     report,
