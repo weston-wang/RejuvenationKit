@@ -311,7 +311,26 @@ smallest mean shift detectable from \(n\) individuals follows by inverting the p
 two-sided one-sample \(t\) test at \(\sigma_{\mathcal{W}}\), solved numerically through the
 noncentral \(t\) distribution.
 
-### 2.14 In vivo partial reprogramming
+### 2.14 The clock's own contribution to a study's error
+
+A retained-rejuvenation interval computed across treated individuals conditions on the clock.
+Where the clock was fitted on a reference cohort rather than published, that cohort is itself a
+sample, and its sampling error enters every contrast through the same weight vector. Writing
+\(\hat\theta(w)\) for the estimate as a function of the clock's weights, the reference cohort is
+resampled over whole individuals, \(w\) is refitted at the penalty the full fit chose, and
+\(\sigma_{\mathrm{clock}} = \mathrm{sd}\{\hat\theta(w^{(b)})\}\) is recorded. Reference and treated
+individuals are disjoint, so
+
+\[ \sigma^2_{\text{total}} = \sigma^2_{\text{donor}} + \sigma^2_{\text{clock}}, \]
+
+with degrees of freedom combined by Satterthwaite's rule. The two terms scale differently: the
+donor term falls as \(n_{\text{treated}}^{-1/2}\), while the clock term is invariant to
+\(n_{\text{treated}}\) and falls only with the size and age spread of the reference cohort. There
+is therefore a floor on a fitted-clock study's precision that no number of treated individuals
+reaches, and the count at which further treated individuals buy less than a chosen fraction of the
+remaining half-width follows in closed form.
+
+### 2.15 In vivo partial reprogramming
 
 Browder et al. (2022) induced OSK in 4F mice for 1, 7 and 10 months (GEO GSE190665; 168
 mammalian-array profiles, six tissues, 95 untreated and 73 induced arrays). A clock was fitted per
@@ -321,7 +340,7 @@ subspace built by §2.10's composition route. Age matching is load-bearing: the 
 0.25 y and 1.75-2.25 y, so a contrast against its mean reads chronological age rather than
 treatment.
 
-### 2.15 Independent verification
+### 2.16 Independent verification
 
 Random-effects fusion, Welch degrees of freedom, Holm and Benjamini–Hochberg adjustment, OLS with
 classical and HC3 covariance, the Kalman filter and RTS smoother, and the stratified log-rank test
@@ -501,6 +520,21 @@ contrast, comparing each induced animal against the mean of *all* untreated arra
 contains the 0.25 y animals -- gives +0.14 y (skin) to +0.43 y (kidney) at p = 0.000, which is
 chronological age entering as a treatment effect.
 
+**Table 11d. In vivo (GSE190665, 7-month arm): the clock's share of the error.**
+
+| Tissue | Donor SE | Clock SE | Clock's share of variance | Donor interval | Combined interval | Treated animals worth adding |
+|---|---:|---:|---:|---|---|---:|
+| Kidney | 0.054 | 0.124 | 84% | +0.08 (−0.07, +0.23), p 0.21 | +0.08 (−0.19, +0.35), p 0.55 | 5 |
+| Muscle | 0.080 | 0.109 | 65% | −0.34 (−0.56, −0.12), p 0.013 | −0.34 (−0.62, −0.06), p 0.018 | 13 |
+| Skin | 0.113 | 0.213 | 78% | −0.23 (−0.55, +0.08), p 0.11 | −0.23 (−0.72, +0.25), p 0.33 | 7 |
+
+In each tissue the fitted clock contributes more of the variance than the animals do, and the
+design already sits at or past the count beyond which treating more animals buys less than a tenth
+of the remaining half-width. Two of the three p-values move by more than a factor of three once
+the clock is accounted for. This reverses the usual instinct about where a reprogramming study's
+marginal animal belongs: for an in-house clock it belongs in the reference cohort, and preferably
+spread across the age window, which is the same spread §2.13's resolution check reads.
+
 **Table 12. Adding a vector-exposure direction (Horvath multi-tissue).**
 
 | Arm | Directions | Total | Identity-attributable | Retained (95% CI) |
@@ -652,7 +686,7 @@ the one to report, and the gap between it and the in-sample estimate should be r
   - `rejuvenatekit.reprogramming` and `rejuvenatekit.datasets.reprogramming` (§2.10, §2.11, §2.12).
 - Reproduction: `paper/reproduce.py`;
   `examples/reprogramming_identity_adjusted.py` for §2.11, which streams both GEO matrices and
-  verifies their checksums; `examples/reprogramming_axis_transfer.py` for §2.12; and `examples/fitted_clock_resolution.py` for §2.13, which needs no download.
+  verifies their checksums; `examples/reprogramming_axis_transfer.py` for §2.12; and `examples/fitted_clock_resolution.py` for §2.13 and `examples/clock_calibration_error.py` for §2.14, neither of which needs a download.
 - Public data: GEO GSE165178 and GSE165179 (Gill et al. 2022) and GSE54848 (Ohnuki et al. 2014),
   each pinned by SHA-256 in the adapters.
 

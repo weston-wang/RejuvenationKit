@@ -290,6 +290,64 @@ the effects in question are a few tenths of a year against a ~2.5 y lifespan. Th
 is short of the resolution it would need by a factor of two to five, before any question
 of whether the biology is there.
 
+### The clock is in every contrast at once
+
+The donor-level interval answers one question: how much would this estimate move if the
+treated animals had been different ones? When the clock was fitted rather than published
+there is a second question, and it has a different answer — how much would it move if the
+*reference* animals had been different ones?
+
+The two errors do not behave alike. Noise on an animal's own profile enters each contrast
+independently and averages down as the treated arm grows. Error in the clock does not: the
+same weights are applied to every animal, so a clock whose coefficients are tilted tilts
+every contrast the same way. The donor interval cannot see it, because it conditions on
+the clock. Adding treated animals drives the donor term towards zero while leaving the
+clock term exactly where it was.
+
+```python
+from rejuvenatekit import (
+    clock_calibration_spread,
+    combine_calibration_and_donor_error,
+    precision_floor_units,
+)
+
+spread = clock_calibration_spread(
+    profiles,
+    ages=reference_ages,
+    groups=reference_animals,
+    estimate=lambda clock: retained_years_for(clock),  # re-runs the decomposition
+    name="kidney ridge clock",
+    penalty=fitted.penalty,
+)
+combined = combine_calibration_and_donor_error(report, spread)
+print(combined.interval, combined.calibration_share, combined.limited_by_the_clock)
+print(precision_floor_units(combined))
+```
+
+Reference animals are resampled whole — several arrays from one animal move together —
+and the clock is refitted at the penalty the full fit chose, because what is being
+propagated is the reference cohort's sampling error at a fixed estimator. The reference
+and treated animals are disjoint, so the two variances add.
+
+On the 7-month arm of GSE190665 the clock is most of the error:
+
+| Tissue | Donor interval | Donor SE | Clock SE | Clock's share | Combined interval |
+| --- | --- | ---: | ---: | ---: | --- |
+| Kidney | +0.08 (−0.07, +0.23), p 0.21 | 0.054 | 0.124 | 84% | +0.08 (−0.19, +0.35), p 0.55 |
+| Muscle | −0.34 (−0.56, −0.12), p 0.013 | 0.080 | 0.109 | 65% | −0.34 (−0.62, −0.06), p 0.018 |
+| Skin | −0.23 (−0.55, +0.08), p 0.11 | 0.113 | 0.213 | 78% | −0.23 (−0.72, +0.25), p 0.33 |
+
+Every tissue is limited by the clock rather than by the animals, and `precision_floor_units`
+puts the point where more treated animals stop buying precision at 5 (kidney), 13 (muscle)
+and 7 (skin) — the published design is already at or past its own floor in two of the
+three. The one nominally significant cell survives, at a near-doubled interval.
+
+The design implication is the useful part, and it inverts the usual instinct. In a study
+whose clock is fitted in-house, animals added to the **treated** arm are worth
+progressively less, and the lever is the **reference** cohort: more reference animals, and
+reference animals spread more widely across the age window the study occupies, which is the
+same spread `clock_resolution` reads. Budget accordingly, and quote the combined interval.
+
 ### What the decomposition says anyway, and why not to believe it
 
 Run it regardless, each treated animal against the untreated 4F animals of the same

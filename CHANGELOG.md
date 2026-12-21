@@ -7,6 +7,18 @@ Keep a Changelog format.
 
 ### Added
 
+- **The clock's own contribution to a study's error.** `rejuvenatekit.calibration` propagates
+  the sampling error of the cohort a clock was *fitted* on into the retained-years estimate.
+  A donor-level interval conditions on the clock, so it cannot see this; and the two errors do
+  not behave alike. Array noise on an animal's profile enters each contrast independently and
+  averages down as the treated arm grows, while error in the clock applies the same tilt to every
+  contrast and does not. `clock_calibration_spread` resamples reference individuals whole and
+  refits at a fixed penalty, `combine_calibration_and_donor_error` adds the two variances by
+  Satterthwaite, and `precision_floor_units` returns the count beyond which treating more animals
+  buys less than a tenth of the remaining half-width. On GSE190665's 7-month arm the clock holds
+  65-84% of the variance and the design already sits at its own floor in two of three tissues --
+  which inverts where a marginal animal belongs: in the reference cohort, spread across the age
+  window, not in the treated arm (`examples/clock_calibration_error.py`).
 - **Clock fitting, with a resolution check.** `rejuvenatekit.clock_fitting` fits a ridge clock
   when no published one covers the platform, species and tissue -- the mammalian array being the
   case in point. Folds are formed over individuals rather than arrays, the penalty is chosen

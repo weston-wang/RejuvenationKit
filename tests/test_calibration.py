@@ -1,0 +1,233 @@
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from rejuvenatekit.calibration import (
+    clock_calibration_spread,
+    combine_calibration_and_donor_error,
+    precision_floor_units,
+)
+from rejuvenatekit.clock_fitting import fit_clock
+from rejuvenatekit.reprogramming import (
+    LinearClock,
+    ReprogrammingContrast,
+    summarize_retained_rejuvenation,
+)
+
+CPGS = [f"cg{index:08d}" for index in range(120)]
+
+
+def reference_cohort(
+    random: np.random.Generator, *, animals: int, noise: float = 0.02
+) -> tuple[pd.DataFrame, dict[str, float], dict[str, str]]:
+    """Reference animals whose profiles drift linearly with age."""
+    direction = random.normal(0.0, 0.05, len(CPGS))
+    baseline = random.uniform(0.3, 0.7, len(CPGS))
+    columns: dict[str, np.ndarray] = {}
+    ages: dict[str, float] = {}
+    groups: dict[str, str] = {}
+    for index in range(animals):
+        age = 0.5 + 2.0 * index / max(animals - 1, 1)
+        name = f"ref{index:03d}"
+        columns[name] = baseline + age * direction + random.normal(0.0, noise, len(CPGS))
+        ages[name] = age
+        groups[name] = name
+    return pd.DataFrame(columns, index=CPGS), ages, groups
+
+
+def mean_prediction(frame: pd.DataFrame, columns: list[str]):
+    """An estimate closure: the clock's mean predicted age over some profiles."""
+
+    def estimate(clock: LinearClock) -> float:
+        return float(clock.predicted_age(frame)[columns].mean())
+
+    return estimate
+
+
+def donor_report(values: list[float], *, clock: str = "clock") -> object:
+    """A retained-rejuvenation report over one contrast per donor."""
+    contrasts = [
+        ReprogrammingContrast(
+            label=f"animal{index}",
+            unit=f"animal{index}",
+            control_age=2.0,
+            treated_age=2.0 + value,
+            total_years=value,
+            axis_progress=0.0,
+            dedifferentiation_years=0.0,
+            retained_years=value,
+            shared_cpgs=len(CPGS),
+        )
+        for index, value in enumerate(values)
+    ]
+    return summarize_retained_rejuvenation(contrasts, clock=clock, axis="axis")
+
+
+def test_calibration_spread_falls_as_the_reference_cohort_grows() -> None:
+    random = np.random.default_rng(701)
+    spreads = []
+    for animals in (6, 24):
+        frame, ages, groups = reference_cohort(random, animals=animals)
+        fitted = fit_clock(frame, ages=ages, name="clock", groups=groups)
+        held = [name for name in frame.columns][:4]
+        spread = clock_calibration_spread(
+            frame,
+            ages=ages,
+            groups=groups,
+            estimate=mean_prediction(frame, held),
+            name="clock",
+            penalty=fitted.penalty,
+            resamples=60,
+            random_state=7,
+        )
+        assert spread.reference_groups == animals
+        assert spread.resamples <= 60
+        spreads.append(spread.spread)
+    # The whole claim of the module: the clock's own error is a property of the
+    # reference cohort, and it is bought down by enlarging that cohort.
+    assert spreads[1] < spreads[0]
+
+
+def test_calibration_spread_reports_the_point_estimate_and_its_interval() -> None:
+    random = np.random.default_rng(709)
+    frame, ages, groups = reference_cohort(random, animals=12)
+    fitted = fit_clock(frame, ages=ages, name="clock", groups=groups)
+    held = list(frame.columns)[:3]
+    estimate = mean_prediction(frame, held)
+    spread = clock_calibration_spread(
+        frame,
+        ages=ages,
+        groups=groups,
+        estimate=estimate,
+        name="clock",
+        penalty=fitted.penalty,
+        resamples=80,
+    )
+    # The point estimate is the full-cohort refit at the same penalty, not a resample.
+    direct = clock_calibration_spread(
+        frame,
+        ages=ages,
+        groups=groups,
+        estimate=estimate,
+        name="clock",
+        penalty=fitted.penalty,
+        resamples=2,
+        random_state=99,
+    )
+    assert spread.estimate == pytest.approx(direct.estimate, abs=1e-9)
+    assert spread.interval[0] <= spread.estimate <= spread.interval[1]
+    assert abs(spread.bias) < 3.0 * spread.spread
+
+
+def test_combined_interval_adds_the_two_variances() -> None:
+    report = donor_report([-0.5, -0.4, -0.6, -0.45, -0.55])
+    spread = _spread_with(0.2)
+    combined = combine_calibration_and_donor_error(report, spread)
+    assert combined.units == 5
+    assert combined.calibration_standard_error == pytest.approx(0.2)
+    assert combined.combined_standard_error == pytest.approx(
+        np.hypot(combined.donor_standard_error, 0.2)
+    )
+    # Widening is the point: the donor interval conditions on the clock.
+    donor_width = report.retained_years_interval[1] - report.retained_years_interval[0]
+    assert combined.interval[1] - combined.interval[0] > donor_width
+    assert combined.p_value > report.retained_years_p_value
+    assert combined.calibration_share > 0.5
+    assert combined.limited_by_the_clock
+
+
+def test_combined_interval_leaves_a_well_calibrated_clock_alone() -> None:
+    report = donor_report([-0.5, -0.4, -0.6, -0.45, -0.55])
+    combined = combine_calibration_and_donor_error(report, _spread_with(0.0))
+    donor_width = report.retained_years_interval[1] - report.retained_years_interval[0]
+    assert combined.interval[1] - combined.interval[0] == pytest.approx(donor_width, rel=1e-6)
+    assert combined.calibration_share == 0.0
+    assert not combined.limited_by_the_clock
+    assert precision_floor_units(combined) is None
+
+
+def test_precision_floor_says_when_more_animals_stop_helping() -> None:
+    report = donor_report([-0.5, -0.4, -0.6, -0.45, -0.55])
+    tight = combine_calibration_and_donor_error(report, _spread_with(0.02))
+    loose = combine_calibration_and_donor_error(report, _spread_with(0.4))
+    # A clock that contributes little leaves room for many more animals to help; a clock
+    # that dominates means the study is already at its floor.
+    assert precision_floor_units(tight) > precision_floor_units(loose)
+    assert precision_floor_units(loose) >= 2
+    # A looser tolerance is reached sooner.
+    assert precision_floor_units(tight, tolerance=0.5) < precision_floor_units(tight)
+
+
+def test_calibration_guards_its_inputs() -> None:
+    random = np.random.default_rng(719)
+    frame, ages, _groups = reference_cohort(random, animals=8)
+    estimate = mean_prediction(frame, list(frame.columns)[:2])
+    with pytest.raises(ValueError, match="at least two resamples"):
+        clock_calibration_spread(
+            frame, ages=ages, estimate=estimate, name="x", penalty=1.0, resamples=1
+        )
+    with pytest.raises(ValueError, match="no columns for samples"):
+        clock_calibration_spread(
+            frame, ages={**ages, "ghost": 1.0}, estimate=estimate, name="x", penalty=1.0
+        )
+    with pytest.raises(ValueError, match="penalty must be positive"):
+        clock_calibration_spread(frame, ages=ages, estimate=estimate, name="x", penalty=0.0)
+    with pytest.raises(ValueError, match="no rows for"):
+        clock_calibration_spread(
+            frame, ages=ages, estimate=estimate, name="x", penalty=1.0, cpgs=["cg99999999"]
+        )
+    with pytest.raises(ValueError, match="at least two reference groups"):
+        clock_calibration_spread(
+            frame,
+            ages=ages,
+            groups=dict.fromkeys(ages, "one"),
+            estimate=estimate,
+            name="x",
+            penalty=1.0,
+        )
+    broken = frame.copy()
+    broken.iloc[0, 0] = np.nan
+    with pytest.raises(ValueError, match="missing or infinite"):
+        clock_calibration_spread(broken, ages=ages, estimate=estimate, name="x", penalty=1.0)
+    combined = combine_calibration_and_donor_error(
+        donor_report([-0.5, -0.4, -0.6]), _spread_with(0.1)
+    )
+    with pytest.raises(ValueError, match="tolerance must lie"):
+        precision_floor_units(combined, tolerance=0.0)
+    with pytest.raises(ValueError, match="interval must be ordered"):
+        _spread_with(0.1).model_copy(update={"interval": (1.0, -1.0)}).validate_interval()
+
+
+def test_calibration_refuses_a_degenerate_reference_set() -> None:
+    random = np.random.default_rng(727)
+    frame, ages, groups = reference_cohort(random, animals=4)
+    # Every animal at the same age: no fit can carry an age contrast at all.
+    flat = dict.fromkeys(ages, 2.0)
+    with pytest.raises(ValueError, match="reference ages must not all be equal"):
+        clock_calibration_spread(
+            frame,
+            ages=flat,
+            groups=groups,
+            estimate=mean_prediction(frame, list(frame.columns)[:2]),
+            name="x",
+            penalty=1.0,
+            resamples=5,
+        )
+
+
+def _spread_with(value: float):
+    """A CalibrationSpread standing in for a measured one, with a chosen spread."""
+    from rejuvenatekit.calibration import CalibrationSpread
+
+    return CalibrationSpread(
+        name="clock",
+        resamples=200,
+        reference_groups=12,
+        penalty=1.0,
+        estimate=-0.5,
+        spread=value,
+        interval=(-0.5 - value, -0.5 + value),
+        bias=0.0,
+    )
