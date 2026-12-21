@@ -1,0 +1,568 @@
+# Rejuvenation or dedifferentiation?
+
+Partial reprogramming lowers methylation-clock age. The question that decides whether
+a protocol is useful is *why* it fell. A cell can be genuinely younger while still a
+fibroblast, or it can be on its way to pluripotency, where every clock reads near zero
+by construction. The second is the dose-limiting hazard: cells far enough along that
+path do not come back, and they form teratomas. Papers report the clock drop and
+identity retention as separate results, so there has been no number for how much of a
+given age reversal is explained by loss of identity.
+
+`rejuvenatekit.reprogramming` computes that number, for any linear clock.
+
+## The decomposition
+
+A linear clock is a weight vector \(w\) on its CpGs with linear predictor
+\(L(b) = w^\top b + c\) and age \(g(L)\) for a monotone \(g\). Let \(u\) be the
+**dedifferentiation axis**: the direction from the parental cell type to the fully
+reprogrammed state, measured on reference samples. For a treated-minus-control contrast
+\(d\), the clock change splits exactly:
+
+\[
+w^\top d \;=\; \underbrace{s\,(w^\top u)}_{\text{axis-attributable}} \;+\;
+\underbrace{w^\top (d - s u)}_{\text{retained}},
+\qquad s = \frac{u^\top d}{u^\top u}.
+\]
+
+\(s\) is the fraction of the way to the reprogrammed state the contrast has travelled,
+and \(w^\top u\) is the clock change of *complete* reprogramming. Their product is the
+age drop a cell \(s\) of the way to pluripotency shows with no rejuvenation at all. The
+remainder is orthogonal to the axis: age reversal the axis cannot explain.
+
+This is an oblique projection, the same construction as cancelling a known interference
+direction before applying a matched filter. Three consequences follow:
+
+- **It is exact algebra**, not a model fit, for any linear clock.
+- **\(s\) is clock-independent**, so the same progress estimate decomposes every clock.
+- **\(w^\top u\) is a property of the clock**, so clocks differ in how much apparent age
+  reversal they manufacture from a given amount of identity loss. `clock_exposure`
+  reports it alongside \(\cos(w, u)\).
+
+### Errors in variables
+
+\(u\) is estimated from finite samples, and noise inflates \(u^\top u\), which attenuates
+\(s\) toward zero and understates dedifferentiation. Given replicate profiles of one
+biological state, the inflation
+\(\sum_j \sigma_j^2 \,(1/n_\text{origin} + 1/n_\text{target})\) is estimable and is
+subtracted. On the data below the axis is long and the correction is only 1.6%, but for a
+short axis, such as an early timepoint or a milder protocol, it is the difference between
+"no dedifferentiation" and "attenuated to look like none".
+
+### Years, and the clock's nonlinearity
+
+Horvath's transform is nonlinear, so the split is computed on the linear predictor and
+then evaluated at the control's own operating point: the axis-attributable change is
+\(g(L_\text{control} + s\,w^\top u) - g(L_\text{control})\) and the retained change is the
+rest of the observed difference. Curvature is therefore charged to the retained term;
+compare contrasts whose controls sit at similar predicted ages.
+
+## Reanalysis of Gill et al. 2022
+
+[Gill et al.](https://doi.org/10.7554/eLife.71624) (GEO
+[GSE165178](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE165178) and
+[GSE165179](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE165179)) is the ideal
+test, because it contains both arms of the comparison on one platform:
+
+- **Continuous reprogramming** (Sendai OSKM, days 9/11/15), sorted into SSEA4+ cells that
+  are reprogramming and CD13+ cells from the same well that are not. The CD13+ fraction is
+  the control, so donor, batch and culture time cancel.
+- **Maturation-phase transient reprogramming (MPTR)**, where OSKM is withdrawn, against
+  untreated negative controls from the same donor and day.
+
+The axis is estimated once, from three parental fibroblast samples and two iPSC lines in
+the transient series, and applied to both arms. Nothing about the axis is fitted to the
+contrasts it decomposes.
+
+| Arm | Clock | Total | Axis progress \(s\) | Axis-attributable | Retained (95% CI) | Share from axis |
+|---|---|---:|---:|---:|---:|---:|
+| Continuous | Horvath multi-tissue | −22.0 y | 0.164 | −16.8 y | **−5.2 y** (−8.0, −2.4) | 76% |
+| Continuous | Horvath skin & blood | −18.4 y | 0.191 | −19.8 y | **+1.4 y** (−1.1, +3.9) | 108% |
+| Continuous | PhenoAge | −13.8 y | 0.180 | −15.2 y | **+1.4 y** (−4.7, +7.5) | 110% |
+| Transient (MPTR) | Horvath multi-tissue | −9.7 y | 0.010 | −1.1 y | **−8.6 y** (−19.6, +2.5) | 12% |
+| Transient (MPTR) | Horvath skin & blood | −8.5 y | 0.006 | −0.9 y | **−7.6 y** (−21.2, +6.1) | 10% |
+| Transient (MPTR) | PhenoAge | −7.0 y | −0.001 | +0.1 y | **−7.1 y** (−53.4, +39.2) | −1% |
+
+Continuous arm: 11 contrasts, 4 donors. Transient arm: 13 contrasts, 3 donors, averaged
+within donor before inference. A share above 100% means the axis explains more than the
+whole observed drop, so the retained component is slightly positive.
+
+Three things follow, and none of them is visible from the clock readings alone.
+
+1. **During continuous reprogramming the clock drop is mostly not rejuvenation.** Across
+   three clocks, 76–110% of it is attributable to the pluripotency axis. Two of the three
+   clocks leave no retained component at all. A programme that reads a 46-year drop at
+   day 15 as a 46-year rejuvenation is reading dedifferentiation.
+2. **Transient reprogramming behaves differently in kind, not just in degree.** Only about
+   a tenth of its smaller drop is axis-attributable, consistently across clocks. This is
+   quantitative support for the paper's central claim, now with the confounder measured
+   rather than argued away.
+3. **The MPTR result is underpowered.** All three clocks agree on roughly −7 to −9 retained
+   years, but with three donors no interval excludes zero
+   (\(p\) = 0.079 for the multi-tissue clock). Two scatter figures matter here and are not
+   interchangeable. Individual contrasts scatter with SD 15.4 years, which is what a design
+   with one contrast per donor would face: about 21 donors for 80% power at a 10-year
+   retained effect. Donor *means*, averaging the four or five contrasts each donor
+   contributes here, scatter with SD 4.8 years, which is the quantity
+   `summarize_retained_rejuvenation` actually does inference on: about 5 donors. Replicate
+   control profiles alone differ by 3.4 years of Horvath age, so most of that scatter is
+   measurement, not biology — quantified below.
+
+### More than one confounder: identity subspaces
+
+One axis answers only "is this cell becoming pluripotent?". Cultures also move because of
+days in culture, passage number, selection pressure, and exposure to the delivery vector
+without reprogramming. Each is a direction, and a change orthogonal to the pluripotency
+axis can still lie inside one of them, where the single-axis estimator reports it as
+retained rejuvenation.
+
+`identity_subspace` takes several named transitions and projects all of them out at once,
+by least squares with the same noise correction extended to the whole Gram matrix,
+including the covariance between directions that share a reference sample. Two directions
+are estimable in this dataset beside pluripotency:
+
+| Direction | Reference samples | Squared length, raw → corrected |
+|---|---|---:|
+| Pluripotency | parental fibroblasts → iPSC | 17.034 → 16.758 |
+| Vector exposure | untreated controls → cells that received the protocol but failed to reprogram | 0.177 → 0.145 |
+| Culture duration | day-10 → day-17 untreated controls | 0.122 → **−0.043** |
+
+**Culture duration is not estimable here**, and the correction says so rather than
+silently projecting onto noise: its measured length is shorter than the replicate noise
+of the samples that define it, so `identity_subspace` refuses it and names it. Without
+the correction the estimator would happily attribute years to a direction that is noise.
+Pluripotency and vector exposure are nearly orthogonal (cosine 0.017, correlation-matrix
+condition number 1.0), so their attributions are well determined.
+
+Adding vector exposure to the projection:
+
+| Arm | Directions | Total | Identity-attributable | Retained (95% CI) |
+|---|---|---:|---:|---:|
+| Continuous | pluripotency | −22.0 y | −16.8 y | −5.2 (−8.0, −2.4), p = 0.010 |
+| Continuous | + vector exposure | −22.0 y | −17.4 y | −4.6 (−7.1, −2.1), p = 0.010 |
+| Transient | pluripotency | −9.7 y | −1.1 y | −8.6 (−19.6, +2.5), p = 0.079 |
+| Transient | + vector exposure | −9.7 y | −2.9 y | −6.8 (−18.7, +5.2), p = 0.136 |
+
+Transient reprogramming sits 0.57 of the way along the vector-exposure direction, which
+is unsurprising since those cells did receive the protocol, and that accounts for 1.8 of
+the 8.6 retained years, about a fifth of the claim. Continuous reprogramming barely moves,
+because SSEA4+ and CD13+ cells come from the same well and their vector exposure cancels
+in the contrast. This is what the generalization is for: the single-axis estimate was
+right about pluripotency and still credited a culture effect to rejuvenation.
+
+### Where the window closes
+
+Axis progress identifies the transition directly. For continuous reprogramming it is
+0.030 at day 9, 0.039 at day 11 and 0.384 at day 15. With a 10% ceiling,
+`recommend_induction_window` returns day 11 as the last safe duration tested and day 15 as
+the first exceeding it, which brackets the point of no return between them and says where
+the next experiment should sample. MPTR never exceeds the ceiling at any duration tested,
+up to 17 days.
+
+### Which clock to use
+
+| Clock | CpGs here | \(\cos(w, u)\) | Complete reprogramming |
+|---|---:|---:|---:|
+| Horvath multi-tissue | 334 | −0.162 | −56.4 y |
+| Horvath skin & blood | 391 | −0.221 | −51.2 y |
+| PhenoAge | 513 | −0.073 | −84.4 y |
+| Hannum | 63 | −0.080 | −18.4 y |
+
+No clock is clean: every one of them moves a long way under complete reprogramming, so
+every one converts identity loss into apparent rejuvenation. The practical consequence is
+not to pick a favourite but to report \(s\) next to whatever clock is used. Hannum is
+further compromised here by having only 63 of its CpGs on this array, and in the
+continuous arm its drop and its axis component disagree in sign.
+
+## In vivo: the confounder is composition
+
+In culture the confounder is the cell becoming something else. In tissue it is the
+*sample* becoming something else. An intervention that shifts the proportions of cell
+types in a biopsy — immune infiltration, a change in the ratio of parenchyma to stroma —
+moves every clock, with no cell having aged or rejuvenated by a day. This is the standing
+objection to in vivo epigenetic rejuvenation claims, and it is the same projection with
+different directions.
+
+Under a linear mixture model a profile is \(b = \sum_k p_k m_k\) over cell-type mean
+profiles with proportions summing to one. Hold one type as the baseline and the
+differences \(m_k - m_{\text{baseline}}\) span every movement a composition change can
+produce. The subspace coordinates are then no longer abstract: they *are* the estimated
+proportion changes, one per non-baseline type, with the baseline's change equal to minus
+their sum. `composition_subspace` builds them from reference profiles and
+`proportion_changes` reports them in those units, so they can be checked against biology
+rather than taken on trust.
+
+Two checks on purified blood cell types (GSE35069), which also hold whole blood and PBMC
+from the same six donors:
+
+**Against haematology.** Whole blood differs from PBMC essentially by granulocytes. The
+estimated granulocyte proportion change from PBMC to whole blood is **+0.437 (SD 0.109)**
+against a true +0.55 to +0.70. Right sign, right order, under-estimated — the clock's 353
+CpGs were never chosen to separate cell types, and on them the types are collinear
+(correlation condition number 86.3).
+
+**Against exact ground truth.** Synthetic mixtures of the same sorted profiles with known
+proportions recover the changes to **mean |error| 0.027, worst 0.088**, and a pure
+composition shift leaves −0.0 years within-cell. Adding a simulated within-cell effect of
+−5.0 years on top of a 35-point granulocyte shift returns retained **−5.0 years (−6.1,
+−3.9)** with +0.5 years attributed to composition: the two are separated, not traded off.
+
+The practical rules this implies:
+
+- Report the composition-attributable share next to any in vivo clock change. A tissue
+  clock reversal with no composition analysis is uninterpretable, and the arithmetic is
+  cheap once reference profiles exist.
+- Read the condition number before the per-type coordinates. On clock CpGs the *total*
+  composition attribution is well determined while the split between, say, CD4 and CD8 is
+  not. Use a deconvolution-specific CpG panel if the per-type numbers matter.
+- This is a diagnostic, not a replacement for deconvolution. It answers "how much of this
+  clock change could composition explain?", not "what is the composition?".
+
+The algebra is species-agnostic — the directions are whatever reference profiles exist —
+so the same call applies to mouse tissue given sorted or single-cell reference profiles
+on the same platform. That is the form the question takes for in vivo OSK: of the clock
+change in this kidney or skin, how much is the tissue changing composition?
+
+`examples/composition_attributable_clock_change.py` reproduces both checks from GEO.
+
+## External validation: does the axis transfer?
+
+Everything above is one dataset. The question that decides whether any of it is usable
+elsewhere is whether a dedifferentiation axis measured in one lab describes another's
+cells, since measuring your own costs reference arrays. Ohnuki et al. 2014 (GSE54848) is
+an independent test: a different lab, a different decade, retroviral rather than Sendai
+OSKM, and a full day 0 to 28 time course ending in established iPSC clones. The two series
+share only the 450k platform and 334 of the clock's CpGs.
+
+| Axis | Length | \(\cos(w, u)\) | Complete reprogramming (linear) |
+|---|---:|---:|---:|
+| Ohnuki 2014, fibroblast → iPSC | 3.936 | −0.152 | −4.815 |
+| Gill 2022, fibroblast → iPSC | 4.094 | −0.162 | −5.388 |
+
+The two axes agree to **cosine +0.878**, and the clock's exposure to them differs by 12%.
+Two practical conclusions follow. The clock-exposure diagnostic is close to a property of
+the clock rather than of the dataset, so it can be quoted once per clock. The axis itself
+is similar but not interchangeable, and `axis_agreement` says exactly what substituting
+one for the other costs: for a contrast moving purely along the native axis, a substitute
+reports progress scaled by \(\cos(u, v)\,|u| / |v|\), here **0.837**.
+
+That prediction is testable on the time course, decomposed against its own axis and
+against the borrowed one:
+
+| Day | Total | Native \(s\) | Native retained | Borrowed \(s\) | Borrowed retained |
+|---:|---:|---:|---:|---:|---:|
+| 3 | +4.9 y | 0.024 | +7.3 y | 0.002 | +5.2 y |
+| 7 | −6.1 y | 0.050 | −1.0 y | 0.038 | −1.8 y |
+| 11 | −21.4 y | 0.120 | −9.2 y | 0.092 | −10.9 y |
+| 15 | −40.9 y | 0.292 | −11.3 y | 0.240 | −13.7 y |
+| 20 | −52.1 y | 0.852 | −0.6 y | 0.701 | −1.2 y |
+| 28 | −52.4 y | 0.934 | −0.4 y | 0.791 | −0.7 y |
+
+The observed ratio of borrowed to native progress is 0.82–0.85 at every day past the
+first, against the 0.837 predicted from the cosine and the lengths alone. The
+attenuation is not a vague caution; it is a number you can compute before running
+anything.
+
+What it costs the *answer* is a second calculation, and the two factors partly cancel.
+A borrowed axis shrinks the estimated progress by 0.837 but, being more exposed to the
+clock, credits 1.119 times as much clock change to each unit of it, so the attributable
+term is rescaled by **0.937**, not 0.837. `borrowed_axis_bias` returns that factor and
+inverts it. Whatever the attribution loses the retained term gains, so a factor below one
+means the retained rejuvenation is overstated — here by about 6%, or 0.2 to 0.4 years at
+the operating points in the table above.
+
+| Day | Native attributable (linear) | Borrowed | Ratio |
+|---:|---:|---:|---:|
+| 3 | −0.116 | −0.013 | 0.110 |
+| 7 | −0.241 | −0.203 | 0.841 |
+| 11 | −0.577 | −0.498 | 0.862 |
+| 15 | −1.406 | −1.293 | 0.920 |
+| 20 | −4.103 | −3.778 | 0.921 |
+| 28 | −4.499 | −4.264 | 0.948 |
+
+The prediction is exact for a contrast moving purely along the axis, and the table shows
+where it stops applying: a borrowed axis also reads the contrast's *off-axis* part as
+progress of its own,
+
+$$ s_v = \frac{s\,u^\top v + v^\top d_\perp}{v^\top v}, $$
+
+and at day 3 that leakage is the whole story, which is why the ratio collapses to 0.11.
+That is not a failure mode worth fearing — a contrast with almost no axis movement has
+almost nothing to attribute — but it is the reason the factor is documented as holding
+for axis-dominated contrasts rather than universally.
+
+Three things replicate independently of Gill et al.:
+
+1. **Complete reprogramming leaves nothing retained.** By day 20–28 the clock has fallen
+   52 years and 99% of it is axis-attributable. An experiment reading that as 52 years of
+   rejuvenation is reading dedifferentiation, in a second dataset, with a different vector.
+2. **The retained component appears mid-transition and then disappears.** Days 11 and 15
+   carry −9 to −11 retained years at axis progress 0.12 and 0.29, and by day 20 it is
+   gone. That is the shape the partial-reprogramming field asserts, measured rather than
+   assumed.
+3. **Early induction raises the clock.** Day 3 reads +4.9 years, +7.3 of them retained.
+   Any window search that assumes monotonic decline will mis-time its first sample.
+
+The window closes earlier here than in Gill's continuous arm: axis progress passes a 10%
+ceiling between day 7 and day 11, against between day 11 and day 15 for Sendai. Window
+timing is protocol-specific, and — importantly — a borrowed axis under-reports progress,
+so it makes the window look safer than it is. Use a borrowed axis for the retained
+estimate if you must; measure your own before trusting a duration.
+
+A caveat on the data: GEO holds raw signal intensities for GSE54848, so these betas are
+unnormalised (`methylated / (methylated + unmethylated + 100)`). They are comparable
+within the series, which is what the decomposition needs, but the absolute ages are not
+directly comparable with the normalised Gill matrices.
+
+`examples/reprogramming_axis_transfer.py` reproduces this table from GEO.
+
+### Confounders nobody measured: the controls already know
+
+Every projection so far needs a reference transition. That is the method's sharpest
+limit, because the confounder most likely to matter is the one nobody thought to sample.
+The controls, though, already contain the answer: any direction untreated cells move along
+during the experiment is by construction not something the treatment did, and the clock can
+be projected orthogonal to the span of that movement without anyone naming it first. This is
+interference cancellation with the interference subspace estimated from signal-free
+snapshots instead of from a template.
+
+`control_subspace` centers the control matrix within donor (so donor identity is removed
+rather than mistaken for a culture effect), decomposes it, and keeps the components that
+clear a noise floor. Order selection is the whole difficulty, since the leading components
+of a pure-noise matrix are not small, so the floor is drawn rather than assumed: matrices of
+the same shape built from the per-CpG replicate variances, centered the same way, give a null
+distribution per component, and components are kept while they exceed its 95th percentile.
+
+On the 21 transient-series controls (18 degrees of freedom after within-donor centering) one
+component clears the floor:
+
+| Component | Mean square movement | Null 95th percentile | |
+|---:|---:|---:|---|
+| 1 | 0.0452 | 0.0363 | kept |
+| 2 | 0.0317 | 0.0319 | dropped |
+| 3 | 0.0287 | 0.0286 | dropped |
+| 4 | 0.0252 | 0.0266 | dropped |
+
+That component has cosine −0.295 with the independently measured pluripotency axis, so the
+controls do drift partly along the axis the reference samples define — found without being
+told it exists.
+
+**And here the method catches itself.** Projecting that component out of the transient
+contrasts gives retained −11.1 years (−18.3, −3.8), p = 0.022: an apparently decisive
+strengthening of the original claim. It is an artifact. The component was estimated from the
+same control samples that appear in the contrasts, so it was partly fitted to the very
+control deviations it then removes. `decompose_contrasts_held_out_controls` refits the
+subspace without each contrast's own control:
+
+| Projection | Total | Identity-attributable | Retained (95% CI) | p |
+|---|---:|---:|---:|---:|
+| Pluripotency axis | −9.7 y | −1.1 y | −8.6 (−19.6, +2.5) | 0.079 |
+| Control subspace, in sample | −9.7 y | +1.4 y | −11.1 (−18.3, −3.8) | **0.022** |
+| Control subspace, control held out | −9.7 y | +0.0 y | −9.7 (−23.0, +3.5) | 0.087 |
+
+The held-out estimate is the one to report, and it says two things. The retained effect is
+not explained by any direction the controls themselves move along — the strongest form of
+the claim available, since it needed no reference transition. And fitting nuisance components
+on all samples, which is ordinary practice, manufactured a p-value of 0.022 out of a result
+that is not significant. The gap between the two rows is the diagnostic; report both.
+
+The retained rank varied between 1 and 3 across the held-out folds, which is a further
+caution: with 18 degrees of freedom the order selection itself is unstable, and a programme
+with more control arrays would get a firmer answer than this dataset allows.
+
+### Any clock, not just linear ones
+
+The algebra above needs a weight vector. Neural clocks (AltumAge and the like) and clocks
+wrapped behind a `predict` call do not have one, and they are the clocks a programme is
+most likely to adopt next. `decompose_contrast_counterfactual` answers the same question
+without the algebra: it builds the counterfactual profile the control cell would have had
+if it had moved along the identity directions by the contrast's own coordinates,
+
+$$ b_k = b_{\text{control}} + \sum_{j \le k} a_j u_j, $$
+
+and reads the clock on each of them. The difference between consecutive counterfactual ages
+is that direction's attribution; whatever the clock still reads between the last
+counterfactual and the treated profile is retained. Any callable that maps a CpG-by-sample
+frame to ages works, through `CallableClock`.
+
+For a linear clock the two routes are the same calculation, and that is the test: across the
+13 MPTR contrasts the retained years agree to 7.1 × 10⁻¹⁴ years with clipping disabled. With
+clipping on they differ by up to 0.6 years, because 25 counterfactual beta values fall outside
+\([0, 1]\). Clipping is the default and the more defensible choice — a methylation fraction
+above 1 is not a state any cell can occupy, and a nonlinear clock evaluated there is
+extrapolating — but the discrepancy is reported as `clipped_values` rather than hidden.
+
+As a demonstration that the machinery is not quietly assuming linearity, putting the
+multi-tissue clock's linear predictor through a logistic squash
+(\(60/(1 + e^{-2L})\)) gives total −3.73 y, identity-attributable −0.41 y, retained
+−3.32 y (−9.65, +3.02) on the transient arm: compressed in magnitude, same partition.
+
+### How much of the scatter is the array?
+
+Retained rejuvenation is read off \(w_\perp = w - U G^{-1} U^\top w\), the part of the clock
+orthogonal to the identity subspace. Its technical variance follows from the per-CpG
+replicate variances already estimated for the noise correction:
+
+$$ \operatorname{Var}_{\text{tech}}\left(w_\perp^\top d\right) = \frac{2}{r} \sum_j w_{\perp,j}^2 \sigma_j^2, $$
+
+the factor 2 for the two profiles in a contrast and \(r\) for arrays averaged per profile.
+`retained_noise_budget` compares that floor against the observed donor-mean scatter and
+splits the difference into a biological term.
+
+| Arrays per profile | Observed donor-mean SD | Technical | Biological | Technical share of variance |
+|---:|---:|---:|---:|---:|
+| 1 | 4.8 y | 3.3 y | 3.5 y | 47% |
+| 2 | 4.8 y | 2.3 y | 4.2 y | 24% |
+| 4 | 4.8 y | 1.7 y | 4.5 y | 12% |
+
+Nearly half the variance between donors in the MPTR arm is the array, not the donor. That
+changes what the next experiment should buy: at one array per profile no number of donors is
+cheap, whereas duplicate arrays cut the technical SD by 30% for a fraction of the cost of a
+fourth donor. `replicate_arrays_for_target` returns `None` here, which is a real answer and
+not a missing one: with three donors the biological scatter alone already exceeds what the
+design can resolve at a 10-year target, so arrays cannot rescue it and donors are the only
+remaining lever.
+
+## One command, your own data
+
+The decomposition is only useful if a programme can run it on its own experiment without
+writing Python, so it is also a command. It takes a methylation matrix, a sample sheet and
+one or more clock coefficient files, and writes a Markdown report: clock exposure, the
+split with donor-level intervals, axis progress by duration and the induction window, the
+assay-noise budget, and the units a target effect needs.
+
+```bash
+rejuvenatekit reprogramming \
+  --methylation betas.csv \
+  --samples samples.csv \
+  --clock "Horvath multi-tissue=Horvath1.csv:0.696:horvath_anti_log" \
+  --title "pilot, OSK 4 days" \
+  --output report.md
+```
+
+The sample sheet needs `sample` and `role`; `unit`, `pair`, `duration` and
+`replicate_group` are used where present. Roles are semicolon-separated because one sample
+usually has several: a negative control is both the control of its contrast and one half of
+a technical replicate pair.
+
+| sample | role | unit | pair | duration | replicate_group |
+|---|---|---|---|---|---|
+| O1_fibroblast | `axis_origin` | | | | |
+| iPSC_line_1 | `axis_target` | | | | |
+| O1_control_13d_exp1 | `control;replicate` | O1 | 13_1 | | O1_13 |
+| O1_control_13d_exp2 | `control;replicate` | O1 | 13_2 | | O1_13 |
+| O1_treated_13d_exp1 | `treated` | O1 | 13_1 | 13 | |
+| O1_treated_13d_exp2 | `treated` | O1 | 13_2 | 13 | |
+
+Treated samples are matched to controls by `unit` and `pair`; contrasts are averaged within
+`unit` before inference, so `unit` is the donor, animal or cell line that the confidence
+interval is about. A replicate group with an odd sample out is skipped and the report says
+how many were, rather than failing. The report records the matrix's SHA-256 and the package
+version, so a number in a slide deck can be traced back to the file it came from.
+
+Run on Gill et al.'s transient arm it reproduces the table above exactly: total −9.7 y,
+axis progress +0.010, −1.1 y attributable, **−8.6 y retained (−19.6, +2.5), p = 0.079**,
+12% of the drop attributable to the axis.
+
+## Usage
+
+```python
+from rejuvenatekit.reprogramming import (
+    LinearClock,
+    clock_exposure,
+    contrasts_from_frame,
+    dedifferentiation_axis,
+    recommend_induction_window,
+    summarize_retained_rejuvenation,
+)
+
+clock = LinearClock(
+    name="Horvath multi-tissue",
+    coefficients=tuple(coefficients.items()),  # CpG -> weight, e.g. from biolearn
+    intercept=0.696,
+    transform="horvath_anti_log",
+)
+axis = dedifferentiation_axis(
+    profiles,  # CpG-by-sample methylation frame
+    origin_columns=parental_fibroblasts,
+    target_columns=ipsc_lines,
+    cpgs=clock.cpgs,
+    replicate_pairs=control_replicates,  # for the attenuation correction
+)
+print(clock_exposure(clock, axis, reference_profile=profiles[parental_fibroblasts].mean(axis=1)))
+
+contrasts = contrasts_from_frame(
+    clock,
+    axis,
+    profiles,
+    [{"treated": "O1_d15_SSEA4", "control": "O1_d15_CD13", "unit": "O1", "duration": 15}],
+)
+report = summarize_retained_rejuvenation(contrasts, clock=clock.name, axis=axis.name)
+window = recommend_induction_window(contrasts, maximum_axis_progress=0.1)
+```
+
+To project out several confounders at once:
+
+```python
+from rejuvenatekit.reprogramming import (
+    contrasts_from_frame_subspace,
+    identity_subspace,
+    summarize_subspace_contrasts,
+)
+
+subspace = identity_subspace(
+    profiles,
+    directions=[
+        {"name": "pluripotency", "origin": parental_fibroblasts, "target": ipsc_lines},
+        {"name": "vector exposure", "origin": untreated, "target": failed_to_reprogram},
+    ],
+    cpgs=clock.cpgs,
+    replicate_pairs=control_replicates,
+)
+contrasts = contrasts_from_frame_subspace(clock, subspace, profiles, pairs)
+report = summarize_subspace_contrasts(contrasts, clock=clock.name, subspace=subspace.name)
+```
+
+For a clock that is not linear, and for the noise budget:
+
+```python
+from rejuvenatekit.reprogramming import (
+    CallableClock,
+    decompose_contrast_counterfactual,
+    retained_noise_budget,
+)
+
+neural = CallableClock(name="AltumAge", cpgs=tuple(model_cpgs), predict=model.predict)
+contrasts = [
+    decompose_contrast_counterfactual(
+        neural,
+        subspace,
+        control=profiles[pair["control"]],
+        treated=profiles[pair["treated"]],
+        label=pair["treated"],
+        unit=pair["unit"],
+    )
+    for pair in pairs
+]
+budget = retained_noise_budget(clock, subspace, contrasts, replicates_per_profile=2)
+```
+
+`examples/reprogramming_identity_adjusted.py` runs the whole reanalysis above, streaming
+the two GEO matrices and keeping only the clock CpGs. RejuvenateKit does not ship clock
+coefficients; pass them from `biolearn`, `pyaging` or the clock's own publication.
+
+## What this does not do
+
+- **The algebraic route assumes a linear clock.** Clocks with no weight vector go through
+  `decompose_contrast_counterfactual` instead, which needs no linearity but does need the
+  counterfactual profiles to be states the clock was trained to read.
+- **Named directions need reference samples.** `identity_subspace` handles several at once,
+  but each needs its own, and one shorter than assay noise is refused rather than estimated.
+  `control_subspace` lifts that requirement at the price of conservatism: a real effect lying
+  along a direction the controls also move in is removed with the confounder, so its retained
+  estimate is a lower bound. It also needs enough control arrays for the order selection to
+  be stable, which this dataset does not quite have.
+- **It cannot certify safety.** Low axis progress means the clock drop is not explained by
+  movement toward pluripotency in methylation. It is not evidence about residual
+  transgene expression, karyotype or tumourigenicity.
+- **It needs a reference transition.** Without parental and fully reprogrammed samples on
+  the same platform, there is no axis to project onto.

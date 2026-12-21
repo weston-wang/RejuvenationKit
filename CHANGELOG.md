@@ -5,6 +5,92 @@ Keep a Changelog format.
 
 ## [Unreleased]
 
+### Added
+
+- **Rejuvenation separated from dedifferentiation in partial reprogramming.**
+  `rejuvenatekit.reprogramming` splits any linear clock's change into the part attributable
+  to movement along a measured fibroblast-to-pluripotent axis and the part orthogonal to it,
+  with an errors-in-variables correction for noise in the axis, donor-level inference, a
+  clock-exposure diagnostic, induction-window planning and a power calculation. Reanalysing
+  Gill et al. 2022 (GSE165178/GSE165179): 76-110% of the clock drop during continuous
+  reprogramming is axis-attributable, against 10-12% for maturation-phase transient
+  reprogramming, and the transient result needs about 21 donors for 80% power.
+- **Identity subspaces.** `identity_subspace` projects out several confounding directions
+  at once (pluripotency, vector exposure, culture duration) by least squares, with the noise
+  correction extended to the whole Gram matrix including the covariance between directions
+  that share a reference sample, and with a scale-free collinearity diagnostic. On Gill et al.
+  the culture-duration direction is shorter than replicate noise and is refused by name;
+  adding vector exposure moves 1.8 of transient reprogramming's 8.6 retained years into the
+  identity-attributable part.
+- **The cost of a borrowed axis, in closed form.** `borrowed_axis_bias` turns an axis
+  agreement into the factor by which it rescales the attributable term,
+  `progress_attenuation * clock_exposure_ratio`, and inverts it. The two factors partly
+  cancel: 0.837 and 1.119 give 0.937 for the two independently measured axes, so the years
+  attributed are much more robust than the progress. Exact for a contrast moving purely
+  along the axis, and checked against the independent time course, where it matched observed
+  ratios of 0.92 to 0.95 on axis-dominated contrasts and failed as documented (0.11) on a
+  contrast that was almost entirely off-axis.
+- **Cell composition as an identity subspace, for tissue experiments.** `composition_subspace`
+  builds directions from purified cell-type reference profiles, and the coordinates it returns
+  are the estimated proportion changes themselves, reported by `proportion_changes` with the
+  baseline's change implied by the simplex constraint. On purified blood cell types (GSE35069,
+  also added as a pinned series) the estimated granulocyte change from PBMC to whole blood is
+  +0.437 (SD 0.109) against a true +0.55 to +0.70; on synthetic mixtures with exact ground truth
+  the proportion changes come back to mean |error| 0.027, and a simulated -5.0-year within-cell
+  effect on top of a 35-point granulocyte shift returns -5.0 (-6.1, -3.9) retained with +0.5
+  attributed to composition.
+- **`rejuvenatekit reprogramming` command.** The decomposition runs on a programme's own data
+  from the command line: a methylation matrix, a sample sheet and one or more clock
+  coefficient files in, a Markdown report out, carrying clock exposure, the split with
+  donor-level intervals, axis progress by duration and the induction window, the assay-noise
+  budget, the units a target effect needs, the matrix's SHA-256 and the package version. Sample
+  roles are semicolon-separated, because a negative control is usually also half of a technical
+  replicate pair. On Gill et al.'s transient arm it reproduces the published decomposition
+  exactly.
+- **External validation on an independent series.** `datasets.download_reprogramming_methylation`
+  now also streams GSE54848 (Ohnuki et al. 2014, retroviral OSKM, day 0 to 28), converting GEO's
+  raw signal intensities to beta values in flight, and `axis_agreement` quantifies how far an
+  axis measured in one dataset stands in for another's. The two independently measured
+  fibroblast-to-iPSC axes agree to cosine +0.878 and the clock's exposure to them differs by 12%,
+  so the exposure diagnostic is close to a property of the clock. Substituting one axis for the
+  other attenuates progress by a predictable factor, 0.837 here against 0.82-0.85 observed. The
+  independent series replicates the main finding: by day 20-28, 99% of a 52-year clock drop is
+  axis-attributable, while days 11-15 carry -9 to -11 retained years.
+- **Nuisance directions estimated from the controls.** `control_subspace` estimates the
+  identity subspace from the control samples themselves, so a confounder with no reference
+  transition can still be projected out. Components are kept against a parametric null drawn
+  from the per-CpG replicate variances rather than a rule of thumb, and each component is an
+  exact weighted sum of control samples, so the existing noise correction applies unchanged.
+  `decompose_contrasts_held_out_controls` refits the subspace without each contrast's own
+  control. On Gill et al. the in-sample fit returns retained −11.1 years (p = 0.022) and the
+  held-out fit −9.7 (p = 0.087): fitting nuisance components on all samples, which is ordinary
+  practice, manufactures significance, and the gap between the two is the diagnostic.
+- **Clock-agnostic decomposition.** `decompose_contrast_counterfactual` answers the same
+  question for any predictor, including neural clocks with no weight vector, by evaluating
+  it on counterfactual profiles moved along the identity directions by the contrast's own
+  coordinates. For a linear clock it reproduces the algebraic split to 7.1e-14 years across
+  the 13 MPTR contrasts; counterfactual beta values outside [0, 1] are clipped by default
+  and counted in `clipped_values`.
+- **Technical-versus-biological noise budget.** `retained_noise_budget` splits the observed
+  donor-mean scatter in retained years into the assay floor implied by the per-CpG replicate
+  variances and the residual biological term, and reports how many donors, or arrays per
+  profile, a target effect needs. On the Gill et al. transient arm 47% of the between-donor
+  variance is the array at one array per profile, falling to 24% with duplicates.
+- **GEO partial-reprogramming adapters.** `datasets.download_reprogramming_methylation`
+  streams the two 530 MB processed matrices, verifies their pinned SHA-256 from the streamed
+  bytes and keeps only the requested CpGs.
+
+- **Cage and litter clustering for randomized longitudinal effects.**
+  `RandomizedTreatmentEffectEvaluator.evaluate(..., randomization_clusters=...)` permutes whole
+  clusters within strata, resamples whole clusters for feature intervals (SE × √(G/(G−1)),
+  Welch degrees of freedom from cluster counts) and keeps cage-mates in one cross-validation fold.
+  In simulated null studies with within-cage correlation 0.3, animal-level permutation tests
+  rejected 16–22% of the time; the cage-level test rejected 5–6%.
+- **Cage-randomized sample size.** `rejuvenatekit.cage_design.recommend_cages_per_arm` returns the
+  fewest cages per arm reaching a target power, using exact noncentral-t power on cage means
+  with `2G − 2` degrees of freedom. At within-cage correlation 0.3, a 1 SD effect at 80% power
+  needs 9 cages of 4 (36 mice) or 12 cages of 2 (24 mice), against 17 independent mice.
+
 ## [0.5.0a1] - 2026-12-21
 
 ### Added

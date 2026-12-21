@@ -1,0 +1,365 @@
+"""Stream the Gill et al. 2022 partial-reprogramming methylation matrices from GEO.
+
+The two processed matrices are about 530 MB compressed and hold roughly 850,000 probes,
+while a clock decomposition needs only the clock's own CpGs. These adapters stream each
+file, verify its SHA-256 as the bytes go past, and keep only the requested rows, so a
+reanalysis needs a few hundred kilobytes of disk and no manual download.
+
+Series:
+
+* ``GSE165178`` -- continuous Sendai OSKM reprogramming, days 9/11/15, sorted into
+  SSEA4+ (reprogramming) and CD13+ (failing to reprogram) fractions of the same well.
+* ``GSE165179`` -- maturation-phase transient reprogramming against untreated negative
+  controls, plus parental fibroblasts and iPSC lines.
+* ``GSE54848`` -- an independent retroviral OSKM reprogramming time course (days 0, 3, 7,
+  11, 15, 20, 28, then established iPSC clones and ES lines), used to check whether a
+  dedifferentiation axis measured in one dataset transfers to another. GEO holds raw
+  signal intensities for this series rather than beta values, so the adapter converts
+  them as ``methylated / (methylated + unmethylated + 100)`` while streaming.
+
+Sources: Gill et al., "Multi-omic rejuvenation of human cells by maturation phase
+transient reprogramming", eLife 2022, https://doi.org/10.7554/eLife.71624; Ohnuki et al.,
+"Dynamic regulation of human endogenous retroviruses mediates factor-induced
+reprogramming and differentiation potential", PNAS 2014,
+https://doi.org/10.1073/pnas.1413299111
+"""
+
+from __future__ import annotations
+
+import gzip
+import hashlib
+import io
+import shutil
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import IO
+from urllib.request import Request, urlopen
+
+import pandas as pd
+
+__all__ = [
+    "REPROGRAMMING_SERIES",
+    "ReprogrammingSeries",
+    "download_reprogramming_methylation",
+    "read_reprogramming_methylation",
+]
+
+_USER_AGENT = (
+    "Mozilla/5.0 (compatible; RejuvenateKit dataset adapter; "
+    "+https://github.com/weston-wang/RejuvenationKit)"
+)
+
+
+@dataclass(frozen=True)
+class ReprogrammingSeries:
+    """One GEO series: where its processed matrix lives and what it should hash to.
+
+    ``layout`` is ``"beta"`` for a comma-separated matrix of beta values, or
+    ``"signal_intensities"`` for GEO's tab-separated unmethylated/methylated/detection
+    triplets, which are converted to beta values while streaming. A signal-intensity
+    series also pins ``header_rows``, the lines before the first probe, and
+    ``sample_titles``, the GSM-to-title mapping, so no second request to GEO is needed
+    and the column names of a filtered file are reproducible.
+    """
+
+    accession: str
+    url: str
+    sha256: str
+    description: str
+    layout: str = "beta"
+    header_rows: int = 1
+    accession_row: bool = True
+    sample_titles: tuple[tuple[str, str], ...] = ()
+
+
+REPROGRAMMING_SERIES: dict[str, ReprogrammingSeries] = {
+    "continuous": ReprogrammingSeries(
+        accession="GSE165178",
+        url=(
+            "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE165nnn/GSE165178/suppl/"
+            "GSE165178_Matrix_processed_sendai.txt.gz"
+        ),
+        sha256="2677de395d4ed5da863a0719261fbb365f1fe4d8aaef5b42801761cb1d443430",
+        description="Continuous Sendai OSKM reprogramming, SSEA4+ and CD13+ fractions",
+    ),
+    "transient": ReprogrammingSeries(
+        accession="GSE165179",
+        url=(
+            "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE165nnn/GSE165179/suppl/"
+            "GSE165179_Matrix_processed_transient.txt.gz"
+        ),
+        sha256="282986b9fcdbf6a897d6fbd32e925b438f4498e90c2e23c6619621d5a3a603e6",
+        description="Maturation-phase transient reprogramming, controls, fibroblasts, iPSC",
+    ),
+    "time_course": ReprogrammingSeries(
+        accession="GSE54848",
+        url=(
+            "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE54nnn/GSE54848/suppl/"
+            "GSE54848_signal_intensities.txt.gz"
+        ),
+        sha256="922ec498cb73e50d1c0ec1501075d7a8c165988cac0f8605c291e29c9e087dbb",
+        description="Independent retroviral OSKM time course, day 0 to 28, iPSC and ES lines",
+        layout="signal_intensities",
+        header_rows=5,
+        sample_titles=(
+            ("GSM1345997", "Day0_1"),
+            ("GSM1345998", "Day0_2"),
+            ("GSM1345999", "Day0_3"),
+            ("GSM1346000", "Day3_1"),
+            ("GSM1346001", "Day3_2"),
+            ("GSM1346002", "Day7_1"),
+            ("GSM1346003", "Day7_2"),
+            ("GSM1346004", "Day7_3"),
+            ("GSM1346005", "Day11_1"),
+            ("GSM1346006", "Day11_2"),
+            ("GSM1346007", "Day11_3"),
+            ("GSM1346008", "Day15_1"),
+            ("GSM1346009", "Day15_2"),
+            ("GSM1346010", "Day20_1"),
+            ("GSM1346011", "Day20_2"),
+            ("GSM1346012", "Day28_1"),
+            ("GSM1346013", "Day28_2"),
+            ("GSM1346014", "Day28_3"),
+            ("GSM1346015", "p1_1"),
+            ("GSM1346016", "p1_2"),
+            ("GSM1346017", "p1_3"),
+            ("GSM1346018", "p2_1"),
+            ("GSM1346019", "p2_2"),
+            ("GSM1346020", "p2_3"),
+            ("GSM1346021", "p3_1"),
+            ("GSM1346022", "p3_2"),
+            ("GSM1346023", "p3_3"),
+            ("GSM1346024", "H9_1"),
+            ("GSM1346025", "H9_2"),
+            ("GSM1346026", "201B7"),
+        ),
+    ),
+    "blood_reference": ReprogrammingSeries(
+        accession="GSE35069",
+        url=(
+            "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE35nnn/GSE35069/suppl/"
+            "GSE35069_Matrix_signal_intensities.txt.gz"
+        ),
+        sha256="3d650bcc644c71180cd34ef04f3ad90a365ce9448d1caa9201d0aeac2ab41424",
+        description=(
+            "Purified blood cell types from six donors, plus whole blood and PBMC from the "
+            "same donors: reference profiles for cell-composition directions"
+        ),
+        layout="signal_intensities",
+        header_rows=1,
+        accession_row=False,
+        sample_titles=(
+            ("GSM861635", "WB_1"),
+            ("GSM861636", "WB_2"),
+            ("GSM861637", "WB_3"),
+            ("GSM861638", "WB_4"),
+            ("GSM861639", "WB_5"),
+            ("GSM861640", "WB_6"),
+            ("GSM861641", "PBMC_1"),
+            ("GSM861642", "PBMC_2"),
+            ("GSM861643", "PBMC_3"),
+            ("GSM861644", "PBMC_4"),
+            ("GSM861645", "PBMC_5"),
+            ("GSM861646", "PBMC_6"),
+            ("GSM861647", "Gran_1"),
+            ("GSM861648", "Gran_2"),
+            ("GSM861649", "Gran_3"),
+            ("GSM861650", "Gran_4"),
+            ("GSM861651", "Gran_5"),
+            ("GSM861652", "Gran_6"),
+            ("GSM861653", "CD4+_1"),
+            ("GSM861654", "CD4+_2"),
+            ("GSM861655", "CD4+_3"),
+            ("GSM861656", "CD4+_4"),
+            ("GSM861657", "CD4+_5"),
+            ("GSM861658", "CD4+_6"),
+            ("GSM861659", "CD8+_1"),
+            ("GSM861660", "CD8+_2"),
+            ("GSM861661", "CD8+_3"),
+            ("GSM861662", "CD8+_4"),
+            ("GSM861663", "CD8+_5"),
+            ("GSM861664", "CD8+_6"),
+            ("GSM861665", "CD14+_1"),
+            ("GSM861666", "CD14+_2"),
+            ("GSM861667", "CD14+_3"),
+            ("GSM861668", "CD14+_4"),
+            ("GSM861669", "CD14+_5"),
+            ("GSM861670", "CD14+_6"),
+            ("GSM861671", "CD19+_1"),
+            ("GSM861672", "CD19+_2"),
+            ("GSM861673", "CD19+_3"),
+            ("GSM861674", "CD19+_4"),
+            ("GSM861675", "CD19+_5"),
+            ("GSM861676", "CD19+_6"),
+            ("GSM861677", "CD56+_1"),
+            ("GSM861678", "CD56+_2"),
+            ("GSM861679", "CD56+_3"),
+            ("GSM861680", "CD56+_4"),
+            ("GSM861681", "CD56+_5"),
+            ("GSM861682", "CD56+_6"),
+            ("GSM861683", "Neu_1"),
+            ("GSM861684", "Neu_2"),
+            ("GSM861685", "Neu_3"),
+            ("GSM861686", "Neu_4"),
+            ("GSM861687", "Neu_5"),
+            ("GSM861688", "Neu_6"),
+            ("GSM861689", "Eos_1"),
+            ("GSM861690", "Eos_2"),
+            ("GSM861691", "Eos_3"),
+            ("GSM861692", "Eos_4"),
+            ("GSM861693", "Eos_5"),
+            ("GSM861694", "Eos_6"),
+        ),
+    ),
+}
+
+
+def _signal_intensity_rows(
+    handle: Iterable[bytes],
+    wanted: frozenset[str],
+    series: ReprogrammingSeries,
+) -> Iterable[str]:
+    """Convert GEO signal-intensity triplets to beta values, one CSV line at a time.
+
+    Beta is ``methylated / (methylated + unmethylated + 100)``, the offset being
+    Illumina's own convention for stabilising the ratio at low intensity. Raw intensities
+    are not normalised, so betas from such a series are comparable within it but should
+    not be pooled with a normalised matrix from another.
+
+    Some series name their samples in an accession row above the column labels; others
+    only number them, and their order follows the series' sample list. ``accession_row``
+    says which, and ``sample_titles`` supplies the names either way.
+    """
+    titles = dict(series.sample_titles)
+    columns: list[str] = []
+    for position, raw in enumerate(handle, start=1):
+        line = raw.decode("utf-8", errors="strict").rstrip("\r\n")
+        if series.accession_row and position == series.header_rows - 1:
+            accessions = [item.strip() for item in line.split("\t") if item.strip()]
+            columns = [titles.get(item, item) for item in accessions]
+            yield "ID_REF," + ",".join(columns) + "\n"
+            continue
+        if position == series.header_rows:
+            if not series.accession_row:
+                triplets = (len(line.split("\t")) - 1) // 3
+                if triplets != len(series.sample_titles):
+                    raise ValueError(
+                        f"{series.accession} has {triplets} sample columns but "
+                        f"{len(series.sample_titles)} pinned titles"
+                    )
+                columns = [title for _, title in series.sample_titles]
+                yield "ID_REF," + ",".join(columns) + "\n"
+            continue
+        if position < series.header_rows:
+            continue
+        fields = line.split("\t")
+        probe = fields[0]
+        if probe not in wanted:
+            continue
+        values = []
+        for index in range(len(columns)):
+            try:
+                unmethylated = float(fields[1 + index * 3])
+                methylated = float(fields[2 + index * 3])
+            except (IndexError, ValueError):
+                values.append("")
+                continue
+            total = methylated + unmethylated + 100
+            values.append(f"{methylated / total:.6f}" if total > 0 else "")
+        yield probe + "," + ",".join(values) + "\n"
+
+
+def _filtered_rows(handle: Iterable[bytes], wanted: frozenset[str]) -> Iterable[str]:
+    header = True
+    for raw in handle:
+        line = raw.decode("utf-8", errors="strict")
+        if header:
+            header = False
+            yield line
+            continue
+        probe = line.split(",", 1)[0]
+        if probe in wanted:
+            yield line
+
+
+class _HashingReader(io.RawIOBase):
+    """Wrap a stream so the SHA-256 of everything read is available afterwards."""
+
+    def __init__(self, stream: IO[bytes]) -> None:
+        self._stream = stream
+        self._digest = hashlib.sha256()
+
+    def readable(self) -> bool:
+        return True
+
+    def read(self, size: int = -1) -> bytes:
+        chunk = self._stream.read(size)
+        self._digest.update(chunk)
+        return chunk
+
+    def readinto(self, buffer: memoryview) -> int:  # type: ignore[override]
+        chunk = self.read(len(buffer))
+        buffer[: len(chunk)] = chunk
+        return len(chunk)
+
+    @property
+    def hexdigest(self) -> str:
+        return self._digest.hexdigest()
+
+
+def download_reprogramming_methylation(
+    arm: str,
+    cpgs: Sequence[str],
+    destination: Path,
+    *,
+    verify_checksum: bool = True,
+    timeout: float = 600.0,
+) -> Path:
+    """Stream one series' processed matrix and write only ``cpgs`` to ``destination``.
+
+    The full file is never stored. Its SHA-256 is computed from the streamed bytes and
+    compared with the pinned value, which fails the download if GEO reprocesses the
+    series. Pass ``verify_checksum=False`` to accept a changed upstream file knowingly.
+    """
+    if arm not in REPROGRAMMING_SERIES:
+        raise ValueError(f"unknown arm {arm!r}; choose from {sorted(REPROGRAMMING_SERIES)}")
+    if not cpgs:
+        raise ValueError("at least one CpG identifier is required")
+    series = REPROGRAMMING_SERIES[arm]
+    wanted = frozenset(cpgs)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    partial = destination.with_suffix(destination.suffix + ".partial")
+    request = Request(series.url, headers={"User-Agent": _USER_AGENT})
+    with urlopen(request, timeout=timeout) as response:
+        reader = _HashingReader(response)
+        with gzip.GzipFile(fileobj=reader) as unzipped, partial.open("w") as output:
+            rows = 0
+            lines = (
+                _signal_intensity_rows(unzipped, wanted, series)
+                if series.layout == "signal_intensities"
+                else _filtered_rows(unzipped, wanted)
+            )
+            for line in lines:
+                output.write(line)
+                rows += 1
+        digest = reader.hexdigest
+    if verify_checksum and digest != series.sha256:
+        partial.unlink(missing_ok=True)
+        raise ValueError(
+            f"{series.accession} checksum mismatch: expected {series.sha256}, got {digest}"
+        )
+    if rows < 2:
+        partial.unlink(missing_ok=True)
+        raise ValueError(f"none of the requested CpGs are present in {series.accession}")
+    shutil.move(str(partial), str(destination))
+    return destination
+
+
+def read_reprogramming_methylation(path: Path) -> pd.DataFrame:
+    """Read a filtered matrix as a CpG-by-sample frame, dropping detection p-values."""
+    frame = pd.read_csv(path, index_col=0)
+    keep = [column for column in frame.columns if not str(column).startswith("Detection")]
+    if not keep:
+        raise ValueError(f"{path} holds no methylation columns")
+    return frame.loc[:, keep].astype(float)

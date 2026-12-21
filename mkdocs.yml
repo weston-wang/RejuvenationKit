@@ -8,6 +8,7 @@ nav:
       - Multi-arm and combination studies: design-guide.md
       - Combination analysis: phase-4-combinations.md
       - Staged and multi-cohort designs: design-graphs.md
+      - Cage-randomized designs: cage-design.md
   - Treatment effects:
       - Randomized treatment effects: randomized-treatment-effects.md
       - Multivariate change detection: multivariate-change-detection.md
@@ -16,6 +17,7 @@ nav:
       - Lifespan and survival: survival.md
   - Biomarkers and clocks:
       - Using biolearn and pyaging clocks: clock-integration.md
+      - Rejuvenation or dedifferentiation: reprogramming.md
       - Surrogate-endpoint validation: surrogate-validation.md
       - Combining evidence across assays: multimodal-fusion.md
       - Covariance-aware fusion: covariance-aware-fusion.md

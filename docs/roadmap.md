@@ -26,13 +26,18 @@ important gap.
 
 These are ordered by how often they block a real preclinical aging analysis.
 
-1. **Clustered designs beyond lifespan.** Lifespan comparisons now resample whole cages or litters.
-   The longitudinal treatment-effect and combination analyses still treat animals as independent,
-   and design planning does not yet account for clustering.
+1. **Clustered designs beyond lifespan.** Lifespan comparisons and the randomized
+   longitudinal treatment-effect evaluator now handle whole cages or litters. The
+   combination-interaction analyses still treat animals as independent. Two-arm sample-size
+   planning accounts for cages (`cage_design`); multi-arm and factorial planning does not yet.
 2. **Hazard models.** Restricted mean survival time, site-stratified comparisons, combination
    interactions and resampling-based power planning are implemented. Cox models are still missing
    for designs where hazard ratios are the prespecified estimand.
-3. **External validation.** Apply the package to at least one completed intervention study with
+3. **Confounders without a reference transition.** The reprogramming decomposition projects
+   out any direction with its own reference samples and refuses one shorter than assay noise,
+   but a confounder nobody measured is still reported as retained rejuvenation. Priors or
+   published culture signatures would extend this.
+4. **External validation.** Apply the package to at least one completed intervention study with
    the group that ran it, and publish the comparison with their original analysis, whatever it
    shows.
 

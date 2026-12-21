@@ -470,3 +470,179 @@ def test_stratified_permutation_is_recorded_and_requires_complete_strata() -> No
             control_subject_ids=control_ids,
             randomization_strata=incomplete,
         )
+
+
+def caged_study(
+    *, cage_effect_sd: float, seed: int = 5, cages: int = 6, per_cage: int = 4
+) -> tuple[Study, tuple[str, ...], tuple[str, ...], dict[str, str]]:
+    random = np.random.default_rng(seed)
+    treated_ids: list[str] = []
+    control_ids: list[str] = []
+    clusters: dict[str, str] = {}
+    subjects: list[Subject] = []
+    observations: list[Observation] = []
+    for arm, ids in (("treated", treated_ids), ("control", control_ids)):
+        for cage in range(cages):
+            shared = random.normal(0, cage_effect_sd, 2)
+            for mouse in range(per_cage):
+                subject_id = f"{arm}-{cage}-{mouse}"
+                ids.append(subject_id)
+                clusters[subject_id] = f"{arm}-cage-{cage}"
+                subjects.append(Subject(subject_id=subject_id, cohort=arm))
+                baseline = random.normal(0, 1, 2)
+                follow_up = baseline + shared + random.normal(0, 0.5, 2)
+                for timestamp, values in (
+                    (START, baseline),
+                    (START + timedelta(days=90), follow_up),
+                ):
+                    for feature, value in zip(FEATURES, values, strict=True):
+                        observations.append(
+                            Observation(
+                                subject_id=subject_id,
+                                timestamp=timestamp,
+                                modality=Modality.CLINICAL,
+                                feature=feature.feature,
+                                value=float(value),
+                                unit="score",
+                            )
+                        )
+    return (
+        Study(study_id="caged", subjects=tuple(subjects), observations=tuple(observations)),
+        tuple(treated_ids),
+        tuple(control_ids),
+        clusters,
+    )
+
+
+def test_cluster_randomized_inference_is_recorded_and_widens_intervals() -> None:
+    study, treated_ids, control_ids, clusters = caged_study(cage_effect_sd=1.0)
+    evaluator = RandomizedTreatmentEffectEvaluator(config())
+    arguments = {
+        "baseline": BASELINE,
+        "follow_ups": (MONTH_3,),
+        "treated_subject_ids": treated_ids,
+        "control_subject_ids": control_ids,
+    }
+    animal = evaluator.evaluate(study, **arguments)  # type: ignore[arg-type]
+    caged = evaluator.evaluate(
+        study,
+        randomization_clusters=clusters,
+        **arguments,  # type: ignore[arg-type]
+    )
+    visit = caged.visit_effects[0]
+    assert (visit.treated_clusters, visit.control_clusters) == (6, 6)
+    assert animal.visit_effects[0].treated_clusters is None
+    for clustered, independent in zip(visit.effects, animal.visit_effects[0].effects, strict=True):
+        assert clustered.difference_in_differences == pytest.approx(
+            independent.difference_in_differences
+        )
+        assert clustered.standard_error is not None
+        assert independent.standard_error is not None
+        # With a strong shared cage effect, cage-level SEs must be larger.
+        assert clustered.standard_error > 1.3 * independent.standard_error
+    provenance = caged.inference_provenance
+    assert provenance is not None
+    assert provenance.randomization_clusters == tuple(sorted(clusters.items()))
+    assert provenance.permutation_method.startswith("cluster-label permutation")
+    assert provenance.bootstrap_method.startswith("within-group cluster bootstrap")
+    # Cage-mates share a cross-validation fold.
+    folds: dict[str, set[int]] = {}
+    for score in caged.subject_scores:
+        folds.setdefault(clusters[score.subject_id], set()).add(score.fold)
+    assert all(len(values) == 1 for values in folds.values())
+    restored = TreatmentEffectReport.model_validate(caged.model_dump(mode="python"))
+    assert restored == caged
+
+
+def test_cluster_interval_uses_cluster_degrees_of_freedom() -> None:
+    study, treated_ids, control_ids, clusters = caged_study(cage_effect_sd=0.5)
+    report = RandomizedTreatmentEffectEvaluator(
+        config().model_copy(update={"bootstrap_samples": 5_000})
+    ).evaluate(
+        study,
+        baseline=BASELINE,
+        follow_ups=(MONTH_3,),
+        treated_subject_ids=treated_ids,
+        control_subject_ids=control_ids,
+        randomization_clusters=clusters,
+    )
+    for effect in report.visit_effects[0].effects:
+        assert effect.standard_error is not None
+        ratio = (effect.confidence_interval_high - effect.confidence_interval_low) / (
+            2 * effect.standard_error
+        )
+        # 6 cages per arm: Welch df lies between 5 and 10, not near the 46 animal df.
+        assert student_t.ppf(0.975, 10) - 1e-9 <= ratio <= student_t.ppf(0.975, 5) + 1e-9
+
+
+def test_cluster_permutation_is_calibrated_under_cage_exchangeability() -> None:
+    settings = config().model_copy(update={"permutations": 99, "bootstrap_samples": 99})
+    evaluator = RandomizedTreatmentEffectEvaluator(settings)
+    rejections = 0
+    replicates = 300
+    for replicate in range(replicates):
+        random = np.random.default_rng(replicate)
+        treated: dict[str, np.ndarray] = {}
+        controls: dict[str, np.ndarray] = {}
+        clusters: dict[str, str] = {}
+        for arm, target in (("t", treated), ("c", controls)):
+            for cage in range(6):
+                shared = random.normal(0, 1.0, 2)
+                for mouse in range(4):
+                    subject_id = f"{arm}{cage}{mouse}"
+                    clusters[subject_id] = f"{arm}{cage}"
+                    target[subject_id] = shared + random.normal(0, 0.5, 2)
+        effect = evaluator._clustered_visit_effect(
+            treated,
+            controls,
+            follow_up_visit_id="f",
+            random=np.random.default_rng(10_000 + replicate),
+            strata={},
+            clusters=clusters,
+        )
+        rejections += effect.permutation_p_value <= 0.05
+    # Exact test: expected 15 of 300; animal-level permutation rejects far more often here.
+    assert rejections <= 27
+
+
+def test_cluster_inputs_are_validated() -> None:
+    study, treated_ids, control_ids, clusters = caged_study(cage_effect_sd=0.5)
+    evaluator = RandomizedTreatmentEffectEvaluator(config())
+    arguments = {
+        "baseline": BASELINE,
+        "follow_ups": (MONTH_3,),
+        "treated_subject_ids": treated_ids,
+        "control_subject_ids": control_ids,
+    }
+    mixed = dict(clusters)
+    mixed[treated_ids[0]] = clusters[control_ids[0]]
+    with pytest.raises(ValueError, match="one arm"):
+        evaluator.evaluate(study, randomization_clusters=mixed, **arguments)  # type: ignore[arg-type]
+    incomplete = dict(clusters)
+    incomplete.pop(treated_ids[0])
+    with pytest.raises(ValueError, match="cover exactly"):
+        evaluator.evaluate(study, randomization_clusters=incomplete, **arguments)  # type: ignore[arg-type]
+    few = {
+        subject_id: ("treated-big" if subject_id in treated_ids else clusters[subject_id])
+        for subject_id in clusters
+    }
+    with pytest.raises(ValueError, match="two clusters per arm"):
+        evaluator.evaluate(study, randomization_clusters=few, **arguments)  # type: ignore[arg-type]
+    strata = {subject_id: f"s{index % 2}" for index, subject_id in enumerate(clusters)}
+    with pytest.raises(ValueError, match="more than one randomization stratum"):
+        evaluator.evaluate(
+            study,
+            randomization_clusters=clusters,
+            randomization_strata=strata,
+            **arguments,  # type: ignore[arg-type]
+        )
+    coarse = {
+        subject_id: (
+            clusters[subject_id]
+            if subject_id in treated_ids
+            else f"control-cage-{int(clusters[subject_id][-1]) % 3}"
+        )
+        for subject_id in clusters
+    }
+    with pytest.raises(ValueError, match="as many control clusters as folds"):
+        evaluator.evaluate(study, randomization_clusters=coarse, **arguments)  # type: ignore[arg-type]
