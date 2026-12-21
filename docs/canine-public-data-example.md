@@ -44,5 +44,5 @@ models. It cannot estimate rapamycin efficacy or establish rejuvenation.
 
 The published six-month canine rapamycin trial is relevant context, but its article
 does not expose the complete individual-level clinical dataset as a machine-readable
-public download. RejuvenationKit should not reconstruct individual dogs from group
+public download. RejuvenateKit should not reconstruct individual dogs from group
 means or figures.

@@ -5,7 +5,7 @@ from hashlib import sha256
 
 import pandas as pd
 
-from rejuvenationkit.genomics import (
+from rejuvenatekit.genomics import (
     DirectionalRankedSetRequest,
     EvidenceChannelColumn,
     FeatureCollection,
@@ -22,7 +22,7 @@ from rejuvenationkit.genomics import (
     run_directional_ranked_set_analysis,
     run_overrepresentation,
 )
-from rejuvenationkit.genomics.enrichment import OverrepresentationRequest
+from rejuvenatekit.genomics.enrichment import OverrepresentationRequest
 
 RETRIEVED_AT = datetime(2026, 8, 15, tzinfo=UTC)
 
@@ -164,7 +164,7 @@ def functional_context() -> None:
         resource_release="fixture-v1",
         retrieved_at=RETRIEVED_AT,
         response_sha256=_archived_csv_sha256(ranking_frame),
-        source_uri="https://example.org/rejuvenationkit/synthetic-ranked-protein-fixture.csv",
+        source_uri="https://example.org/rejuvenatekit/synthetic-ranked-protein-fixture.csv",
     )
     ranked_universe = FeatureCollection(
         collection_id="prespecified-ranked-proteins",

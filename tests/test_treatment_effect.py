@@ -7,14 +7,14 @@ import pytest
 from pydantic import ValidationError
 from scipy.stats import t as student_t
 
-from rejuvenationkit.combinations import AssignmentMechanism
-from rejuvenationkit.longitudinal import (
+from rejuvenatekit.combinations import AssignmentMechanism
+from rejuvenatekit.longitudinal import (
     LongitudinalAlignmentError,
     LongitudinalExclusionReason,
 )
-from rejuvenationkit.qc import ExpectedVisit, VisitFeature
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
-from rejuvenationkit.treatment_effect import (
+from rejuvenatekit.qc import ExpectedVisit, VisitFeature
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.treatment_effect import (
     CrossValidatedSubjectScore,
     FeatureTreatmentEffect,
     RandomizedTreatmentEffectEvaluator,

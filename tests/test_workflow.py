@@ -9,11 +9,11 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.audit import Phase1AuditConfig
-from rejuvenationkit.bridges import TimedEvidenceBatch, TimedEvidenceMeasurement
-from rejuvenationkit.combinations import AssignmentMechanism, FactorialCombinationConfig
-from rejuvenationkit.endpoints import SubjectEndpoint, SubjectEndpointBatch, study_artifact_hash
-from rejuvenationkit.evidence import (
+from rejuvenatekit.audit import Phase1AuditConfig
+from rejuvenatekit.bridges import TimedEvidenceBatch, TimedEvidenceMeasurement
+from rejuvenatekit.combinations import AssignmentMechanism, FactorialCombinationConfig
+from rejuvenatekit.endpoints import SubjectEndpoint, SubjectEndpointBatch, study_artifact_hash
+from rejuvenatekit.evidence import (
     CalibrationReference,
     CalibrationValidationStatus,
     EffectDirection,
@@ -22,10 +22,10 @@ from rejuvenationkit.evidence import (
     EvidenceEstimate,
     EvidenceFusionConfig,
 )
-from rejuvenationkit.qc import ExpectedVisit, FeatureRule, QCConfig, VisitFeature
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
-from rejuvenationkit.state import LinearGaussianStateConfig, StateChannel
-from rejuvenationkit.workflow import (
+from rejuvenatekit.qc import ExpectedVisit, FeatureRule, QCConfig, VisitFeature
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.state import LinearGaussianStateConfig, StateChannel
+from rejuvenatekit.workflow import (
     Phase1WorkflowConfig,
     Phase2FusionInput,
     Phase2WorkflowConfig,

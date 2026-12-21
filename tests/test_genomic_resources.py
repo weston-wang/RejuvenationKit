@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.genomics.resources import (
+from rejuvenatekit.genomics.resources import (
     FeatureCollection,
     FeatureDomain,
     QueryProvenance,
@@ -13,7 +13,7 @@ from rejuvenationkit.genomics.resources import (
     build_query_hash,
     canonical_sha256,
 )
-from rejuvenationkit.genomics.schemas import FeatureNamespace, GenomicFeatureType
+from rejuvenatekit.genomics.schemas import FeatureNamespace, GenomicFeatureType
 
 
 def domain(**updates: object) -> FeatureDomain:

@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.qc import (
+from rejuvenatekit.qc import (
     BaselineLongitudinalQC,
     ExpectedVisit,
     ExperimentalFactor,
@@ -13,7 +13,7 @@ from rejuvenationkit.qc import (
     Severity,
     VisitFeature,
 )
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
 

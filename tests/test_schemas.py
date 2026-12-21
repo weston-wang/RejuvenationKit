@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject, study_artifact_hash
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject, study_artifact_hash
 
 
 def observation(subject_id: str = "s1") -> Observation:

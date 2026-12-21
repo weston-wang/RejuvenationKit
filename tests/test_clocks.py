@@ -7,13 +7,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from rejuvenationkit.clocks import (
+from rejuvenatekit.clocks import (
     age_acceleration,
     clock_observations,
     clock_table_from_biolearn,
     clock_table_from_pyaging,
 )
-from rejuvenationkit.schemas import Modality
+from rejuvenatekit.schemas import Modality
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
 

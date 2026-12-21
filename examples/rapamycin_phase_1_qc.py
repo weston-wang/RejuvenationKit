@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
-from rejuvenationkit import (
+from rejuvenatekit import (
     BaselineLongitudinalQC,
     ExpectedVisit,
     Modality,

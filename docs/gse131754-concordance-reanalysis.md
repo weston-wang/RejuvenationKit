@@ -45,7 +45,7 @@ large.
 
 ## Estimator
 
-`rejuvenationkit.genomics.concordance.intervention_concordance` reports three things for each
+`rejuvenatekit.genomics.concordance.intervention_concordance` reports three things for each
 pair.
 
 1. **Naive correlation:** the Pearson correlation of the two fold-change vectors.

@@ -7,7 +7,7 @@ visual reporting, then writes a consistent artifact bundle.
 ```python
 from pathlib import Path
 
-from rejuvenationkit import Phase1AuditConfig, run_phase1_audit
+from rejuvenatekit import Phase1AuditConfig, run_phase1_audit
 
 report = run_phase1_audit(
     study,
@@ -52,7 +52,7 @@ Add a `TreatmentAuditPlan` to run the leakage-safe Phase 1 randomized evaluator 
 already defined in the audit QC configuration:
 
 ```python
-from rejuvenationkit import TreatmentAuditPlan
+from rejuvenatekit import TreatmentAuditPlan
 
 plan = TreatmentAuditPlan(
     config=treatment_effect_config,
@@ -92,7 +92,7 @@ external canine data.
 
 ## Reproducibility and interpretation
 
-The JSON report contains the report-schema version, RejuvenationKit version, complete audit
+The JSON report contains the report-schema version, RejuvenateKit version, complete audit
 configuration, study metadata, and a canonical SHA-256 fingerprint of the validated input model.
 The separate manifest records the versions plus byte sizes and SHA-256 digests for every other
 artifact. The input fingerprint detects changes to logical subject content, observations, or

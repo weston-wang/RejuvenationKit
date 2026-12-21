@@ -153,7 +153,7 @@ necessary for interpretation.
 ## Minimal workflow
 
 ```python
-from rejuvenationkit.state import (
+from rejuvenatekit.state import (
     LinearGaussianStateConfig,
     LinearGaussianStateEstimator,
     StateChannel,

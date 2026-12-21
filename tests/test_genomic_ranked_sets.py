@@ -3,12 +3,12 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.genomics.enrichment import (
+from rejuvenatekit.genomics.enrichment import (
     FunctionalGeneSet,
     GeneSetCollection,
     MultipleTestingMethod,
 )
-from rejuvenationkit.genomics.ranked_sets import (
+from rejuvenatekit.genomics.ranked_sets import (
     DirectionalRankedSetRequest,
     DirectionalRankedSetResult,
     RankedFeature,
@@ -18,12 +18,12 @@ from rejuvenationkit.genomics.ranked_sets import (
     build_ranked_feature_universe,
     run_directional_ranked_set_analysis,
 )
-from rejuvenationkit.genomics.resources import (
+from rejuvenatekit.genomics.resources import (
     FeatureCollection,
     FeatureDomain,
     ResourceSnapshot,
 )
-from rejuvenationkit.genomics.schemas import FeatureNamespace, GenomicFeatureType
+from rejuvenatekit.genomics.schemas import FeatureNamespace, GenomicFeatureType
 
 
 def _domain(**updates: object) -> FeatureDomain:

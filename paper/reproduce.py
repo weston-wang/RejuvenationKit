@@ -1,4 +1,4 @@
-"""Regenerate every table in the RejuvenationKit methods note.
+"""Regenerate every table in the RejuvenateKit methods note.
 
 Usage::
 
@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from rejuvenationkit import (
+from rejuvenatekit import (
     FusionConfig,
     Modality,
     ModalityEstimate,
@@ -28,9 +28,9 @@ from rejuvenationkit import (
     age_acceleration,
     simulate_trial_level_precision,
 )
-from rejuvenationkit._small_sample import variance_corrected, welch_critical_values
-from rejuvenationkit.detection import _leave_one_out_scores, _regularized_covariance
-from rejuvenationkit.genomics.concordance import InterventionContrast, intervention_concordance
+from rejuvenatekit._small_sample import variance_corrected, welch_critical_values
+from rejuvenatekit.detection import _leave_one_out_scores, _regularized_covariance
+from rejuvenatekit.genomics.concordance import InterventionContrast, intervention_concordance
 
 
 def detector_calibration(replicates: int) -> pd.DataFrame:
@@ -315,14 +315,14 @@ def surrogate_precision(replicates: int) -> pd.DataFrame:
 
 def public_reanalysis(path: Path, permutations: int) -> pd.DataFrame:
     """Table 7: GSE131754 cross-intervention concordance (downloads if absent)."""
-    from rejuvenationkit.datasets import (
+    from rejuvenatekit.datasets import (
         INTERVENTION_CONTROLS,
         download_counts,
         filtered_log2_cpm,
         intervention_sample_table,
         read_counts,
     )
-    from rejuvenationkit.genomics.concordance import StrataPolicy, concordance_family
+    from rejuvenatekit.genomics.concordance import StrataPolicy, concordance_family
 
     values = filtered_log2_cpm(read_counts(download_counts(path)))
     family = concordance_family(

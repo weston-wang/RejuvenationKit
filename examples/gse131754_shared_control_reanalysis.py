@@ -8,7 +8,7 @@ control's noise, so they correlate even when the interventions' true effects are
 unrelated.
 
 This script contrasts the naive correlation of fold-change vectors with the
-shared-control-corrected estimate from ``rejuvenationkit.genomics.concordance``,
+shared-control-corrected estimate from ``rejuvenatekit.genomics.concordance``,
 a disjoint-control cross-check, and a Holm-adjusted within-stratum permutation
 test. It is a methods demonstration on one public dataset. It does not reproduce
 the source publication's multi-dataset signature pipeline and makes no claim
@@ -22,14 +22,14 @@ from pathlib import Path
 
 import pandas as pd
 
-from rejuvenationkit.datasets import (
+from rejuvenatekit.datasets import (
     INTERVENTION_CONTROLS,
     download_counts,
     filtered_log2_cpm,
     intervention_sample_table,
     read_counts,
 )
-from rejuvenationkit.genomics.concordance import (
+from rejuvenatekit.genomics.concordance import (
     InterventionContrast,
     StrataPolicy,
     concordance_family,

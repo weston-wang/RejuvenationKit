@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from rejuvenationkit import (
+from rejuvenatekit import (
     BaselineLongitudinalQC,
     ExpectedVisit,
     FeatureRule,
@@ -21,7 +21,7 @@ from rejuvenationkit import (
     StudyProfiler,
     VisitFeature,
 )
-from rejuvenationkit.datasets.gse131754 import (
+from rejuvenatekit.datasets.gse131754 import (
     GSE131754_URL,
     build_study,
     descriptive_log2_fold_changes,
@@ -29,7 +29,7 @@ from rejuvenationkit.datasets.gse131754 import (
     read_counts,
     select_rapamycin_and_controls,
 )
-from rejuvenationkit.schemas import Subject
+from rejuvenatekit.schemas import Subject
 
 
 def analysis_manifest(study_subjects: tuple[Subject, ...]) -> pd.DataFrame:

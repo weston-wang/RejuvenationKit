@@ -11,8 +11,8 @@ from datetime import UTC, datetime, timedelta
 
 import numpy as np
 
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
-from rejuvenationkit.state import (
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.state import (
     LinearGaussianStateConfig,
     LinearGaussianStateEstimator,
     StateChannel,

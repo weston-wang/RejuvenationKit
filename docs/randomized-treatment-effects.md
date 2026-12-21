@@ -62,7 +62,7 @@ Consequently, no animal contributes to the nuisance model used to score that ani
 in-sample control score is used as the empirical null.
 
 ```python
-from rejuvenationkit import (
+from rejuvenatekit import (
     AssignmentMechanism,
     RandomizedTreatmentEffectEvaluator,
     TreatmentEffectConfig,

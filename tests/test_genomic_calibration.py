@@ -5,9 +5,9 @@ import numpy.typing as npt
 import pytest
 from scipy import sparse
 
-from rejuvenationkit import EffectDirection, Modality
-from rejuvenationkit.evidence import CalibrationValidationStatus
-from rejuvenationkit.genomics import (
+from rejuvenatekit import EffectDirection, Modality
+from rejuvenatekit.evidence import CalibrationValidationStatus
+from rejuvenatekit.genomics import (
     FeatureNamespace,
     GenomicFeature,
     GenomicFeatureType,

@@ -11,7 +11,7 @@ import hashlib
 from datetime import timedelta
 from pathlib import Path
 
-from rejuvenationkit import (
+from rejuvenatekit import (
     BaselineLongitudinalQC,
     ChangeDetectionConfig,
     ExpectedVisit,
@@ -22,7 +22,7 @@ from rejuvenationkit import (
     StudyProfiler,
     VisitFeature,
 )
-from rejuvenationkit.datasets.dog_aging_project import (
+from rejuvenatekit.datasets.dog_aging_project import (
     DAP_ARCHIVE_URL,
     build_study,
     download_archive,

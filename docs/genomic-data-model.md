@@ -56,7 +56,7 @@ The base installation uses SciPy CSR matrices. Optional extras add established f
 tools:
 
 ```bash
-python -m pip install "rejuvenationkit[genomics,hts]"
+python -m pip install "rejuvenatekit[genomics,hts]"
 ```
 
 - `from_anndata(...)` uses an AnnData-like structural interface and does not require AnnData at
@@ -77,7 +77,7 @@ python -m pip install "rejuvenationkit[genomics,hts]"
   IDs, and STRING preferred symbols are distinct namespaces; legacy ambiguous `HGNC` and `STRING`
   values remain readable only for early-alpha artifact compatibility.
 
-RejuvenationKit does not replace base calling, read alignment, variant normalization, DESeq2,
+RejuvenateKit does not replace base calling, read alignment, variant normalization, DESeq2,
 edgeR, limma, or array preprocessing. It validates their curated outputs and constructs auditable
 evidence for cross-assay decisions.
 

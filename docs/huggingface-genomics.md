@@ -6,7 +6,7 @@ age, treatment response, pathogenicity, or evidence that rejuvenation occurred.
 Install model support separately:
 
 ```bash
-python -m pip install "rejuvenationkit[genome-hf]"
+python -m pip install "rejuvenatekit[genome-hf]"
 ```
 
 `HFGenomeEmbedder` requires:
@@ -46,7 +46,7 @@ model class:
   also uses custom code; and
 - large/gated models are inappropriate for ordinary CI.
 
-RejuvenationKit ordinary tests inject a fake backend and never download weights. Production
+RejuvenateKit ordinary tests inject a fake backend and never download weights. Production
 deployments should verify model-card terms, pin an immutable revision, cache approved artifacts,
 and run a separate opt-in smoke test.
 

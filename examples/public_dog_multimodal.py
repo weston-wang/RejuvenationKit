@@ -12,14 +12,14 @@ import hashlib
 from datetime import timedelta
 from pathlib import Path
 
-from rejuvenationkit import (
+from rejuvenatekit import (
     ChangeDetectionConfig,
     ExpectedVisit,
     Modality,
     MultivariateChangeDetector,
     VisitFeature,
 )
-from rejuvenationkit.datasets.dog_aging_project import (
+from rejuvenatekit.datasets.dog_aging_project import (
     DAP_ARCHIVE_URL,
     build_multimodal_study,
     download_archive,
@@ -159,7 +159,7 @@ def main() -> None:
             encoding="utf-8",
         )
         if args.plots:
-            from rejuvenationkit.visualization import save_detection_figures
+            from rejuvenatekit.visualization import save_detection_figures
 
             paths = save_detection_figures(
                 report,

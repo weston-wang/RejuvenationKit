@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.combinations import (
+from rejuvenatekit.combinations import (
     AssignmentMechanism,
     CovarianceEstimator,
     EndpointWeighting,
@@ -22,14 +22,14 @@ from rejuvenationkit.combinations import (
     balanced_factorial_allocation,
     recommend_two_by_two_design,
 )
-from rejuvenationkit.endpoints import (
+from rejuvenatekit.endpoints import (
     EndpointExclusion,
     SubjectEndpoint,
     SubjectEndpointBatch,
     study_artifact_hash,
 )
-from rejuvenationkit.evidence import EffectDirection, Estimand
-from rejuvenationkit.schemas import Study, Subject
+from rejuvenatekit.evidence import EffectDirection, Estimand
+from rejuvenatekit.schemas import Study, Subject
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
 ESTIMAND = Estimand(

@@ -1,6 +1,6 @@
 # Four-phase workflow orchestration
 
-`rejuvenationkit.workflow` runs a validated Phase 1 audit and, when configured, the Phase 2
+`rejuvenatekit.workflow` runs a validated Phase 1 audit and, when configured, the Phase 2
 fusion, Phase 3 state estimator, and Phase 4 factorial analysis behind one fail-closed QC gate.
 It publishes a machine-readable report with exact input, configuration, covariance, calibration,
 endpoint, and result identities.
@@ -38,7 +38,7 @@ flowchart LR
 ```
 
 Phases 2–4 are separately configured branches after the common Phase 1 gate. Their phase numbers
-describe the RejuvenationKit roadmap; the workflow does not pretend that the output of each phase
+describe the RejuvenateKit roadmap; the workflow does not pretend that the output of each phase
 is automatically a scientifically valid input to the next phase.
 
 | Phase | Required caller input | Main output | Boundary enforced by the runner |
@@ -61,7 +61,7 @@ An exploratory run can cross that gate only by serializing the override in the P
 configuration:
 
 ```python
-from rejuvenationkit.audit import Phase1AuditConfig
+from rejuvenatekit.audit import Phase1AuditConfig
 
 audit_config = Phase1AuditConfig(
     qc=qc_config,
@@ -111,7 +111,7 @@ its typed input, or an input without its configuration, is rejected during model
 ```python
 from pathlib import Path
 
-from rejuvenationkit.workflow import (
+from rejuvenatekit.workflow import (
     RejuvenationWorkflowConfig,
     RejuvenationWorkflowInputs,
     RejuvenationWorkflowRequest,

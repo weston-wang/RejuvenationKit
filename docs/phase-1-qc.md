@@ -38,7 +38,7 @@ treatment, time, and cohort is screened separately using Cramér's V.
 ```python
 from datetime import UTC, datetime, timedelta
 
-from rejuvenationkit import (
+from rejuvenatekit import (
     BaselineLongitudinalQC,
     ExpectedVisit,
     FeatureRule,
@@ -268,7 +268,7 @@ legacy batch factor.
 Custom factors can be configured explicitly:
 
 ```python
-from rejuvenationkit import ExperimentalFactor, QCConfig
+from rejuvenatekit import ExperimentalFactor, QCConfig
 
 config = QCConfig(
     experimental_factors=(

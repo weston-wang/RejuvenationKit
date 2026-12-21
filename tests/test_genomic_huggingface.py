@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-import rejuvenationkit.genomics.huggingface as huggingface_module
-from rejuvenationkit.genomics import (
+import rejuvenatekit.genomics.huggingface as huggingface_module
+from rejuvenatekit.genomics import (
     EmbeddingBatch,
     EmbeddingProvenance,
     HFGenomeEmbedder,
@@ -288,5 +288,5 @@ def test_default_backend_reports_actionable_missing_extra(monkeypatch: pytest.Mo
     monkeypatch.setattr(huggingface_module, "import_module", missing_import)
     embedder = HFGenomeEmbedder(config())
 
-    with pytest.raises(ImportError, match=r"rejuvenationkit\[genome-hf\]"):
+    with pytest.raises(ImportError, match=r"rejuvenatekit\[genome-hf\]"):
         embedder.embed((SequenceWindow(sequence_id="one", sequence="AAAA"),))

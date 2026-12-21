@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import numpy as np
 
-from rejuvenationkit import (
+from rejuvenatekit import (
     AssignmentMechanism,
     ExpectedVisit,
     Modality,

@@ -3,13 +3,13 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "rejuvenationkit"
+name = "rejuvenatekit"
 version = "0.4.0a1"
 description = "Engineering-grade auditing and analysis for longitudinal rejuvenation studies."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
-authors = [{ name = "RejuvenationKit contributors" }]
+authors = [{ name = "RejuvenateKit contributors" }]
 keywords = ["aging", "longevity", "biomarkers", "bioinformatics", "state-estimation"]
 classifiers = [
   "Development Status :: 3 - Alpha",
@@ -73,10 +73,10 @@ Releases = "https://github.com/weston-wang/RejuvenationKit/releases"
 Source = "https://github.com/weston-wang/RejuvenationKit"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/rejuvenationkit"]
+packages = ["src/rejuvenatekit"]
 
 [tool.pytest.ini_options]
-addopts = "--strict-markers --strict-config --cov=rejuvenationkit --cov-report=term-missing"
+addopts = "--strict-markers --strict-config --cov=rejuvenatekit --cov-report=term-missing"
 testpaths = ["tests"]
 
 [tool.coverage.run]
@@ -101,7 +101,7 @@ ignore = ["D203", "D213"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
-packages = ["rejuvenationkit"]
+packages = ["rejuvenatekit"]
 
 [[tool.mypy.overrides]]
 module = ["scipy", "scipy.*"]

@@ -1,11 +1,11 @@
-# RejuvenationKit
+# RejuvenateKit
 
 [![CI](https://github.com/weston-wang/RejuvenationKit/actions/workflows/ci.yml/badge.svg)](https://github.com/weston-wang/RejuvenationKit/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/rejuvenationkit.svg)](https://pypi.org/project/rejuvenationkit/)
+[![PyPI](https://img.shields.io/pypi/v/rejuvenatekit.svg)](https://pypi.org/project/rejuvenatekit/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.11–3.13-blue.svg)](pyproject.toml)
 
-RejuvenationKit is a typed Python toolkit for auditing and analyzing longitudinal preclinical
+RejuvenateKit is a typed Python toolkit for auditing and analyzing longitudinal preclinical
 rejuvenation studies. It sits above established assay-specific pipelines and helps research teams
 answer:
 
@@ -29,7 +29,7 @@ recommendations.
 
 ## Who this is for
 
-RejuvenationKit is designed for:
+RejuvenateKit is designed for:
 
 - preclinical gene-therapy and longevity teams comparing constructs, doses, or vector lots;
 - canine-aging and veterinary-trial researchers with repeated visits and heterogeneous endpoints;
@@ -162,23 +162,23 @@ commit used for any research result:
 
 ```bash
 git clone https://github.com/weston-wang/RejuvenationKit.git
-cd RejuvenationKit
+cd RejuvenateKit
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[visualization]"
 ```
 
 After a version is available on PyPI, replace the last command with a version-pinned install such
-as `python -m pip install "rejuvenationkit[visualization]==<version>"`.
+as `python -m pip install "rejuvenatekit[visualization]==<version>"`.
 
 For genome-scale matrices, target calibration, VCF/BCF, and optional sequence models:
 
 ```bash
-python -m pip install "rejuvenationkit[genomics,hts]"
+python -m pip install "rejuvenatekit[genomics,hts]"
 # For bounded-memory Parquet imports of large archived tables:
-python -m pip install "rejuvenationkit[arrow]"
+python -m pip install "rejuvenatekit[arrow]"
 # Large model dependencies are deliberately separate:
-python -m pip install "rejuvenationkit[genome-hf]"
+python -m pip install "rejuvenatekit[genome-hf]"
 ```
 
 Reproducible source-SHA installation and release steps are described in
@@ -187,7 +187,7 @@ Reproducible source-SHA installation and release steps are described in
 ```python
 from datetime import datetime, timezone
 
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
 
 study = Study(
     study_id="demo",
@@ -300,7 +300,7 @@ include a synthetic or public-data validation case. See [CONTRIBUTING.md](CONTRI
 
 ## Scope boundaries
 
-RejuvenationKit will not replace base calling, alignment, differential-expression software,
+RejuvenateKit will not replace base calling, alignment, differential-expression software,
 clinical judgment, or regulatory validation. It is designed as a transparent decision layer over
 curated assay outputs. No therapy recommendations are produced.
 
@@ -310,6 +310,6 @@ Apache License 2.0. See [LICENSE](LICENSE).
 
 ## Citation
 
-If RejuvenationKit contributes to research, cite the archived software release used in the
+If RejuvenateKit contributes to research, cite the archived software release used in the
 analysis. Citation metadata are available in [CITATION.cff](CITATION.cff); a DOI will be added
 after Zenodo archives the release.

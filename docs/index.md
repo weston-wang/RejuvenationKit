@@ -1,6 +1,6 @@
-# RejuvenationKit
+# RejuvenateKit
 
-RejuvenationKit provides typed, composable tools for quality control, analysis-readiness
+RejuvenateKit provides typed, composable tools for quality control, analysis-readiness
 profiling, DSP change detection, randomized longitudinal inference, multimodal evidence fusion,
 latent-state estimation, and factorial combination analysis.
 

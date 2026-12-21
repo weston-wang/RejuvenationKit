@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 from scipy import sparse
 
-from rejuvenationkit.genomics import (
+from rejuvenatekit.genomics import (
     FeatureNamespace,
     GenomicFeature,
     GenomicFeatureType,

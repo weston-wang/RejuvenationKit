@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.fusion import (
+from rejuvenatekit.fusion import (
     FusionConfig,
     FusionModel,
     MissingModalityPolicy,
@@ -14,7 +14,7 @@ from rejuvenationkit.fusion import (
     PrecisionWeightedFusion,
     RandomEffectsInterval,
 )
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
 
 
 def estimate(modality: Modality, value: float, error: float = 1.0) -> ModalityEstimate:

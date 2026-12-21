@@ -1,18 +1,18 @@
 # Using biolearn and pyaging clocks
 
-RejuvenationKit does not reimplement aging clocks. Two maintained libraries already compute
+RejuvenateKit does not reimplement aging clocks. Two maintained libraries already compute
 dozens of published clocks:
 
 - [`biolearn`](https://github.com/bio-learn/biolearn), from the Biomarkers of Aging Consortium;
 - [`pyaging`](https://github.com/rsinghlab/pyaging).
 
-`rejuvenationkit.clocks` takes their outputs and adds what they do not provide:
+`rejuvenatekit.clocks` takes their outputs and adds what they do not provide:
 
 1. typed, provenance-carrying observations that flow into Phase 1 QC, randomized treatment
    effects, Phase 3 state estimation and [surrogate validation](surrogate-validation.md); and
 2. a leakage-safe definition of age acceleration.
 
-Neither library is a RejuvenationKit dependency. Install the one you use separately, for example
+Neither library is a RejuvenateKit dependency. Install the one you use separately, for example
 `pip install biolearn` (it also needs `torch`, `seaborn` and `lifelines` at import time).
 
 ## From biolearn
@@ -20,7 +20,7 @@ Neither library is a RejuvenationKit dependency. Install the one you use separat
 ```python
 from biolearn.data_library import GeoData
 from biolearn.model_gallery import ModelGallery
-from rejuvenationkit.clocks import clock_observations, clock_table_from_biolearn
+from rejuvenatekit.clocks import clock_observations, clock_table_from_biolearn
 
 geo = GeoData(metadata, methylation_betas)  # samples as columns
 gallery = ModelGallery()
@@ -43,7 +43,7 @@ this path when biolearn and torch are installed.
 
 ```python
 import pyaging as pya
-from rejuvenationkit.clocks import clock_table_from_pyaging
+from rejuvenatekit.clocks import clock_table_from_pyaging
 
 pya.pred.predict_age(adata, ["Horvath2013", "DunedinPACE"])
 table = clock_table_from_pyaging(adata, ["Horvath2013", "DunedinPACE"])

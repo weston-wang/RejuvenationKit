@@ -6,24 +6,24 @@ from hashlib import sha256
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.bridges import (
+from rejuvenatekit.bridges import (
     StateEndpointConfig,
     TimedEvidenceBatch,
     TimedEvidenceMeasurement,
     state_report_to_endpoints,
     study_feature_endpoints,
 )
-from rejuvenationkit.evidence import (
+from rejuvenatekit.evidence import (
     CalibrationReference,
     CalibrationValidationStatus,
     EffectDirection,
     Estimand,
     EvidenceEstimate,
 )
-from rejuvenationkit.longitudinal import LongitudinalChannel
-from rejuvenationkit.qc import ExpectedVisit, VisitFeature
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
-from rejuvenationkit.state import (
+from rejuvenatekit.longitudinal import LongitudinalChannel
+from rejuvenatekit.qc import ExpectedVisit, VisitFeature
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.state import (
     LinearGaussianStateConfig,
     LinearGaussianStateEstimator,
     StateChannel,

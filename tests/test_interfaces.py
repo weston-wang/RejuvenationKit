@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
-from rejuvenationkit.qc import QCFinding, QCReport, Severity
-from rejuvenationkit.state import StateEstimate
+from rejuvenatekit.qc import QCFinding, QCReport, Severity
+from rejuvenatekit.state import StateEstimate
 
 
 def test_qc_report_passes_without_errors() -> None:

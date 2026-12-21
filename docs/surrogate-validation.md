@@ -10,7 +10,7 @@ count, the property that matters is:
 Biomarkers are usually validated differently: they are shown to correlate with age or mortality
 across individuals. That does not establish the property above. A clock can track population
 mortality risk yet shift under an intervention for reasons unrelated to how that intervention
-changes risk. `rejuvenationkit.surrogates` implements the meta-analytic surrogate-evaluation
+changes risk. `rejuvenatekit.surrogates` implements the meta-analytic surrogate-evaluation
 framework, which tests the property directly.
 
 ## Units

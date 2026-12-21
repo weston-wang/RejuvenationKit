@@ -7,8 +7,8 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.genomics.resources import FeatureDomain, QueryProvenance, ResourceSnapshot
-from rejuvenationkit.genomics.schemas import (
+from rejuvenatekit.genomics.resources import FeatureDomain, QueryProvenance, ResourceSnapshot
+from rejuvenatekit.genomics.schemas import (
     FeatureNamespace,
     GenomicFeature,
     GenomicFeatureType,
@@ -17,7 +17,7 @@ from rejuvenationkit.genomics.schemas import (
     GenomicSample,
     MatrixScale,
 )
-from rejuvenationkit.genomics.variants import (
+from rejuvenatekit.genomics.variants import (
     VariantAnnotationBatch,
     VariantAnnotationJoin,
     VariantAnnotationRequest,

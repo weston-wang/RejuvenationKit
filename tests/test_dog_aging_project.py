@@ -9,8 +9,8 @@ from zipfile import ZipFile
 import pandas as pd
 import pytest
 
-import rejuvenationkit.datasets.dog_aging_project as dap
-from rejuvenationkit.datasets.dog_aging_project import (
+import rejuvenatekit.datasets.dog_aging_project as dap
+from rejuvenatekit.datasets.dog_aging_project import (
     DAP_CHEMISTRY_MEMBER,
     build_multimodal_study,
     build_study,

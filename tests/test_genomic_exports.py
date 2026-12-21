@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.genomics.exports import (
+from rejuvenatekit.genomics.exports import (
     ExportLicense,
     ExportLicensePolicy,
     ExportPageReceipt,
@@ -25,8 +25,8 @@ from rejuvenationkit.genomics.exports import (
     save_export_archive,
     single_response_pagination,
 )
-from rejuvenationkit.genomics.resources import FeatureDomain, canonical_sha256
-from rejuvenationkit.genomics.schemas import FeatureNamespace, GenomicFeatureType
+from rejuvenatekit.genomics.resources import FeatureDomain, canonical_sha256
+from rejuvenatekit.genomics.schemas import FeatureNamespace, GenomicFeatureType
 
 RAW = b"feature\tterm\nENSCAFG1\tGO:0006914\n"
 
@@ -264,7 +264,7 @@ def test_v1_archive_loads_only_through_the_current_byte_receipt_contract(tmp_pat
     envelope = build_go_export(RAW, **metadata())
     archive_path = tmp_path / "legacy-v1.rkexport"
     payload = {
-        "archive_format": "rejuvenationkit-provider-export/v1",
+        "archive_format": "rejuvenatekit-provider-export/v1",
         "envelope": envelope.model_dump(mode="json"),
         "envelope_hash": envelope.envelope_hash,
     }
@@ -300,7 +300,7 @@ def test_export_archive_rejects_manifest_hash_forgery(tmp_path: Path) -> None:
     envelope = build_go_export(RAW, **metadata())
     archive_path = tmp_path / "forged.rkexport"
     payload = {
-        "archive_format": "rejuvenationkit-provider-export/v1",
+        "archive_format": "rejuvenatekit-provider-export/v1",
         "envelope": envelope.model_dump(mode="json"),
         "envelope_hash": "0" * 64,
     }

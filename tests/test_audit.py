@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from rejuvenationkit.audit import (
+from rejuvenatekit.audit import (
     ChangeDetectionAuditPlan,
     Phase1AuditConfig,
     Phase1AuditReport,
@@ -16,12 +16,12 @@ from rejuvenationkit.audit import (
     TreatmentAuditPlan,
     run_phase1_audit,
 )
-from rejuvenationkit.combinations import AssignmentMechanism
-from rejuvenationkit.detection import ChangeDetectionConfig
-from rejuvenationkit.qc import ExpectedVisit, FeatureRule, QCConfig, VisitFeature
-from rejuvenationkit.schemas import Modality, Observation, Study, Subject
-from rejuvenationkit.sequential import SequentialDetectionConfig
-from rejuvenationkit.treatment_effect import TreatmentEffectConfig
+from rejuvenatekit.combinations import AssignmentMechanism
+from rejuvenatekit.detection import ChangeDetectionConfig
+from rejuvenatekit.qc import ExpectedVisit, FeatureRule, QCConfig, VisitFeature
+from rejuvenatekit.schemas import Modality, Observation, Study, Subject
+from rejuvenatekit.sequential import SequentialDetectionConfig
+from rejuvenatekit.treatment_effect import TreatmentEffectConfig
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
 FEATURES = (

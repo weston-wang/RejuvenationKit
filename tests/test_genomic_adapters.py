@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from rejuvenationkit.genomics import (
+from rejuvenatekit.genomics import (
     FeatureNamespace,
     GenomicFeature,
     GenomicFeatureType,

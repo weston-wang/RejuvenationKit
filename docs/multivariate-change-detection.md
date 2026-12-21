@@ -1,6 +1,6 @@
 # Multivariate longitudinal change detection
 
-`MultivariateChangeDetector` is the first DSP-oriented capability in RejuvenationKit. It asks
+`MultivariateChangeDetector` is the first DSP-oriented capability in RejuvenateKit. It asks
 whether a subject's *joint* change across correlated biomarkers is unusual relative to a
 reference population.
 

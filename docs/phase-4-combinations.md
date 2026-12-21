@@ -93,7 +93,7 @@ better, or simply an artifact of the chosen nonlinear scale. Call it synergy or 
 when a scientific definition, causal design, and scale-specific interpretation justify that claim.
 
 ```python
-from rejuvenationkit.combinations import (
+from rejuvenatekit.combinations import (
     AssignmentMechanism,
     CovarianceEstimator,
     EndpointWeighting,

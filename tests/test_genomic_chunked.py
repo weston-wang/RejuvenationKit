@@ -9,8 +9,8 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-import rejuvenationkit.genomics.chunked as chunked_module
-from rejuvenationkit.genomics.chunked import (
+import rejuvenatekit.genomics.chunked as chunked_module
+from rejuvenatekit.genomics.chunked import (
     ChunkedImportSpec,
     ChunkedStorageFormat,
     ChunkedTableKind,
@@ -26,8 +26,8 @@ from rejuvenationkit.genomics.chunked import (
     write_chunked_table,
     write_chunked_variants,
 )
-from rejuvenationkit.genomics.resources import FeatureDomain, QueryProvenance, ResourceSnapshot
-from rejuvenationkit.genomics.schemas import FeatureNamespace, GenomicFeatureType
+from rejuvenatekit.genomics.resources import FeatureDomain, QueryProvenance, ResourceSnapshot
+from rejuvenatekit.genomics.schemas import FeatureNamespace, GenomicFeatureType
 
 
 def domain() -> FeatureDomain:
@@ -308,7 +308,7 @@ def test_chunked_resume_rejects_predictable_staging_symlink(tmp_path: Path) -> N
     destination = tmp_path / "redirected"
     external = tmp_path / "attacker-controlled"
     external.mkdir()
-    stage = tmp_path / ".redirected.rejuvenationkit-staging"
+    stage = tmp_path / ".redirected.rejuvenatekit-staging"
     stage.symlink_to(external, target_is_directory=True)
 
     with pytest.raises(ValueError, match="staging directory must not be a symbolic link"):
@@ -338,10 +338,10 @@ def test_pyarrow_is_lazy_and_reports_the_required_optional_extra(
 
     monkeypatch.setattr(chunked_module.importlib, "import_module", fail_pyarrow)
     iterator = iter_parquet_chunks(tmp_path / "missing.parquet")
-    with pytest.raises(ImportError, match=r"rejuvenationkit\[arrow\]"):
+    with pytest.raises(ImportError, match=r"rejuvenatekit\[arrow\]"):
         next(iterator)
     parquet_spec = spec(storage_format=ChunkedStorageFormat.PARQUET)
-    with pytest.raises(ImportError, match=r"rejuvenationkit\[arrow\]"):
+    with pytest.raises(ImportError, match=r"rejuvenatekit\[arrow\]"):
         write_chunked_table((frame(),), tmp_path / "parquet", spec=parquet_spec)
 
 
