@@ -12,6 +12,7 @@ scipy, and are calibrated by simulation:
 - clock integration and age acceleration;
 - evidence fusion;
 - latent-state estimation;
+- lifespan comparisons by restricted mean survival time;
 - many-to-one (Dunnett) comparisons with shared-control allocation planning; and
 - data-quality checks.
 
@@ -26,9 +27,9 @@ These are ordered by how often they block a real preclinical aging analysis.
 1. **Clustered designs.** Mice share cages and litters; dogs share clinics. Treating them as
    independent overstates precision. This needs random-effect or cluster-robust variants of the
    treatment-effect and combination analyses, and cluster-aware design planning.
-2. **Survival and time-to-event endpoints.** Lifespan and healthspan studies end in survival
-   curves. This needs log-rank and Cox analyses for multi-arm and factorial designs, restricted
-   mean survival time, and power planning for them.
+2. **Survival planning and hazard models.** Restricted mean survival time, arm comparisons and
+   combination interactions are implemented. Still missing are power planning for lifespan studies
+   and Cox models for designs where hazard ratios are the prespecified estimand.
 3. **External validation.** Apply the package to at least one completed intervention study with
    the group that ran it, and publish the comparison with their original analysis, whatever it
    shows.

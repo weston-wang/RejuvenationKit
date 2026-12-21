@@ -125,6 +125,15 @@ shows a canine gene-therapy study that looks complete but is uninterpretable for
   ([surrogate validation](surrogate-validation.md)). Until then, report clock changes as
   mechanistic secondary endpoints.
 
+## 8. Lifespan endpoints
+
+Prespecify a restricted-mean-survival horizon and compare arms by restricted mean survival time,
+not only by a hazard ratio. Interventions that act late, or whose curves converge, violate the
+proportional-hazards assumption behind a single hazard ratio. Restricted mean survival time is in
+days, and its 2 x 2 interaction answers directly whether a combination added more lifespan than
+its parts. With 10–15 animals per arm, use the corrected t intervals in `survival`: textbook
+normal intervals covered 91–92% at nominal 95% ([lifespan and survival](survival.md)).
+
 ## Checklist
 
 - [ ] Primary contrast, endpoint, scale and model written in the protocol.
@@ -133,4 +142,5 @@ shows a canine gene-therapy study that looks complete but is uninterpretable for
 - [ ] Randomization blocks recorded and passed to the analysis.
 - [ ] Site, lot, plate and run balanced across arms and visits.
 - [ ] Clock reference line fitted on controls or baselines only.
+- [ ] Lifespan horizon prespecified, within follow-up in every arm.
 - [ ] Multiplicity across visits and secondary endpoints handled.

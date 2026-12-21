@@ -11,6 +11,7 @@ one control group, aging clocks as endpoints, and repeated visits.
 | See what goes wrong with standard analyses, and by how much | [Methods note (draft)](https://github.com/weston-wang/RejuvenationKit/blob/main/paper/methods-note.md) |
 | Compare the molecular responses of several interventions | [Shared-control concordance reanalysis](gse131754-concordance-reanalysis.md) |
 | Estimate a randomized treatment effect over repeated visits | [Randomized treatment effects](randomized-treatment-effects.md) |
+| Compare lifespan between arms, or test a combination's lifespan gain | [Lifespan and survival](survival.md) |
 | Analyze a factorial or combination study | [Combination analysis](phase-4-combinations.md) |
 | Use biolearn or pyaging clock outputs | [Using biolearn and pyaging clocks](clock-integration.md) |
 | Judge whether a biomarker can stand in for an outcome | [Surrogate-endpoint validation](surrogate-validation.md) |

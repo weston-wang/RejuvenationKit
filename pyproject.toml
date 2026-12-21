@@ -30,6 +30,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "build>=1.2",
+  "lifelines>=0.27",
   "mypy>=1.16",
   "pandas-stubs>=2.2",
   "pre-commit>=4.2",

@@ -12,6 +12,7 @@ nav:
       - Multivariate change detection: multivariate-change-detection.md
       - Sequential response detection: sequential-treatment-response.md
       - Latent-state estimation: phase-3-state.md
+      - Lifespan and survival: survival.md
   - Biomarkers and clocks:
       - Using biolearn and pyaging clocks: clock-integration.md
       - Surrogate-endpoint validation: surrogate-validation.md
