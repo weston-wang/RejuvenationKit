@@ -343,6 +343,47 @@ not a missing one: with three donors the biological scatter alone already exceed
 design can resolve at a 10-year target, so arrays cannot rescue it and donors are the only
 remaining lever.
 
+## One command, your own data
+
+The decomposition is only useful if a programme can run it on its own experiment without
+writing Python, so it is also a command. It takes a methylation matrix, a sample sheet and
+one or more clock coefficient files, and writes a Markdown report: clock exposure, the
+split with donor-level intervals, axis progress by duration and the induction window, the
+assay-noise budget, and the units a target effect needs.
+
+```bash
+rejuvenatekit reprogramming \
+  --methylation betas.csv \
+  --samples samples.csv \
+  --clock "Horvath multi-tissue=Horvath1.csv:0.696:horvath_anti_log" \
+  --title "pilot, OSK 4 days" \
+  --output report.md
+```
+
+The sample sheet needs `sample` and `role`; `unit`, `pair`, `duration` and
+`replicate_group` are used where present. Roles are semicolon-separated because one sample
+usually has several: a negative control is both the control of its contrast and one half of
+a technical replicate pair.
+
+| sample | role | unit | pair | duration | replicate_group |
+|---|---|---|---|---|---|
+| O1_fibroblast | `axis_origin` | | | | |
+| iPSC_line_1 | `axis_target` | | | | |
+| O1_control_13d_exp1 | `control;replicate` | O1 | 13_1 | | O1_13 |
+| O1_control_13d_exp2 | `control;replicate` | O1 | 13_2 | | O1_13 |
+| O1_treated_13d_exp1 | `treated` | O1 | 13_1 | 13 | |
+| O1_treated_13d_exp2 | `treated` | O1 | 13_2 | 13 | |
+
+Treated samples are matched to controls by `unit` and `pair`; contrasts are averaged within
+`unit` before inference, so `unit` is the donor, animal or cell line that the confidence
+interval is about. A replicate group with an odd sample out is skipped and the report says
+how many were, rather than failing. The report records the matrix's SHA-256 and the package
+version, so a number in a slide deck can be traced back to the file it came from.
+
+Run on Gill et al.'s transient arm it reproduces the table above exactly: total −9.7 y,
+axis progress +0.010, −1.1 y attributable, **−8.6 y retained (−19.6, +2.5), p = 0.079**,
+12% of the drop attributable to the axis.
+
 ## Usage
 
 ```python

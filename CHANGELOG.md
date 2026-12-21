@@ -22,6 +22,14 @@ Keep a Changelog format.
   the culture-duration direction is shorter than replicate noise and is refused by name;
   adding vector exposure moves 1.8 of transient reprogramming's 8.6 retained years into the
   identity-attributable part.
+- **`rejuvenatekit reprogramming` command.** The decomposition runs on a programme's own data
+  from the command line: a methylation matrix, a sample sheet and one or more clock
+  coefficient files in, a Markdown report out, carrying clock exposure, the split with
+  donor-level intervals, axis progress by duration and the induction window, the assay-noise
+  budget, the units a target effect needs, the matrix's SHA-256 and the package version. Sample
+  roles are semicolon-separated, because a negative control is usually also half of a technical
+  replicate pair. On Gill et al.'s transient arm it reproduces the published decomposition
+  exactly.
 - **External validation on an independent series.** `datasets.download_reprogramming_methylation`
   now also streams GSE54848 (Ohnuki et al. 2014, retroviral OSKM, day 0 to 28), converting GEO's
   raw signal intensities to beta values in flight, and `axis_agreement` quantifies how far an

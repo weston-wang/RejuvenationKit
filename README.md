@@ -59,6 +59,23 @@ python -m venv .venv && source .venv/bin/activate
 python -m pip install -e .
 ```
 
+## No Python needed for a reprogramming report
+
+Export a CpG-by-sample matrix of beta values and a sample sheet naming the reference
+samples, the treated/control pairs and any technical replicates, then run:
+
+```bash
+rejuvenatekit reprogramming --methylation betas.csv --samples samples.csv \
+    --clock "Horvath multi-tissue=Horvath1.csv:0.696:horvath_anti_log" \
+    --output report.md
+```
+
+The report splits each clock change into the part attributable to movement along the
+measured dedifferentiation axis and the part that survives it, with donor-level intervals,
+the induction window, the assay-noise budget and the units a target effect needs. On Gill
+et al. 2022's transient arm it returns −8.6 retained years (−19.6, +2.5) out of a −9.7-year
+clock drop. See [the method write-up](docs/reprogramming.md).
+
 ## No Python needed for a lifespan report
 
 Export one row per animal to CSV (columns for lifespan or censoring age, death indicator and
