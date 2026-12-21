@@ -41,6 +41,7 @@ nav:
       - Four-phase workflow: four-phase-workflow.md
       - Visualization: dsp-visualization.md
   - Project:
+      - Working with research teams: collaborate.md
       - Architecture: architecture.md
       - Roadmap: roadmap.md
       - Publishing and citation: publishing.md

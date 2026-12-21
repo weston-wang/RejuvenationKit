@@ -144,7 +144,8 @@ The [documentation index](docs/index.md) lists the remaining guides.
 
 ## Working with us
 
-The most useful contribution is a real study design: a de-identified, simulated or public dataset
+[What we can do with your team](docs/collaborate.md): design review before enrollment and
+reanalysis afterward. The most useful contribution is a real study design: a de-identified, simulated or public dataset
 shaped like your workflow. Open a
 [study-evaluation request](https://github.com/weston-wang/RejuvenationKit/issues/new?template=study-evaluation.yml)
 describing the decision you need to make, the visit schedule and the assays. Do not attach
