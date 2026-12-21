@@ -7,6 +7,18 @@ Keep a Changelog format.
 
 ### Added
 
+- **Rejuvenation separated from dedifferentiation in partial reprogramming.**
+  `rejuvenatekit.reprogramming` splits any linear clock's change into the part attributable
+  to movement along a measured fibroblast-to-pluripotent axis and the part orthogonal to it,
+  with an errors-in-variables correction for noise in the axis, donor-level inference, a
+  clock-exposure diagnostic, induction-window planning and a power calculation. Reanalysing
+  Gill et al. 2022 (GSE165178/GSE165179): 76-110% of the clock drop during continuous
+  reprogramming is axis-attributable, against 10-12% for maturation-phase transient
+  reprogramming, and the transient result needs about 21 donors for 80% power.
+- **GEO partial-reprogramming adapters.** `datasets.download_reprogramming_methylation`
+  streams the two 530 MB processed matrices, verifies their pinned SHA-256 from the streamed
+  bytes and keeps only the requested CpGs.
+
 - **Cage and litter clustering for randomized longitudinal effects.**
   `RandomizedTreatmentEffectEvaluator.evaluate(..., randomization_clusters=...)` permutes whole
   clusters within strata, resamples whole clusters for feature intervals (SE × √(G/(G−1)),

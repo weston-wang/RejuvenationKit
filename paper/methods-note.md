@@ -36,6 +36,12 @@ analysis steps by simulation and on public data. Five failures stand out.
    estimate. Pairing it with one single agent matches a concurrent 2 x 2. This follows from
    treating the design as a graph whose Laplacian is the information matrix.
 
+8. **Partial reprogramming.** A methylation clock is a weight vector, so a clock change splits
+   exactly into the part attributable to movement along a measured dedifferentiation axis and the
+   part orthogonal to it. Reanalysing published OSKM data, 76–110% of the clock drop during
+   continuous reprogramming is attributable to the pluripotency axis, against 10–12% for
+   maturation-phase transient reprogramming.
+
 Applied to public NIA Interventions Testing Program lifespan data, the gain from rapamycin plus
 metformin matched the sum of the single-agent gains: departure from additivity −12.5 days in
 females (95% CI −57.4 to +32.4) and +14.2 in males (−52.4 to +80.9). The design-graph
@@ -186,7 +192,41 @@ for both sexes. All comparisons were stratified by site, and Holm's procedure ad
 five C2011 arms. The departure from additivity was
 \([\text{RMST}_{\text{Met+Rapa}}-\text{RMST}_{\text{Met}}]_{\text{C2011}}-[\text{RMST}_{\text{Rapa}}-\text{RMST}_{\text{Control}}]_{\text{C2009}}\).
 
-### 2.10 Independent verification
+### 2.10 Separating rejuvenation from dedifferentiation
+
+A linear clock has weights \(w\) on its CpGs and linear predictor \(L(b) = w^\top b + c\), with
+age \(g(L)\) for a monotone \(g\). Let \(u\) be the dedifferentiation axis: the direction from
+the parental cell type to the fully reprogrammed state, estimated as the difference of sample
+means of parental and fully reprogrammed reference profiles, restricted to the clock's CpGs. For a
+treated-minus-control contrast \(d\), with \(s = u^\top d / u^\top u\),
+
+\[
+w^\top d = s\,(w^\top u) + w^\top (d - s u),
+\]
+
+an exact decomposition into an axis-attributable term and a term orthogonal to the axis. The first
+is the clock change expected of a cell \(s\) of the way to pluripotency with no rejuvenation;
+\(w^\top u\) is the clock change of complete reprogramming and is a property of the clock. Years
+are obtained at the control's operating point, \(g(L_C + s\,w^\top u) - g(L_C)\), with the
+remainder of the observed difference assigned to the retained term, so curvature in \(g\) is
+charged to that term.
+
+Because \(u\) is estimated, noise inflates \(u^\top u\) and attenuates \(s\) toward zero. Given
+replicate profiles of one biological state, \(\sum_j \sigma_j^2 (1/n_O + 1/n_T)\) is estimated
+from replicate differences and subtracted from \(u^\top u\). Contrasts are averaged within donor
+before inference, with \(G - 1\) degrees of freedom across donors.
+
+### 2.11 Partial-reprogramming reanalysis
+
+Gill et al. (2022) profiled both continuous Sendai OSKM reprogramming, sorted into SSEA4+
+(reprogramming) and CD13+ (failing) fractions of the same well at days 9, 11 and 15, and
+maturation-phase transient reprogramming against untreated controls, on one array platform
+(GEO GSE165178 and GSE165179). The axis was estimated once from three parental fibroblast samples
+and two iPSC lines in the transient series and applied to both arms, so nothing about the axis was
+fitted to the contrasts it decomposes. Three clocks were decomposed: Horvath multi-tissue, Horvath
+skin and blood, and PhenoAge.
+
+### 2.12 Independent verification
 
 Random-effects fusion, Welch degrees of freedom, Holm and Benjamini–Hochberg adjustment, OLS with
 classical and HC3 covariance, the Kalman filter and RTS smoother, and the stratified log-rank test
@@ -317,8 +357,27 @@ Cohort 1 contains control, A and B, 20 animals each.
 
 The design graph built from the cohort × site allocations, with the pooled residual SD of
 lifetimes capped at 1,050 days, predicted interaction standard errors of 23.8 days (female) and
-36.2 (male) (`reproduce.py` table 11). The analysis observed about 22.8 and 34.0. The same calculation shows that a
+36.2 (male) (`reproduce.py`, design-graph table). The analysis observed about 22.8 and 34.0. The same calculation shows that a
 rapamycin-alone arm inside C2011 would have given equal precision with 720 rather than 992 mice.
+
+**Table 11. Partial reprogramming: clock change split by the dedifferentiation axis.**
+
+| Arm | Clock | Total | Axis progress s | Axis-attributable | Retained (95% CI) | Share from axis |
+|---|---|---:|---:|---:|---:|---:|
+| Continuous | Horvath multi-tissue | −22.0 y | 0.164 | −16.8 y | −5.2 (−8.0, −2.4) | 76% |
+| Continuous | Horvath skin & blood | −18.4 y | 0.191 | −19.8 y | +1.4 (−1.1, +3.9) | 108% |
+| Continuous | PhenoAge | −13.8 y | 0.180 | −15.2 y | +1.4 (−4.7, +7.5) | 110% |
+| Transient | Horvath multi-tissue | −9.7 y | 0.010 | −1.1 y | −8.6 (−19.6, +2.5) | 12% |
+| Transient | Horvath skin & blood | −8.5 y | 0.006 | −0.9 y | −7.6 (−21.2, +6.1) | 10% |
+| Transient | PhenoAge | −7.0 y | −0.001 | +0.1 y | −7.1 (−53.4, +39.2) | −1% |
+
+Continuous: 11 contrasts, 4 donors. Transient: 13 contrasts, 3 donors. A share above 100% means
+the axis explains more than the whole observed drop, leaving a slightly positive retained term.
+Axis progress during continuous reprogramming is 0.030 at day 9, 0.039 at day 11 and 0.384 at
+day 15, so a 10% ceiling on identity loss places the last safe duration at day 11 among those
+tested. Replicate control profiles differ by 3.4 years of Horvath age, per-donor retained
+estimates scatter with SD 15.4 years, and detecting a 10-year retained effect at 80% power
+therefore needs about 21 donors rather than the three these studies use.
 
 ## 4. Discussion
 
@@ -329,6 +388,16 @@ the signal or the subject being scored. This happens in four places:
 - a random-effects interval treats estimated heterogeneity as known;
 - two treatment contrasts reuse one control group; and
 - an age-acceleration line is fitted through the treated samples.
+
+A fifth belongs to the same family but is sharper, because the confounder is not a reference
+distribution but a direction. A methylation clock trained to predict age also responds to loss of
+cell identity, and complete reprogramming moves every clock we examined by 51 to 84 years. An
+experiment that reads a clock drop as rejuvenation therefore cannot distinguish a younger cell
+from one on its way to pluripotency, which is the hazard that limits dose. Projecting the
+contrast onto a measured dedifferentiation axis separates the two exactly, and it changes the
+reading of continuous reprogramming: most of its clock drop is not rejuvenation. It leaves
+transient reprogramming's smaller drop almost intact, which supports the published claim while
+showing that three donors cannot establish it.
 
 Each makes results look more certain or more coherent than they are. The effects are large at
 the sample sizes geroscience actually uses and fade only at sizes it rarely reaches, for example
@@ -391,7 +460,15 @@ is close to optimal, and more animals are worth more than more visits.
   not "absent".
 - The ITP additivity estimate compares cohorts started two years apart. Its interval reflects
   sampling error only, not cohort-to-cohort differences in treatment effects.
-- Cage effects are not modeled in the lifespan analyses.
+- Lifespan comparisons and randomized longitudinal effects resample whole cages, but the
+  combination-interaction analyses still treat animals as independent.
+- The reprogramming decomposition assumes a linear clock, so it does not apply to neural clocks,
+  and it projects out one dedifferentiation direction at a time: a change orthogonal to the
+  pluripotency axis is reported as retained even when proliferation or culture stress explains
+  it. Low axis progress is evidence about methylation only, not about transgene expression,
+  karyotype or tumourigenicity.
+- The partial-reprogramming reanalysis has three or four donors per arm. Its retained-years
+  intervals for transient reprogramming include zero.
 
 ## 6. Availability
 
@@ -405,8 +482,11 @@ is close to optimal, and more animals are worth more than more visits.
   - `rejuvenatekit.clocks` (§2.5);
   - `rejuvenatekit.surrogates` (§2.6);
   - `rejuvenatekit.survival` and `rejuvenatekit.datasets.itp` (§2.7, §2.9); and
-  - `rejuvenatekit.design_graph` (§2.8).
-- Reproduction: `paper/reproduce.py`.
+  - `rejuvenatekit.design_graph` (§2.8); and
+  - `rejuvenatekit.reprogramming` and `rejuvenatekit.datasets.reprogramming` (§2.10, §2.11).
+- Reproduction: `paper/reproduce.py`, and
+  `examples/reprogramming_identity_adjusted.py` for §2.11, which streams both GEO matrices and
+  verifies their checksums.
 
 ## References
 
@@ -414,6 +494,13 @@ is close to optimal, and more animals are worth more than more visits.
   in meta-analyses of randomized experiments. *Biostatistics*. 2000;1(1):49–67.
 - Burzykowski T, Buyse M. Surrogate threshold effect: an alternative measure for meta-analytic
   surrogate endpoint validation. *Pharmaceutical Statistics*. 2006;5(3):173–186.
+- Gill D, Parry A, Santos F, Okkenhaug H, Todd CD, Hernando-Herraez I, et al. Multi-omic
+  rejuvenation of human cells by maturation phase transient reprogramming. *eLife*.
+  2022;11:e71624.
+- Horvath S. DNA methylation age of human tissues and cell types. *Genome Biology*.
+  2013;14(10):R115.
+- Levine ME, Lu AT, Quach A, Chen BH, Assimes TL, Bandinelli S, et al. An epigenetic biomarker of
+  aging for lifespan and healthspan. *Aging*. 2018;10(4):573–591.
 - DerSimonian R, Laird N. Meta-analysis in clinical trials. *Controlled Clinical Trials*.
   1986;7(3):177–188.
 - Hartung J, Knapp G. On tests of the overall treatment effect in meta-analysis with normally

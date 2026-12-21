@@ -1,0 +1,636 @@
+"""Separate rejuvenation from dedifferentiation in partial-reprogramming experiments.
+
+Partial reprogramming (OSK or OSKM delivered transiently) lowers methylation-clock
+age, but a clock can fall for two different reasons. The cell may be genuinely
+younger while remaining a fibroblast, or it may be moving toward pluripotency,
+where every clock reads near zero by construction. Only the first is the goal;
+the second is the dose-limiting hazard, because cells far enough along that path
+do not come back and form teratomas. Published studies report the clock drop and
+identity retention separately, so the field has no number for how much of a given
+age reversal is attributable to loss of identity.
+
+Any linear clock is a weight vector applied to methylation, so that question has
+an exact algebraic answer. Let the clock have weights ``w`` on its CpGs and linear
+predictor ``L(b) = w . b + intercept``, with age ``g(L)`` for a monotone ``g``.
+Take a *dedifferentiation axis* ``u``, the direction from the parental cell type to
+the fully reprogrammed state, measured on reference samples. For a
+treated-minus-control contrast ``d`` the clock change splits exactly:
+
+    w . d  =  s (w . u)  +  w . (d - s u),      s = (u . d) / (u . u),
+
+where ``s`` is the fraction of the way to the reprogrammed state the contrast has
+travelled. The first term is the clock change a cell ``s`` of the way to
+pluripotency would show even with no rejuvenation at all. The second is
+orthogonal to the axis: age reversal the axis cannot explain. Writing ``s`` and
+``w . u`` separately also makes the clock's own exposure visible, since ``w . u`` is
+the clock change of complete reprogramming and differs between clocks.
+
+This is a projection, so it generalizes to an identity subspace of several
+directions (proliferation and passage number, for instance) by least squares, and
+it inherits the usual errors-in-variables caution: ``u`` is itself estimated, and
+noise inflates ``u . u``, attenuating ``s`` toward zero. Given replicate samples the
+inflation is estimable and is subtracted.
+
+Validated on Gill et al. 2022 (GEO GSE165178/GSE165179), which this module's
+documentation reanalyses: at day 15 of continuous reprogramming, 72% of a
+46-year clock drop is attributable to the pluripotency axis, while in
+maturation-phase transient reprogramming essentially none of a 10-year drop is.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Literal
+
+import numpy as np
+import numpy.typing as npt
+import pandas as pd
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from scipy.stats import nct
+from scipy.stats import t as student_t
+
+__all__ = [
+    "ClockExposure",
+    "DedifferentiationAxis",
+    "InductionWindow",
+    "LinearClock",
+    "ReprogrammingContrast",
+    "RetainedRejuvenationReport",
+    "clock_exposure",
+    "contrasts_from_frame",
+    "decompose_contrast",
+    "dedifferentiation_axis",
+    "donors_needed_for_retained_rejuvenation",
+    "recommend_induction_window",
+    "summarize_retained_rejuvenation",
+]
+
+AgeTransform = Literal["identity", "horvath_anti_log"]
+
+
+def _anti_log_linear(
+    values: npt.NDArray[np.float64], adult_age: float = 20.0
+) -> npt.NDArray[np.float64]:
+    """Horvath's inverse age transform: exponential below adult age, linear above."""
+    return np.where(
+        values < 0,
+        (1 + adult_age) * np.exp(values) - 1,
+        (1 + adult_age) * values + adult_age,
+    )
+
+
+class LinearClock(BaseModel):
+    """A linear methylation clock: weights on CpGs, an intercept and a transform.
+
+    Coefficients come from the published clock, for example through
+    ``biolearn``'s model gallery. RejuvenateKit does not ship clock coefficients.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str = Field(min_length=1)
+    coefficients: tuple[tuple[str, float], ...] = Field(min_length=2)
+    intercept: float = 0.0
+    transform: AgeTransform = "identity"
+
+    @model_validator(mode="after")
+    def validate_coefficients(self) -> LinearClock:
+        """Require unique CpG identifiers and at least one nonzero weight."""
+        names = [name for name, _ in self.coefficients]
+        if len(names) != len(set(names)):
+            raise ValueError("clock coefficients must name each CpG once")
+        if not any(value != 0 for _, value in self.coefficients):
+            raise ValueError("clock coefficients must not all be zero")
+        return self
+
+    @property
+    def cpgs(self) -> tuple[str, ...]:
+        """CpG identifiers in coefficient order."""
+        return tuple(name for name, _ in self.coefficients)
+
+    def weights(self, cpgs: Sequence[str]) -> npt.NDArray[np.float64]:
+        """Return the weight vector restricted and ordered to ``cpgs``."""
+        lookup = dict(self.coefficients)
+        missing = [item for item in cpgs if item not in lookup]
+        if missing:
+            raise ValueError(f"clock {self.name!r} has no weight for {missing[0]!r}")
+        return np.asarray([lookup[item] for item in cpgs], dtype=np.float64)
+
+    def to_years(self, linear_predictor: npt.ArrayLike) -> npt.NDArray[np.float64]:
+        """Map linear-predictor values to years."""
+        values = np.asarray(linear_predictor, dtype=np.float64)
+        if self.transform == "horvath_anti_log":
+            return _anti_log_linear(values)
+        return values
+
+    def predicted_age(self, profiles: pd.DataFrame) -> pd.Series:
+        """Predict age for every column of a CpG-by-sample methylation frame."""
+        cpgs = _shared_cpgs(profiles.index, self.cpgs, "clock")
+        weights = self.weights(cpgs)
+        block = profiles.loc[list(cpgs)].to_numpy(dtype=np.float64)
+        linear = block.T @ weights + self.intercept
+        return pd.Series(self.to_years(linear), index=profiles.columns, dtype=float)
+
+
+class DedifferentiationAxis(BaseModel):
+    """Direction from a parental cell type to its fully reprogrammed state."""
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str = Field(min_length=1)
+    cpgs: tuple[str, ...] = Field(min_length=2)
+    direction: tuple[float, ...] = Field(min_length=2)
+    squared_norm: float = Field(gt=0)
+    raw_squared_norm: float = Field(gt=0)
+    origin_samples: int = Field(ge=1)
+    target_samples: int = Field(ge=1)
+    noise_variance_removed: float = Field(ge=0)
+
+    @model_validator(mode="after")
+    def validate_axis(self) -> DedifferentiationAxis:
+        """Require one coordinate per CpG and a noise correction that holds up."""
+        if len(self.direction) != len(self.cpgs):
+            raise ValueError("axis direction must have one coordinate per CpG")
+        if len(set(self.cpgs)) != len(self.cpgs):
+            raise ValueError("axis CpGs must be unique")
+        if self.squared_norm > self.raw_squared_norm + 1e-12:
+            raise ValueError("noise-corrected squared norm cannot exceed the raw value")
+        return self
+
+    @property
+    def vector(self) -> npt.NDArray[np.float64]:
+        """The axis as an array in CpG order."""
+        return np.asarray(self.direction, dtype=np.float64)
+
+    def restricted(self, cpgs: Sequence[str]) -> npt.NDArray[np.float64]:
+        """Return the axis coordinates for ``cpgs``, in that order."""
+        lookup = dict(zip(self.cpgs, self.direction, strict=True))
+        missing = [item for item in cpgs if item not in lookup]
+        if missing:
+            raise ValueError(f"axis {self.name!r} does not cover {missing[0]!r}")
+        return np.asarray([lookup[item] for item in cpgs], dtype=np.float64)
+
+
+def _shared_cpgs(
+    available: pd.Index,
+    wanted: Sequence[str],
+    role: str,
+    *,
+    minimum: int = 2,
+) -> tuple[str, ...]:
+    present = [item for item in wanted if item in set(available)]
+    if len(present) < minimum:
+        raise ValueError(
+            f"only {len(present)} {role} CpGs are present in the methylation frame; "
+            f"at least {minimum} are required"
+        )
+    return tuple(present)
+
+
+def _replicate_noise_variance(
+    profiles: pd.DataFrame,
+    cpgs: Sequence[str],
+    replicate_pairs: Sequence[tuple[str, str]],
+) -> float:
+    """Estimate the summed per-CpG sampling variance of one profile from replicates."""
+    if not replicate_pairs:
+        return 0.0
+    differences = []
+    for first, second in replicate_pairs:
+        for column in (first, second):
+            if column not in profiles.columns:
+                raise ValueError(f"replicate column {column!r} is not in the frame")
+        differences.append(
+            profiles.loc[list(cpgs), first].to_numpy(dtype=np.float64)
+            - profiles.loc[list(cpgs), second].to_numpy(dtype=np.float64)
+        )
+    matrix = np.asarray(differences, dtype=np.float64)
+    # Var(a - b) = 2 sigma^2 for independent replicates of the same state.
+    return float((matrix**2).mean(axis=0).sum() / 2)
+
+
+def dedifferentiation_axis(
+    profiles: pd.DataFrame,
+    *,
+    origin_columns: Sequence[str],
+    target_columns: Sequence[str],
+    cpgs: Sequence[str],
+    name: str = "fibroblast to pluripotent",
+    replicate_pairs: Sequence[tuple[str, str]] = (),
+) -> DedifferentiationAxis:
+    """Estimate the axis from parental (``origin``) and reprogrammed (``target``) samples.
+
+    ``profiles`` is a CpG-by-sample methylation frame. ``cpgs`` restricts the axis to
+    the space the clock acts on, normally the clock's own CpGs, because the
+    decomposition is only exact within that space.
+
+    ``replicate_pairs`` names pairs of columns that measure the same biological
+    state. Their differences estimate the per-CpG sampling variance, and the
+    expected noise contribution ``sum(sigma^2) (1/n_origin + 1/n_target)`` is
+    subtracted from the squared axis length. Without it, axis progress is biased
+    toward zero whenever the axis is short relative to assay noise.
+    """
+    if not origin_columns or not target_columns:
+        raise ValueError("the axis needs at least one origin and one target sample")
+    if set(origin_columns) & set(target_columns):
+        raise ValueError("origin and target samples must be disjoint")
+    selected = _shared_cpgs(profiles.index, cpgs, "axis")
+    for column in (*origin_columns, *target_columns):
+        if column not in profiles.columns:
+            raise ValueError(f"sample {column!r} is not in the methylation frame")
+    block = profiles.loc[list(selected)]
+    origin = block[list(origin_columns)].to_numpy(dtype=np.float64).mean(axis=1)
+    target = block[list(target_columns)].to_numpy(dtype=np.float64).mean(axis=1)
+    direction = target - origin
+    raw = float(direction @ direction)
+    if raw <= 0:
+        raise ValueError("origin and target profiles are identical; the axis is undefined")
+    noise = _replicate_noise_variance(profiles, selected, replicate_pairs) * (
+        1 / len(origin_columns) + 1 / len(target_columns)
+    )
+    corrected = raw - noise
+    if corrected <= 0:
+        raise ValueError(
+            "the estimated axis is no longer than assay noise; use more origin or "
+            "target samples, or a longer transition"
+        )
+    return DedifferentiationAxis(
+        name=name,
+        cpgs=selected,
+        direction=tuple(float(value) for value in direction),
+        squared_norm=corrected,
+        raw_squared_norm=raw,
+        origin_samples=len(origin_columns),
+        target_samples=len(target_columns),
+        noise_variance_removed=float(noise),
+    )
+
+
+class ClockExposure(BaseModel):
+    """How much a clock's weights align with the dedifferentiation axis."""
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    clock: str = Field(min_length=1)
+    axis: str = Field(min_length=1)
+    shared_cpgs: int = Field(ge=2)
+    cosine: float = Field(ge=-1, le=1)
+    full_transition_linear_change: float
+    full_transition_years: float | None = None
+
+
+def clock_exposure(
+    clock: LinearClock,
+    axis: DedifferentiationAxis,
+    *,
+    reference_profile: pd.Series | None = None,
+) -> ClockExposure:
+    """Report the clock change implied by complete reprogramming.
+
+    ``full_transition_linear_change`` is ``w . u``: what the clock's linear predictor
+    does when a cell travels the whole axis. With ``reference_profile``, a starting
+    methylation profile, the change is also expressed in years at that point.
+    A clock with a larger magnitude here converts a given amount of identity loss
+    into a larger apparent age reversal.
+    """
+    shared = _shared_cpgs(pd.Index(axis.cpgs), clock.cpgs, "shared")
+    weights = clock.weights(shared)
+    direction = axis.restricted(shared)
+    norm = float(np.sqrt((weights @ weights) * (direction @ direction)))
+    change = float(weights @ direction)
+    years: float | None = None
+    if reference_profile is not None:
+        start = float(
+            reference_profile.loc[list(shared)].to_numpy(dtype=np.float64) @ weights
+            + clock.intercept
+        )
+        years = float(clock.to_years(start + change) - clock.to_years(start))
+    return ClockExposure(
+        clock=clock.name,
+        axis=axis.name,
+        shared_cpgs=len(shared),
+        cosine=float(np.clip(change / norm, -1.0, 1.0)) if norm > 0 else 0.0,
+        full_transition_linear_change=change,
+        full_transition_years=years,
+    )
+
+
+class ReprogrammingContrast(BaseModel):
+    """One treated-minus-control contrast split into axis and retained parts."""
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    label: str = Field(min_length=1)
+    unit: str = Field(min_length=1)
+    duration: float | None = None
+    control_age: float
+    treated_age: float
+    total_years: float
+    axis_progress: float
+    dedifferentiation_years: float
+    retained_years: float
+    shared_cpgs: int = Field(ge=2)
+
+    @model_validator(mode="after")
+    def validate_decomposition(self) -> ReprogrammingContrast:
+        """Require the two parts to add up to the total age change."""
+        total = self.dedifferentiation_years + self.retained_years
+        if not np.isclose(total, self.total_years, rtol=1e-9, atol=1e-9):
+            raise ValueError("dedifferentiation and retained years must sum to the total")
+        if not np.isclose(self.total_years, self.treated_age - self.control_age, atol=1e-9):
+            raise ValueError("total years must equal treated age minus control age")
+        return self
+
+
+def decompose_contrast(
+    clock: LinearClock,
+    axis: DedifferentiationAxis,
+    *,
+    control: pd.Series,
+    treated: pd.Series,
+    label: str,
+    unit: str,
+    duration: float | None = None,
+) -> ReprogrammingContrast:
+    """Split one contrast's clock change into axis-attributable and retained years.
+
+    ``control`` and ``treated`` are methylation profiles indexed by CpG; pair them
+    within a donor and timepoint so that donor and batch differences cancel.
+
+    Years are reported by evaluating the clock's transform at the control's own
+    operating point: the axis-attributable change is
+    ``g(L_control + s (w . u)) - g(L_control)``, and the retained change is the rest
+    of the observed difference. For a nonlinear transform this attributes the
+    curvature to the retained term, so prefer comparing contrasts whose controls
+    sit at similar predicted ages.
+    """
+    shared = _shared_cpgs(
+        pd.Index([item for item in control.index if item in set(treated.index)]),
+        [item for item in clock.cpgs if item in set(axis.cpgs)],
+        "shared",
+    )
+    weights = clock.weights(shared)
+    direction = axis.restricted(shared)
+    control_values = control.loc[list(shared)].to_numpy(dtype=np.float64)
+    treated_values = treated.loc[list(shared)].to_numpy(dtype=np.float64)
+    difference = treated_values - control_values
+    progress = float(direction @ difference / axis.squared_norm)
+    control_linear = float(control_values @ weights + clock.intercept)
+    treated_linear = float(treated_values @ weights + clock.intercept)
+    control_age = float(clock.to_years(control_linear))
+    treated_age = float(clock.to_years(treated_linear))
+    axis_change = float(weights @ direction)
+    dedifferentiation = float(clock.to_years(control_linear + progress * axis_change) - control_age)
+    total = treated_age - control_age
+    return ReprogrammingContrast(
+        label=label,
+        unit=unit,
+        duration=duration,
+        control_age=control_age,
+        treated_age=treated_age,
+        total_years=total,
+        axis_progress=progress,
+        dedifferentiation_years=dedifferentiation,
+        retained_years=total - dedifferentiation,
+        shared_cpgs=len(shared),
+    )
+
+
+class RetainedRejuvenationReport(BaseModel):
+    """Donor-level summary of retained and axis-attributable age change."""
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    clock: str = Field(min_length=1)
+    axis: str = Field(min_length=1)
+    units: tuple[str, ...] = Field(min_length=2)
+    contrasts: tuple[ReprogrammingContrast, ...] = Field(min_length=2)
+    confidence_level: float = Field(gt=0.5, lt=1)
+    total_years_mean: float
+    retained_years_mean: float
+    retained_years_interval: tuple[float, float]
+    retained_years_p_value: float = Field(gt=0, le=1)
+    dedifferentiation_years_mean: float
+    axis_progress_mean: float
+    axis_progress_interval: tuple[float, float]
+    share_attributable_to_axis: float | None = None
+    degrees_of_freedom: int = Field(ge=1)
+
+    def unit_frame(self) -> pd.DataFrame:
+        """Per-unit means of the quantities the report averages."""
+        frame = pd.DataFrame(
+            [
+                {
+                    "unit": item.unit,
+                    "total_years": item.total_years,
+                    "axis_progress": item.axis_progress,
+                    "dedifferentiation_years": item.dedifferentiation_years,
+                    "retained_years": item.retained_years,
+                }
+                for item in self.contrasts
+            ]
+        )
+        return frame.groupby("unit", as_index=False).mean(numeric_only=True)
+
+
+def _one_sample_interval(
+    values: npt.NDArray[np.float64], confidence_level: float
+) -> tuple[float, float, float, int]:
+    count = len(values)
+    degrees_of_freedom = count - 1
+    mean = float(values.mean())
+    error = float(values.std(ddof=1) / np.sqrt(count))
+    if error == 0:
+        return mean, mean, 1.0, degrees_of_freedom
+    critical = float(student_t.ppf(0.5 + confidence_level / 2, degrees_of_freedom))
+    p_value = float(2 * student_t.sf(abs(mean / error), degrees_of_freedom))
+    return (
+        mean - critical * error,
+        mean + critical * error,
+        max(p_value, 1e-300),
+        (degrees_of_freedom),
+    )
+
+
+def summarize_retained_rejuvenation(
+    contrasts: Sequence[ReprogrammingContrast],
+    *,
+    clock: str,
+    axis: str,
+    confidence_level: float = 0.95,
+) -> RetainedRejuvenationReport:
+    """Average contrasts within each unit, then across units.
+
+    Replicates and durations within a donor are not independent experiments, so
+    they are averaged first and inference is carried out across donors with
+    ``units - 1`` degrees of freedom. With the three donors typical of a
+    reprogramming study the interval is wide; that is the honest width, and
+    :func:`donors_needed_for_retained_rejuvenation` says what it would take to
+    narrow it.
+    """
+    if len(contrasts) < 2:
+        raise ValueError("at least two contrasts are required")
+    frame = pd.DataFrame(
+        [
+            {
+                "unit": item.unit,
+                "total_years": item.total_years,
+                "axis_progress": item.axis_progress,
+                "dedifferentiation_years": item.dedifferentiation_years,
+                "retained_years": item.retained_years,
+            }
+            for item in contrasts
+        ]
+    )
+    by_unit = frame.groupby("unit", as_index=False).mean(numeric_only=True)
+    if len(by_unit) < 2:
+        raise ValueError(
+            "contrasts span one unit only; inference needs at least two independent "
+            "donors or cell lines"
+        )
+    retained = by_unit["retained_years"].to_numpy(dtype=np.float64)
+    progress = by_unit["axis_progress"].to_numpy(dtype=np.float64)
+    low, high, p_value, degrees_of_freedom = _one_sample_interval(retained, confidence_level)
+    progress_low, progress_high, _, _ = _one_sample_interval(progress, confidence_level)
+    total_mean = float(by_unit["total_years"].mean())
+    dedifferentiation_mean = float(by_unit["dedifferentiation_years"].mean())
+    share = dedifferentiation_mean / total_mean if total_mean != 0 else None
+    return RetainedRejuvenationReport(
+        clock=clock,
+        axis=axis,
+        units=tuple(by_unit["unit"].astype(str)),
+        contrasts=tuple(contrasts),
+        confidence_level=confidence_level,
+        total_years_mean=total_mean,
+        retained_years_mean=float(retained.mean()),
+        retained_years_interval=(low, high),
+        retained_years_p_value=p_value,
+        dedifferentiation_years_mean=dedifferentiation_mean,
+        axis_progress_mean=float(progress.mean()),
+        axis_progress_interval=(progress_low, progress_high),
+        share_attributable_to_axis=share,
+        degrees_of_freedom=degrees_of_freedom,
+    )
+
+
+class InductionWindow(BaseModel):
+    """Longest induction duration whose axis progress stays under a ceiling."""
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    maximum_axis_progress: float = Field(gt=0, lt=1)
+    recommended_duration: float | None = None
+    retained_years_at_recommended: float | None = None
+    durations: tuple[float, ...] = Field(min_length=1)
+    axis_progress_by_duration: tuple[float, ...] = Field(min_length=1)
+    retained_years_by_duration: tuple[float, ...] = Field(min_length=1)
+    first_exceeding_duration: float | None = None
+
+
+def recommend_induction_window(
+    contrasts: Sequence[ReprogrammingContrast],
+    *,
+    maximum_axis_progress: float = 0.1,
+) -> InductionWindow:
+    """Find the longest duration that stays within an identity-loss ceiling.
+
+    Axis progress is monotone in induction time in practice, so the recommendation
+    is the largest duration whose mean progress is at or below the ceiling. The
+    whole curve is returned, because the gap between the last safe duration and
+    the first exceeding one is where the transition happens and where the next
+    experiment should sample.
+    """
+    if not 0 < maximum_axis_progress < 1:
+        raise ValueError("maximum_axis_progress must lie in (0, 1)")
+    timed = [(item, float(item.duration)) for item in contrasts if item.duration is not None]
+    if not timed:
+        raise ValueError("induction-window planning needs contrasts with durations")
+    frame = pd.DataFrame(
+        [
+            {
+                "duration": duration,
+                "axis_progress": item.axis_progress,
+                "retained_years": item.retained_years,
+            }
+            for item, duration in timed
+        ]
+    )
+    curve = (
+        frame.groupby("duration", as_index=False).mean(numeric_only=True).sort_values("duration")
+    )
+    safe = curve[curve["axis_progress"] <= maximum_axis_progress]
+    exceeding = curve[curve["axis_progress"] > maximum_axis_progress]
+    recommended = float(safe["duration"].iloc[-1]) if len(safe) else None
+    retained = float(safe["retained_years"].iloc[-1]) if len(safe) else None
+    return InductionWindow(
+        maximum_axis_progress=maximum_axis_progress,
+        recommended_duration=recommended,
+        retained_years_at_recommended=retained,
+        durations=tuple(curve["duration"].astype(float)),
+        axis_progress_by_duration=tuple(curve["axis_progress"].astype(float)),
+        retained_years_by_duration=tuple(curve["retained_years"].astype(float)),
+        first_exceeding_duration=(float(exceeding["duration"].iloc[0]) if len(exceeding) else None),
+    )
+
+
+def donors_needed_for_retained_rejuvenation(
+    *,
+    retained_years: float,
+    donor_standard_deviation: float,
+    alpha: float = 0.05,
+    target_power: float = 0.8,
+    maximum_donors: int = 1_000,
+) -> int:
+    """Donors needed to detect a retained age reversal, by exact noncentral-t power.
+
+    ``donor_standard_deviation`` is the spread of the per-donor retained-years
+    estimate, which includes assay noise in both profiles of each contrast. On the
+    Gill et al. transient-reprogramming data, replicate control profiles differ by
+    about 3.4 years of Horvath age, and the per-donor retained estimates scatter by
+    far more, so a study powered on biological effect size alone will be
+    underpowered.
+    """
+    if retained_years == 0:
+        raise ValueError("retained_years must be nonzero")
+    if donor_standard_deviation <= 0:
+        raise ValueError("donor_standard_deviation must be positive")
+    if not 0 < target_power < 1 or not 0 < alpha < 1:
+        raise ValueError("alpha and target_power must lie in (0, 1)")
+    effect = abs(retained_years) / donor_standard_deviation
+    for donors in range(2, maximum_donors + 1):
+        degrees_of_freedom = donors - 1
+        noncentrality = effect * np.sqrt(donors)
+        critical = float(student_t.ppf(1 - alpha / 2, degrees_of_freedom))
+        power = float(
+            nct.sf(critical, degrees_of_freedom, noncentrality)
+            + nct.cdf(-critical, degrees_of_freedom, noncentrality)
+        )
+        if power >= target_power:
+            return donors
+    raise ValueError("target power is not reachable within maximum_donors")
+
+
+def contrasts_from_frame(
+    clock: LinearClock,
+    axis: DedifferentiationAxis,
+    profiles: pd.DataFrame,
+    pairs: Sequence[Mapping[str, object]],
+) -> tuple[ReprogrammingContrast, ...]:
+    """Decompose many contrasts given ``{treated, control, unit, duration?, label?}`` rows."""
+    output = []
+    for row in pairs:
+        treated = str(row["treated"])
+        control = str(row["control"])
+        duration = row.get("duration")
+        output.append(
+            decompose_contrast(
+                clock,
+                axis,
+                control=profiles[control],
+                treated=profiles[treated],
+                label=str(row.get("label", f"{treated} vs {control}")),
+                unit=str(row["unit"]),
+                duration=None if duration is None else float(duration),  # type: ignore[arg-type]
+            )
+        )
+    return tuple(output)
