@@ -262,6 +262,34 @@ first, against the 0.837 predicted from the cosine and the lengths alone. The
 attenuation is not a vague caution; it is a number you can compute before running
 anything.
 
+What it costs the *answer* is a second calculation, and the two factors partly cancel.
+A borrowed axis shrinks the estimated progress by 0.837 but, being more exposed to the
+clock, credits 1.119 times as much clock change to each unit of it, so the attributable
+term is rescaled by **0.937**, not 0.837. `borrowed_axis_bias` returns that factor and
+inverts it. Whatever the attribution loses the retained term gains, so a factor below one
+means the retained rejuvenation is overstated — here by about 6%, or 0.2 to 0.4 years at
+the operating points in the table above.
+
+| Day | Native attributable (linear) | Borrowed | Ratio |
+|---:|---:|---:|---:|
+| 3 | −0.116 | −0.013 | 0.110 |
+| 7 | −0.241 | −0.203 | 0.841 |
+| 11 | −0.577 | −0.498 | 0.862 |
+| 15 | −1.406 | −1.293 | 0.920 |
+| 20 | −4.103 | −3.778 | 0.921 |
+| 28 | −4.499 | −4.264 | 0.948 |
+
+The prediction is exact for a contrast moving purely along the axis, and the table shows
+where it stops applying: a borrowed axis also reads the contrast's *off-axis* part as
+progress of its own,
+
+$$ s_v = \frac{s\,u^\top v + v^\top d_\perp}{v^\top v}, $$
+
+and at day 3 that leakage is the whole story, which is why the ratio collapses to 0.11.
+That is not a failure mode worth fearing — a contrast with almost no axis movement has
+almost nothing to attribute — but it is the reason the factor is documented as holding
+for axis-dominated contrasts rather than universally.
+
 Three things replicate independently of Gill et al.:
 
 1. **Complete reprogramming leaves nothing retained.** By day 20–28 the clock has fallen

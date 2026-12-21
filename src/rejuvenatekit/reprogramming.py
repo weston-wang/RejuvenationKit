@@ -52,6 +52,7 @@ from scipy.stats import t as student_t
 
 __all__ = [
     "AxisAgreement",
+    "BorrowedAxisBias",
     "CallableClock",
     "ClockExposure",
     "ClockFunction",
@@ -67,6 +68,7 @@ __all__ = [
     "SubspaceContrast",
     "SubspaceDirection",
     "axis_agreement",
+    "borrowed_axis_bias",
     "clock_exposure",
     "composition_subspace",
     "contrasts_from_frame",
@@ -414,6 +416,81 @@ def axis_agreement(
         substitute_length=substitute_length,
         progress_attenuation=cosine * native_length / substitute_length,
         clock_exposure_ratio=ratio,
+    )
+
+
+class BorrowedAxisBias(BaseModel):
+    """What a borrowed axis costs the attribution, and so the retained estimate.
+
+    Borrowing an axis rescales the attributable term by
+    ``progress_attenuation * clock_exposure_ratio``: the first factor shrinks the
+    estimated progress, the second grows the clock change credited to each unit of it,
+    and they partly cancel. For the two axes measured in independent labs here, 0.837
+    and 1.119 multiply to 0.937, so the years attributed are considerably more robust
+    than the progress -- which is why a borrowed axis can be fit for the retained
+    estimate while being unfit for window decisions.
+
+    Whatever the attribution loses, the retained term gains, so a scale below one means
+    the retained rejuvenation is overstated.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    scale: float
+    estimated_attributable_linear: float
+    corrected_attributable_linear: float
+    bias_linear: float
+    bias_years: float | None = None
+
+
+def borrowed_axis_bias(
+    agreement: AxisAgreement,
+    *,
+    estimated_attributable_linear: float,
+    clock: LinearClock | None = None,
+    control_linear_predictor: float | None = None,
+) -> BorrowedAxisBias:
+    """Correct an attribution made with a borrowed axis, given its agreement.
+
+    Exact for a contrast that moves purely along the native axis. A real contrast also
+    has an off-axis part, which the borrowed axis reads as progress of its own:
+    ``s_v = (s u^T v + v^T d_perp) / v^T v``. Where that leakage is small beside the
+    axis term -- the regime in which any of this matters, since a contrast with almost
+    no axis movement has almost nothing to attribute -- the scale holds. Checked against
+    the independent time course, the predicted 0.937 matched observed ratios of 0.92 to
+    0.95 once the contrast was axis-dominated, and failed badly (0.11) on the day-3
+    contrast, which was almost entirely off-axis.
+
+    Pass ``clock`` and ``control_linear_predictor`` to convert the bias into years at
+    the control's operating point, which matters because a saturating transform
+    compresses a large linear bias into a small one in years.
+    """
+    if agreement.progress_attenuation == 0:
+        raise ValueError("the axes are orthogonal; no attribution can be corrected")
+    if agreement.clock_exposure_ratio is None:
+        raise ValueError("pass a clock to axis_agreement to obtain the exposure ratio")
+    scale = agreement.progress_attenuation * agreement.clock_exposure_ratio
+    if scale == 0:
+        raise ValueError("the borrowed axis carries no clock exposure")
+    corrected = estimated_attributable_linear / scale
+    bias_linear = corrected - estimated_attributable_linear
+    years: float | None = None
+    if clock is not None and control_linear_predictor is not None:
+        points = np.asarray(
+            [
+                control_linear_predictor + estimated_attributable_linear,
+                control_linear_predictor + corrected,
+            ],
+            dtype=np.float64,
+        )
+        ages = _anti_log_linear(points) if clock.transform == "horvath_anti_log" else points
+        years = float(ages[1] - ages[0])
+    return BorrowedAxisBias(
+        scale=scale,
+        estimated_attributable_linear=estimated_attributable_linear,
+        corrected_attributable_linear=corrected,
+        bias_linear=bias_linear,
+        bias_years=years,
     )
 
 

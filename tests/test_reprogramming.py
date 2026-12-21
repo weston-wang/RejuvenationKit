@@ -15,6 +15,7 @@ from rejuvenatekit.reprogramming import (
     LinearClock,
     ReprogrammingContrast,
     axis_agreement,
+    borrowed_axis_bias,
     clock_exposure,
     composition_subspace,
     contrasts_from_frame,
@@ -1323,3 +1324,76 @@ def test_composition_subspace_guards_its_inputs() -> None:
         fit.model_copy(update={"cell_types": ("a",)}).validate_fit()
     with pytest.raises(ValueError, match="one direction is required per"):
         fit.model_copy(update={"cell_types": ("b", "c")}).validate_fit()
+
+
+def test_borrowed_axis_bias_is_exact_for_a_pure_axis_contrast() -> None:
+    random = np.random.default_rng(503)
+    clock = linear_clock(transform="horvath_anti_log")
+    origin = random.uniform(0.3, 0.7, len(CPGS))
+    native_direction = random.normal(0, 0.05, len(CPGS))
+    other = random.normal(0, 0.05, len(CPGS))
+    other -= native_direction * (
+        float(other @ native_direction) / float(native_direction @ native_direction)
+    )
+    other *= np.linalg.norm(native_direction) / np.linalg.norm(other)
+    substitute_direction = 1.1 * (0.9 * native_direction + np.sqrt(1 - 0.81) * other)
+    frame = pd.DataFrame(
+        {
+            "fib": origin,
+            "ipsc": origin + native_direction,
+            "their_fib": origin,
+            "their_ipsc": origin + substitute_direction,
+        },
+        index=list(CPGS),
+    )
+    native = dedifferentiation_axis(
+        frame, origin_columns=["fib"], target_columns=["ipsc"], cpgs=clock.cpgs, name="native"
+    )
+    borrowed = dedifferentiation_axis(
+        frame,
+        origin_columns=["their_fib"],
+        target_columns=["their_ipsc"],
+        cpgs=clock.cpgs,
+        name="borrowed",
+    )
+    agreement = axis_agreement(native, borrowed, clock=clock)
+
+    progress = 0.25
+    control = pd.Series(origin, index=list(CPGS))
+    treated = pd.Series(origin + progress * native_direction, index=list(CPGS))
+    weights = clock.weights(clock.cpgs)
+    with_native = decompose_contrast(
+        clock, native, control=control, treated=treated, label="x", unit="u"
+    )
+    with_borrowed = decompose_contrast(
+        clock, borrowed, control=control, treated=treated, label="x", unit="u"
+    )
+    native_linear = with_native.axis_progress * float(weights @ native.restricted(clock.cpgs))
+    borrowed_linear = with_borrowed.axis_progress * float(weights @ borrowed.restricted(clock.cpgs))
+    control_linear = float(weights @ control.to_numpy(dtype=np.float64)) + clock.intercept
+    bias = borrowed_axis_bias(
+        agreement,
+        estimated_attributable_linear=borrowed_linear,
+        clock=clock,
+        control_linear_predictor=control_linear,
+    )
+    # For a contrast that moves purely along the native axis the correction is exact.
+    assert borrowed_linear / native_linear == pytest.approx(bias.scale, rel=1e-9)
+    assert bias.corrected_attributable_linear == pytest.approx(native_linear, rel=1e-9)
+    assert bias.bias_years is not None
+    # The retained term absorbs whatever the attribution loses.
+    assert bias.bias_years == pytest.approx(
+        with_native.dedifferentiation_years - with_borrowed.dedifferentiation_years, abs=1e-6
+    )
+    without_years = borrowed_axis_bias(agreement, estimated_attributable_linear=borrowed_linear)
+    assert without_years.bias_years is None
+    with pytest.raises(ValueError, match="pass a clock to axis_agreement"):
+        borrowed_axis_bias(
+            axis_agreement(native, borrowed), estimated_attributable_linear=borrowed_linear
+        )
+    orthogonal = agreement.model_copy(update={"progress_attenuation": 0.0})
+    with pytest.raises(ValueError, match="orthogonal"):
+        borrowed_axis_bias(orthogonal, estimated_attributable_linear=borrowed_linear)
+    no_exposure = agreement.model_copy(update={"clock_exposure_ratio": 0.0})
+    with pytest.raises(ValueError, match="no clock exposure"):
+        borrowed_axis_bias(no_exposure, estimated_attributable_linear=borrowed_linear)

@@ -22,6 +22,14 @@ Keep a Changelog format.
   the culture-duration direction is shorter than replicate noise and is refused by name;
   adding vector exposure moves 1.8 of transient reprogramming's 8.6 retained years into the
   identity-attributable part.
+- **The cost of a borrowed axis, in closed form.** `borrowed_axis_bias` turns an axis
+  agreement into the factor by which it rescales the attributable term,
+  `progress_attenuation * clock_exposure_ratio`, and inverts it. The two factors partly
+  cancel: 0.837 and 1.119 give 0.937 for the two independently measured axes, so the years
+  attributed are much more robust than the progress. Exact for a contrast moving purely
+  along the axis, and checked against the independent time course, where it matched observed
+  ratios of 0.92 to 0.95 on axis-dominated contrasts and failed as documented (0.11) on a
+  contrast that was almost entirely off-axis.
 - **Cell composition as an identity subspace, for tissue experiments.** `composition_subspace`
   builds directions from purified cell-type reference profiles, and the coordinates it returns
   are the estimated proportion changes themselves, reported by `proportion_changes` with the
