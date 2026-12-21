@@ -722,6 +722,36 @@ a technical replicate pair.
 | O1_treated_13d_exp1 | `treated` | O1 | 13_1 | 13 | |
 | O1_treated_13d_exp2 | `treated` | O1 | 13_2 | 13 | |
 
+### No clock for your platform either
+
+Where no published clock covers the platform and tissue, `--fit-clock` fits one on the
+sheet's `reference` rows and reports what it can carry before using it. Reference rows need
+an `age`, and an `individual` where several arrays come from one animal, so that folds are
+formed over animals.
+
+```bash
+rejuvenatekit reprogramming \
+  --methylation betas.csv \
+  --samples samples.csv \
+  --fit-clock --fit-clock-name "kidney ridge clock" \
+  --window 1.5 2.5 \
+  --output report.md
+```
+
+| sample | role | unit | age | individual |
+|---|---|---|---|---|
+| untreated_04 | `reference` | | 1.75 | mouse04 |
+| untreated_05 | `reference` | | 2.10 | mouse05 |
+
+The report then opens with a *Fitted clock* section carrying the held-out error over the
+training range, the same inside `--window`, the age-acceleration spread against the
+chronological spread, the held-out slope, and the smallest detectable shift at 3, 5, 10 and
+30 units. It states in words whether the clock orders the reference individuals in the
+window by age, and whether the estimates below it are on the scale of years or attenuated
+towards zero by a factor it names — the two things a reader of a reprogramming result needs
+and never gets. `--window` defaults to the reference ages' full range; give the band the
+study actually sits in.
+
 Treated samples are matched to controls by `unit` and `pair`; contrasts are averaged within
 `unit` before inference, so `unit` is the donor, animal or cell line that the confidence
 interval is about. A replicate group with an odd sample out is skipped and the report says

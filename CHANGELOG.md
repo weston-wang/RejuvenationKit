@@ -7,6 +7,16 @@ Keep a Changelog format.
 
 ### Added
 
+- **The whole gauntlet from the command line.** `rejuvenatekit reprogramming --fit-clock`
+  fits a clock on the sample sheet's new `reference` rows (which carry an `age`, and an
+  `individual` where several arrays come from one animal) and opens the report with what that
+  clock can carry: held-out error over the training range and inside `--window`, the
+  age-acceleration spread against the chronological spread, the held-out slope, and the
+  smallest detectable shift at 3, 5, 10 and 30 units. It states in words whether the clock
+  orders the reference individuals in the window by age, and whether the estimates below are
+  on the scale of years or attenuated towards zero by a named factor. A programme no longer
+  has to assemble five functions correctly to get the checks that decide whether its result
+  means anything.
 - **Attenuation: a fitted clock's gain, and how to divide it out.** A clock fitted on a narrow
   band of reference age has its coefficients shrunk, so a year of real biological change registers
   as less than a year of clock change and every estimate read off it is pulled towards zero. The

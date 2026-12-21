@@ -74,7 +74,15 @@ The report splits each clock change into the part attributable to movement along
 measured dedifferentiation axis and the part that survives it, with donor-level intervals,
 the induction window, the assay-noise budget and the units a target effect needs. On Gill
 et al. 2022's transient arm it returns −8.6 retained years (−19.6, +2.5) out of a −9.7-year
-clock drop. See [the method write-up](docs/reprogramming.md).
+clock drop.
+
+Where no published clock covers your platform and tissue, add `--fit-clock` and give the
+sheet `reference` rows with an `age`: the report then fits a clock with folds over
+individuals and opens by saying what it can carry -- whether it can order the reference
+individuals in the age band your study sits in, the smallest shift it could detect from 3,
+5, 10 or 30 units, and whether the estimates under it are on the scale of years or
+attenuated towards zero by a factor it names. See
+[the method write-up](docs/reprogramming.md).
 
 ## No Python needed for a lifespan report
 

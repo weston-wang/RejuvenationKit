@@ -266,3 +266,127 @@ def test_reprogramming_report_input_errors(tmp_path: Path) -> None:
     empty = tmp_path / "empty_clock.csv"
     pd.Series([1.0], index=["intercept"], name="coefficient").to_csv(empty)
     assert run(sheet, f"Empty={empty}") == 2
+
+
+def reference_inputs(path: Path, *, spread: float, seed: int = 23) -> tuple[Path, Path]:
+    """The reprogramming fixture plus a reference cohort of a chosen age spread."""
+    matrix, sheet, _ = reprogramming_inputs(path, seed=seed)
+    frame = pd.read_csv(matrix, index_col=0)
+    random = np.random.default_rng(seed + 1)
+    ageing = random.normal(0, 0.03, frame.shape[0])
+    base = frame.iloc[:, 0].to_numpy()
+    rows = []
+    for index in range(12):
+        age = 50.0 + spread * (index / 11 - 0.5)
+        name = f"ref{index:02d}"
+        frame[name] = np.clip(
+            base + (age - 50.0) * ageing + random.normal(0, 0.004, frame.shape[0]), 0.001, 0.999
+        )
+        rows.append({"sample": name, "role": "reference", "age": age, "individual": name})
+    reference_matrix = path / "methylation_reference.csv"
+    frame.to_csv(reference_matrix)
+    reference_sheet = path / "samples_reference.csv"
+    pd.concat([pd.read_csv(sheet), pd.DataFrame(rows)], ignore_index=True).to_csv(
+        reference_sheet, index=False
+    )
+    return reference_matrix, reference_sheet
+
+
+def test_reprogramming_report_can_fit_its_own_clock(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    matrix, sheet = reference_inputs(tmp_path, spread=20.0)
+    code = main(
+        [
+            "reprogramming",
+            "--methylation",
+            str(matrix),
+            "--samples",
+            str(sheet),
+            "--fit-clock",
+            "--fit-clock-name",
+            "in-house clock",
+            "--window",
+            "40",
+            "60",
+        ]
+    )
+    assert code == 0
+    report = capsys.readouterr().out
+    assert "## Fitted clock: in-house clock" in report
+    assert "folds over individuals" in report
+    assert "Held-out slope on true age" in report
+    assert "Smallest detectable mean shift" in report
+    # A clock fitted on a cohort spread across the window should resolve it, and the
+    # report must say so in words rather than leaving the reader to compare two numbers.
+    assert "it orders the reference individuals in this window by age" in report
+    # And the decomposition still runs, under the fitted clock's name.
+    assert "| **Retained** |" in report
+
+
+def test_reprogramming_report_refuses_to_trust_a_narrow_cohort(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    matrix, sheet = reference_inputs(tmp_path, spread=0.4, seed=29)
+    code = main(
+        [
+            "reprogramming",
+            "--methylation",
+            str(matrix),
+            "--samples",
+            str(sheet),
+            "--fit-clock",
+        ]
+    )
+    assert code == 0
+    report = capsys.readouterr().out
+    # Either the clock fails to resolve the window, or it attenuates too far to correct.
+    assert (
+        "cannot order the reference individuals in this window by age" in report
+        or "attenuated towards zero" in report
+        or "runs backwards or not at all" in report
+    )
+
+
+def test_reprogramming_report_fit_clock_errors(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    matrix, sheet, _clock = reprogramming_inputs(tmp_path, seed=31)
+    # Neither a clock file nor a fitted clock.
+    assert main(["reprogramming", "--methylation", str(matrix), "--samples", str(sheet)]) == 2
+    assert "at least one --clock" in capsys.readouterr().err
+    # --fit-clock with no reference rows.
+    assert (
+        main(
+            [
+                "reprogramming",
+                "--methylation",
+                str(matrix),
+                "--samples",
+                str(sheet),
+                "--fit-clock",
+            ]
+        )
+        == 2
+    )
+    assert "role 'reference'" in capsys.readouterr().err
+    # Reference rows without ages.
+    reference_matrix, reference_sheet = reference_inputs(tmp_path, spread=20.0, seed=37)
+    frame = pd.read_csv(reference_sheet)
+    frame.loc[frame["role"] == "reference", "age"] = None
+    ageless = tmp_path / "ageless.csv"
+    frame.to_csv(ageless, index=False)
+    assert (
+        main(
+            [
+                "reprogramming",
+                "--methylation",
+                str(reference_matrix),
+                "--samples",
+                str(ageless),
+                "--fit-clock",
+            ]
+        )
+        == 2
+    )
+    assert "needs an 'age' value" in capsys.readouterr().err
