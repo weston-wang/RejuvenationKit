@@ -26,9 +26,10 @@ important gap.
 
 These are ordered by how often they block a real preclinical aging analysis.
 
-1. **Clustered designs beyond lifespan.** Lifespan comparisons now resample whole cages or litters.
-   The longitudinal treatment-effect and combination analyses still treat animals as independent,
-   and design planning does not yet account for clustering.
+1. **Clustered designs beyond lifespan.** Lifespan comparisons and the randomized
+   longitudinal treatment-effect evaluator now handle whole cages or litters. The
+   combination-interaction analyses still treat animals as independent, and design planning does
+   not yet account for clustering.
 2. **Hazard models.** Restricted mean survival time, site-stratified comparisons, combination
    interactions and resampling-based power planning are implemented. Cox models are still missing
    for designs where hazard ratios are the prespecified estimand.

@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from scipy.stats import t as student_t
 
 from rejuvenatekit._small_sample import variance_corrected, welch_critical_values
 from rejuvenatekit.combinations import AssignmentMechanism
@@ -173,13 +174,17 @@ class RandomizedInferenceProvenance(BaseModel):
         "pooled within-group covariance recomputed for every permutation"
     ] = "pooled within-group covariance recomputed for every permutation"
     permutation_method: Literal[
-        "subject-label permutation within randomization strata with fixed treated counts"
+        "subject-label permutation within randomization strata with fixed treated counts",
+        "cluster-label permutation within randomization strata with fixed treated clusters",
     ] = "subject-label permutation within randomization strata with fixed treated counts"
     bootstrap_method: Literal[
-        "within-group bootstrap with small-sample variance correction and Welch t interval"
+        "within-group bootstrap with small-sample variance correction and Welch t interval",
+        "within-group cluster bootstrap with G/(G-1) variance correction and Welch t interval "
+        "on cluster degrees of freedom",
     ] = "within-group bootstrap with small-sample variance correction and Welch t interval"
     multiplicity_method: Literal["holm across follow-up visits"] = "holm across follow-up visits"
     randomization_strata: tuple[tuple[str, str], ...] = ()
+    randomization_clusters: tuple[tuple[str, str], ...] = ()
     fold_assignment_method: Literal[
         "seeded shuffle of sorted group identifiers with round-robin folds"
     ] = "seeded shuffle of sorted group identifiers with round-robin folds"
@@ -201,6 +206,12 @@ class RandomizedInferenceProvenance(BaseModel):
                 sorted((*self.treated_subject_ids, *self.control_subject_ids))
             ):
                 raise ValueError("randomization strata must cover every subject once, sorted")
+        if self.randomization_clusters:
+            clustered_ids = tuple(subject_id for subject_id, _ in self.randomization_clusters)
+            if clustered_ids != tuple(
+                sorted((*self.treated_subject_ids, *self.control_subject_ids))
+            ):
+                raise ValueError("randomization clusters must cover every subject once, sorted")
         visit_ids = tuple(item.visit_id for item in self.follow_up_visits)
         if len(visit_ids) != len(set(visit_ids)):
             raise ValueError("randomized-inference follow-up visits must be unique")
@@ -271,6 +282,8 @@ class VisitTreatmentEffect(BaseModel):
     control_subjects: int = Field(ge=1)
     omnibus_squared_mahalanobis_distance: float = Field(ge=0)
     permutation_p_value: float = Field(gt=0, le=1)
+    treated_clusters: int | None = Field(default=None, ge=2)
+    control_clusters: int | None = Field(default=None, ge=2)
     holm_adjusted_permutation_p_value: float | None = Field(default=None, gt=0, le=1)
     effects: tuple[FeatureTreatmentEffect, ...] = Field(min_length=1)
 
@@ -355,16 +368,31 @@ class TreatmentEffectReport(BaseModel):
             for visit in self.visit_effects
         ):
             raise ValueError("treatment effects do not match the configured channel axis")
-        treated_folds = _subject_folds(
-            provenance.treated_subject_ids,
-            provenance.config.cross_validation_folds,
-            provenance.config.random_seed + 1,
-        )
-        control_folds = _subject_folds(
-            provenance.control_subject_ids,
-            provenance.config.cross_validation_folds,
-            provenance.config.random_seed,
-        )
+        cluster_map = dict(provenance.randomization_clusters)
+        if cluster_map:
+            treated_folds = _cluster_folds(
+                provenance.treated_subject_ids,
+                cluster_map,
+                provenance.config.cross_validation_folds,
+                provenance.config.random_seed + 1,
+            )
+            control_folds = _cluster_folds(
+                provenance.control_subject_ids,
+                cluster_map,
+                provenance.config.cross_validation_folds,
+                provenance.config.random_seed,
+            )
+        else:
+            treated_folds = _subject_folds(
+                provenance.treated_subject_ids,
+                provenance.config.cross_validation_folds,
+                provenance.config.random_seed + 1,
+            )
+            control_folds = _subject_folds(
+                provenance.control_subject_ids,
+                provenance.config.cross_validation_folds,
+                provenance.config.random_seed,
+            )
         score_keys = [(score.follow_up_visit_id, score.subject_id) for score in self.subject_scores]
         if len(score_keys) != len(set(score_keys)):
             raise ValueError("subject scores must be unique within each follow-up")
@@ -470,6 +498,7 @@ class RandomizedTreatmentEffectEvaluator:
         treated_label: str = "treated",
         control_label: str = "control",
         randomization_strata: Mapping[str, str] | None = None,
+        randomization_clusters: Mapping[str, str] | None = None,
     ) -> TreatmentEffectReport:
         """Evaluate prespecified treated and control subjects at every follow-up.
 
@@ -477,6 +506,14 @@ class RandomizedTreatmentEffectEvaluator:
         which treatment was randomized. Permutations then reassign labels only within
         strata, matching the actual randomization distribution. Omit it only for
         unrestricted (simple or complete) randomization.
+
+        ``randomization_clusters`` maps every subject to the cage, litter or other unit
+        that was assigned to treatment as a whole. Animals sharing a cage share a
+        microenvironment, so their outcomes are correlated and the effective sample
+        size is closer to the number of cages than the number of animals. With
+        clusters, permutations reassign whole clusters, bootstrap intervals resample
+        whole clusters, and cross-validation keeps cage-mates in the same fold.
+        Every cluster must lie in one arm and, when strata are given, one stratum.
         """
         if not follow_ups:
             raise ValueError("at least one follow-up visit is required")
@@ -498,19 +535,44 @@ class RandomizedTreatmentEffectEvaluator:
         if randomization_strata is not None and set(randomization_strata) != set(selected):
             raise ValueError("randomization strata must cover exactly the treated and controls")
         strata = dict(randomization_strata or {})
-        _validate_visit_order(study, baseline, follow_ups, selected)
-        folds = {
-            **_subject_folds(
-                control_subject_ids,
-                self.config.cross_validation_folds,
-                self.config.random_seed,
-            ),
-            **_subject_folds(
+        clusters = dict(randomization_clusters or {})
+        if randomization_clusters is not None:
+            _validate_clusters(
+                clusters,
                 treated_subject_ids,
+                control_subject_ids,
+                strata,
                 self.config.cross_validation_folds,
-                self.config.random_seed + 1,
-            ),
-        }
+            )
+        _validate_visit_order(study, baseline, follow_ups, selected)
+        if clusters:
+            folds = {
+                **_cluster_folds(
+                    control_subject_ids,
+                    clusters,
+                    self.config.cross_validation_folds,
+                    self.config.random_seed,
+                ),
+                **_cluster_folds(
+                    treated_subject_ids,
+                    clusters,
+                    self.config.cross_validation_folds,
+                    self.config.random_seed + 1,
+                ),
+            }
+        else:
+            folds = {
+                **_subject_folds(
+                    control_subject_ids,
+                    self.config.cross_validation_folds,
+                    self.config.random_seed,
+                ),
+                **_subject_folds(
+                    treated_subject_ids,
+                    self.config.cross_validation_folds,
+                    self.config.random_seed + 1,
+                ),
+            }
         random = np.random.default_rng(self.config.random_seed)
         visit_effects: list[VisitTreatmentEffect] = []
         subject_scores: list[CrossValidatedSubjectScore] = []
@@ -562,6 +624,7 @@ class RandomizedTreatmentEffectEvaluator:
                     follow_up_visit_id=follow_up.visit_id,
                     random=random,
                     strata=strata,
+                    clusters=clusters,
                 )
             )
         adjusted_p_values = _holm_adjust(tuple(item.permutation_p_value for item in visit_effects))
@@ -592,7 +655,21 @@ class RandomizedTreatmentEffectEvaluator:
             ),
             fold_calibrations=tuple(fold_calibrations),
             randomization_strata=tuple(sorted(strata.items())),
+            randomization_clusters=tuple(sorted(clusters.items())),
         )
+        if clusters:
+            inference_provenance = inference_provenance.model_copy(
+                update={
+                    "permutation_method": (
+                        "cluster-label permutation within randomization strata "
+                        "with fixed treated clusters"
+                    ),
+                    "bootstrap_method": (
+                        "within-group cluster bootstrap with G/(G-1) variance correction "
+                        "and Welch t interval on cluster degrees of freedom"
+                    ),
+                }
+            )
         return TreatmentEffectReport(
             study_id=study.study_id,
             baseline_visit_id=baseline.visit_id,
@@ -741,7 +818,17 @@ class RandomizedTreatmentEffectEvaluator:
         follow_up_visit_id: str,
         random: np.random.Generator,
         strata: Mapping[str, str],
+        clusters: Mapping[str, str] | None = None,
     ) -> VisitTreatmentEffect:
+        if clusters:
+            return self._clustered_visit_effect(
+                treated,
+                controls,
+                follow_up_visit_id=follow_up_visit_id,
+                random=random,
+                strata=strata,
+                clusters=clusters,
+            )
         treated_matrix = np.asarray(list(treated.values()), dtype=np.float64)
         control_matrix = np.asarray(list(controls.values()), dtype=np.float64)
         combined = np.vstack((treated_matrix, control_matrix))
@@ -812,6 +899,179 @@ class RandomizedTreatmentEffectEvaluator:
             permutation_p_value=permutation_p_value,
             effects=effects,
         )
+
+    def _clustered_visit_effect(
+        self,
+        treated: dict[str, NDArray[np.float64]],
+        controls: dict[str, NDArray[np.float64]],
+        *,
+        follow_up_visit_id: str,
+        random: np.random.Generator,
+        strata: Mapping[str, str],
+        clusters: Mapping[str, str],
+    ) -> VisitTreatmentEffect:
+        """Cluster-randomized permutation test and cluster-bootstrap intervals."""
+        treated_matrix = np.asarray(list(treated.values()), dtype=np.float64)
+        control_matrix = np.asarray(list(controls.values()), dtype=np.float64)
+        combined = np.vstack((treated_matrix, control_matrix))
+        combined_ids = (*treated, *controls)
+        is_treated = np.zeros(len(combined), dtype=bool)
+        is_treated[: len(treated_matrix)] = True
+        cluster_of = np.asarray([clusters[item] for item in combined_ids], dtype=object)
+        cluster_labels = sorted(set(cluster_of))
+        members = {label: np.flatnonzero(cluster_of == label) for label in cluster_labels}
+        cluster_treated = {label: bool(is_treated[members[label][0]]) for label in cluster_labels}
+        cluster_stratum = {
+            label: strata.get(combined_ids[members[label][0]], "") for label in cluster_labels
+        }
+        strata_clusters = [
+            [label for label in cluster_labels if cluster_stratum[label] == stratum]
+            for stratum in sorted(set(cluster_stratum.values()))
+        ]
+        statistic = _omnibus_statistic(combined, is_treated, self.config)
+        exceedances = 0
+        for _ in range(self.config.permutations):
+            permuted = np.zeros(len(combined), dtype=bool)
+            for labels in strata_clusters:
+                flags = random.permutation([cluster_treated[label] for label in labels])
+                for label, flag in zip(labels, flags, strict=True):
+                    permuted[members[label]] = flag
+            if permuted.all() or not permuted.any():
+                exceedances += 1
+                continue
+            exceedances += _omnibus_statistic(combined, permuted, self.config) >= statistic
+        permutation_p_value = (exceedances + 1) / (self.config.permutations + 1)
+
+        treated_mean, treated_se, treated_groups = _cluster_mean_bootstrap(
+            treated_matrix,
+            np.asarray([clusters[item] for item in treated], dtype=object),
+            self.config.bootstrap_samples,
+            random,
+        )
+        control_mean, control_se, control_groups = _cluster_mean_bootstrap(
+            control_matrix,
+            np.asarray([clusters[item] for item in controls], dtype=object),
+            self.config.bootstrap_samples,
+            random,
+        )
+        observed_difference = treated_mean - control_mean
+        treated_term = treated_se**2
+        control_term = control_se**2
+        standard_errors = np.sqrt(treated_term + control_term)
+        denominator = treated_term**2 / (treated_groups - 1) + control_term**2 / (
+            control_groups - 1
+        )
+        minimum_df = min(treated_groups, control_groups) - 1
+        degrees_of_freedom = np.where(
+            denominator > 0,
+            (treated_term + control_term) ** 2 / np.where(denominator > 0, denominator, 1.0),
+            minimum_df,
+        )
+        degrees_of_freedom = np.maximum(degrees_of_freedom, minimum_df)
+        critical_values = student_t.ppf(
+            0.5 + self.config.confidence_level / 2, df=degrees_of_freedom
+        )
+        effects = tuple(
+            FeatureTreatmentEffect(
+                feature=feature.feature,
+                modality=feature.modality,
+                treated_mean_change=float(treated_mean[index]),
+                control_mean_change=float(control_mean[index]),
+                difference_in_differences=float(observed_difference[index]),
+                standard_error=(
+                    float(standard_errors[index]) if standard_errors[index] > 0 else None
+                ),
+                confidence_interval_low=float(
+                    observed_difference[index] - critical_values[index] * standard_errors[index]
+                ),
+                confidence_interval_high=float(
+                    observed_difference[index] + critical_values[index] * standard_errors[index]
+                ),
+            )
+            for index, feature in enumerate(self.config.features)
+        )
+        return VisitTreatmentEffect(
+            follow_up_visit_id=follow_up_visit_id,
+            treated_subjects=len(treated_matrix),
+            control_subjects=len(control_matrix),
+            omnibus_squared_mahalanobis_distance=statistic,
+            permutation_p_value=permutation_p_value,
+            treated_clusters=treated_groups,
+            control_clusters=control_groups,
+            effects=effects,
+        )
+
+
+def _cluster_mean_bootstrap(
+    values: NDArray[np.float64],
+    cluster_of: NDArray[np.object_],
+    samples: int,
+    random: np.random.Generator,
+) -> tuple[NDArray[np.float64], NDArray[np.float64], int]:
+    """Return an arm's subject mean, its cluster-bootstrap SE and the cluster count.
+
+    Whole clusters are resampled and the subject-weighted mean recomputed. The
+    bootstrap variance of a mean over G resampled units understates the unbiased
+    estimate by (G - 1) / G, so the standard error is scaled by sqrt(G / (G - 1)).
+    """
+    labels = sorted(set(cluster_of))
+    groups = len(labels)
+    if groups < 2:
+        raise ValueError("fewer than two clusters remain in an arm after exclusions")
+    sums = np.asarray(
+        [values[cluster_of == label].sum(axis=0) for label in labels], dtype=np.float64
+    )
+    sizes = np.asarray([np.count_nonzero(cluster_of == label) for label in labels], dtype=float)
+    draws = random.integers(0, groups, size=(samples, groups))
+    boot = sums[draws].sum(axis=1) / sizes[draws].sum(axis=1)[:, None]
+    standard_error = boot.std(axis=0, ddof=1) * np.sqrt(groups / (groups - 1))
+    return values.mean(axis=0), standard_error, groups
+
+
+def _validate_clusters(
+    clusters: Mapping[str, str],
+    treated_subject_ids: tuple[str, ...],
+    control_subject_ids: tuple[str, ...],
+    strata: Mapping[str, str],
+    folds: int,
+) -> None:
+    selected = (*treated_subject_ids, *control_subject_ids)
+    if set(clusters) != set(selected):
+        raise ValueError("randomization clusters must cover exactly the treated and controls")
+    treated = set(treated_subject_ids)
+    arm_of: dict[str, bool] = {}
+    stratum_of: dict[str, str] = {}
+    for subject_id in selected:
+        label = clusters[subject_id]
+        arm = subject_id in treated
+        if arm_of.setdefault(label, arm) != arm:
+            raise ValueError(
+                f"cluster {label!r} contains treated and control subjects; cluster "
+                "randomization requires every cluster to lie in one arm"
+            )
+        stratum = strata.get(subject_id, "")
+        if stratum_of.setdefault(label, stratum) != stratum:
+            raise ValueError(f"cluster {label!r} spans more than one randomization stratum")
+    treated_clusters = sum(arm_of.values())
+    control_clusters = len(arm_of) - treated_clusters
+    if treated_clusters < 2 or control_clusters < 2:
+        raise ValueError("cluster-level inference needs at least two clusters per arm")
+    if control_clusters < folds:
+        raise ValueError(
+            "cross-validation keeps clusters intact and needs at least as many control "
+            "clusters as folds"
+        )
+
+
+def _cluster_folds(
+    subject_ids: tuple[str, ...],
+    clusters: Mapping[str, str],
+    folds: int,
+    seed: int,
+) -> dict[str, int]:
+    cluster_ids = tuple(sorted({clusters[item] for item in subject_ids}))
+    by_cluster = _subject_folds(cluster_ids, folds, seed)
+    return {item: by_cluster[clusters[item]] for item in subject_ids}
 
 
 def _omnibus_statistic(

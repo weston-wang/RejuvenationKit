@@ -45,6 +45,33 @@ valid substitute for a prespecified observational estimand and confounding model
   90% at nominal 95% with 8 subjects per arm; the corrected interval covered 95.5%. Feature
   intervals ignore strata, so they are conservative under stratified randomization with strong
   stratum effects.
+- **Cages, litters and other clusters.** Pass `randomization_clusters={subject_id: cage}` when
+  animals share a cage or litter. Cage-mates share food, microbiota and handling, so their changes
+  are correlated and the information in the study is closer to the number of cages than the
+  number of animals. With clusters, the evaluator:
+  - permutes treatment labels between whole clusters (within strata, if given);
+  - resamples whole clusters for feature intervals, inflates the bootstrap SE by
+    \(\sqrt{G/(G-1)}\) and uses Welch–Satterthwaite degrees of freedom computed from cluster
+    counts;
+  - keeps cage-mates in the same cross-validation fold, so a held-out animal is never scored
+    against a reference built from its own cage.
+
+  Every cluster must sit in one arm (cage-level assignment, as when treatment is given in food or
+  water) and in one stratum. Simulated null studies, 2,000 per row (2 channels, follow-up change
+  with intraclass correlation ρ shared within cage):
+
+  | Cages per arm × mice per cage | ρ | Animal-level type I / coverage | Cage-level type I / coverage |
+  |---|---:|---:|---:|
+  | 6 × 4 | 0.0 | 5.1% / 94.5% | 5.3% / 94.6% |
+  | 6 × 4 | 0.1 | 10.0% / 90.6% | 5.8% / 95.1% |
+  | 6 × 4 | 0.3 | 21.8% / 83.8% | 6.2% / 94.6% |
+  | 10 × 3 | 0.1 | 8.1% / 92.6% | 4.8% / 95.0% |
+  | 10 × 3 | 0.3 | 16.4% / 87.1% | 4.9% / 94.9% |
+
+  The cage-level permutation test is exact under cage exchangeability: with a fresh permutation
+  seed per study, 10,000 isolated 6 × 4 replicates rejected at 5.0%. The 6 × 4 rows above reuse
+  one evaluator seed across studies, which correlates their Monte Carlo error. Ignoring cages
+  when ρ = 0 costs almost nothing, so pass the clusters whenever animals were housed together.
 - **Multiplicity.** `holm_adjusted_permutation_p_value` controls the family-wise error rate across
   follow-up visits. Channel-level intervals are not multiplicity-adjusted.
 

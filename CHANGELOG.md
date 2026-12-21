@@ -5,6 +5,15 @@ Keep a Changelog format.
 
 ## [Unreleased]
 
+### Added
+
+- **Cage and litter clustering for randomized longitudinal effects.**
+  `RandomizedTreatmentEffectEvaluator.evaluate(..., randomization_clusters=...)` permutes whole
+  clusters within strata, resamples whole clusters for feature intervals (SE × √(G/(G−1)),
+  Welch degrees of freedom from cluster counts) and keeps cage-mates in one cross-validation fold.
+  In simulated null studies with within-cage correlation 0.3, animal-level permutation tests
+  rejected 16–22% of the time; the cage-level test rejected 5–6%.
+
 ## [0.5.0a1] - 2026-12-21
 
 ### Added
