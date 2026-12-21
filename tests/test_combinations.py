@@ -370,3 +370,20 @@ def test_estimate_requires_explicit_subject_endpoint_batch() -> None:
     study, _ = factorial_fixture()
     with pytest.raises(ValueError, match="SubjectEndpointBatch"):
         FactorialCombinationAnalysis(config()).estimate(study, outcome=ESTIMAND.name)
+
+
+def test_two_by_two_plan_is_the_smallest_cell_size_reaching_exact_t_power() -> None:
+    from rejuvenatekit.combinations import _interaction_power
+
+    config = TwoByTwoDesignConfig(
+        interventions=("gene_a", "gene_b"),
+        target_interaction=2.0,
+        residual_standard_deviation=1.0,
+        power=0.8,
+    )
+    plan = recommend_two_by_two_design(config)
+    per_cell = plan.analyzable_subjects_per_cell
+    assert _interaction_power(per_cell, config, 0.05) >= 0.8
+    assert _interaction_power(per_cell - 1, config, 0.05) < 0.8
+    # The normal approximation would choose 8 per cell, which reaches only ~0.78 power.
+    assert per_cell == 9

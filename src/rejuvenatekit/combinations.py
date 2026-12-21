@@ -8,13 +8,13 @@ from enum import StrEnum
 from hashlib import sha256
 from itertools import combinations, product
 from math import ceil, isclose, isfinite, sqrt
-from statistics import NormalDist
 from typing import Protocol, Self
 
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
+from scipy.stats import nct as noncentral_t
 from scipy.stats import t as student_t
 
 from rejuvenatekit.endpoints import SubjectEndpointBatch
@@ -919,17 +919,41 @@ class DesignCellAllocation(BaseModel):
     active_interventions: tuple[str, ...]
 
 
+def _interaction_power(per_cell: int, config: TwoByTwoDesignConfig, alpha: float) -> float:
+    """Exact two-sided power of the classical t-test for the 2x2 interaction."""
+    degrees_of_freedom = 4 * per_cell - 4
+    standard_error = 2 * config.residual_standard_deviation / sqrt(per_cell)
+    noncentrality = abs(config.target_interaction) / standard_error
+    critical = float(student_t.ppf(1 - alpha / 2, df=degrees_of_freedom))
+    return float(
+        noncentral_t.sf(critical, degrees_of_freedom, noncentrality)
+        + noncentral_t.cdf(-critical, degrees_of_freedom, noncentrality)
+    )
+
+
 def recommend_two_by_two_design(config: TwoByTwoDesignConfig) -> FactorialDesignRecommendation:
-    """Plan equal cell sizes using the normal approximation to a four-cell contrast."""
+    """Plan equal cell sizes for a two-by-two interaction test.
+
+    The interaction contrast in a balanced 2x2 design with ``n`` animals per cell
+    has standard error ``2 sigma / sqrt(n)`` and is tested with ``4n - 4`` residual
+    degrees of freedom. Cell size is the smallest ``n`` whose exact noncentral-t
+    power reaches the target. A normal approximation would ignore the t
+    distribution's heavier tails and under-recommend animals at the small cell
+    sizes typical of preclinical studies.
+    """
     alpha_per_test = config.alpha / config.multiplicity_tests
-    normal = NormalDist()
-    critical = normal.inv_cdf(1 - alpha_per_test / 2)
-    power_quantile = normal.inv_cdf(config.power)
-    numerator = 2 * config.residual_standard_deviation * (critical + power_quantile)
-    analyzable = max(2, ceil((numerator / abs(config.target_interaction)) ** 2))
+    analyzable = 2
+    while _interaction_power(analyzable, config, alpha_per_test) < config.power:
+        analyzable += 1
+        if analyzable > 1_000_000:
+            raise ValueError("target interaction is too small to plan for")
     enrolled = ceil(analyzable / (1 - config.expected_dropout_fraction))
     expected_se = 2 * config.residual_standard_deviation / sqrt(analyzable)
-    minimum_detectable = expected_se * (critical + power_quantile)
+    degrees_of_freedom = 4 * analyzable - 4
+    minimum_detectable = expected_se * (
+        float(student_t.ppf(1 - alpha_per_test / 2, df=degrees_of_freedom))
+        + float(student_t.ppf(config.power, df=degrees_of_freedom))
+    )
     return FactorialDesignRecommendation(
         interventions=config.interventions,
         analyzable_subjects_per_cell=analyzable,
@@ -945,7 +969,7 @@ def recommend_two_by_two_design(config: TwoByTwoDesignConfig) -> FactorialDesign
             "continuous_gaussian_endpoint",
             "equal_cell_allocation",
             "common_residual_standard_deviation",
-            "two_sided_normal_approximation",
+            "two_sided_classical_t_test",
             "no_clinic_or_litter_clustering",
             "not_for_survival_or_repeated_measure_endpoints",
         ),
