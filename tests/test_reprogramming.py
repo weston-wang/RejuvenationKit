@@ -14,11 +14,15 @@ from rejuvenatekit.reprogramming import (
     ReprogrammingContrast,
     clock_exposure,
     contrasts_from_frame,
+    contrasts_from_frame_subspace,
     decompose_contrast,
+    decompose_contrast_subspace,
     dedifferentiation_axis,
     donors_needed_for_retained_rejuvenation,
+    identity_subspace,
     recommend_induction_window,
     summarize_retained_rejuvenation,
+    summarize_subspace_contrasts,
 )
 
 CPGS = tuple(f"cg{index:08d}" for index in range(40))
@@ -519,3 +523,208 @@ def test_pinned_series_checksums_are_recorded() -> None:
     for series in REPROGRAMMING_SERIES.values():
         assert re.fullmatch(r"[0-9a-f]{64}", series.sha256)
         assert series.url.startswith("https://ftp.ncbi.nlm.nih.gov/geo/series/")
+
+
+def subspace_frame(
+    directions: dict[str, np.ndarray], origin: np.ndarray, *, noise: float = 0.0, seed: int = 61
+) -> tuple[pd.DataFrame, list[dict[str, object]]]:
+    """Build reference samples for several directions, each with its own samples."""
+    random = np.random.default_rng(seed)
+    columns: dict[str, np.ndarray] = {"shared_origin": origin.copy()}
+    specification: list[dict[str, object]] = []
+    for name, vector in directions.items():
+        origins, targets = [], []
+        for index in range(2):
+            label = f"{name}_origin{index}"
+            origins.append(label)
+            columns[label] = origin + random.normal(0, noise, len(origin))
+        for index in range(2):
+            label = f"{name}_target{index}"
+            targets.append(label)
+            columns[label] = origin + vector + random.normal(0, noise, len(origin))
+        specification.append({"name": name, "origin": origins, "target": targets})
+    return pd.DataFrame(columns, index=list(CPGS)), specification
+
+
+def test_subspace_with_one_direction_matches_the_single_axis() -> None:
+    random = np.random.default_rng(71)
+    clock = linear_clock(transform="horvath_anti_log")
+    origin = random.uniform(0.2, 0.8, len(CPGS))
+    vector = random.normal(0, 0.1, len(CPGS))
+    frame, specification = subspace_frame({"pluripotency": vector}, origin)
+    subspace = identity_subspace(frame, directions=specification, cpgs=clock.cpgs)
+    axis = dedifferentiation_axis(
+        frame,
+        origin_columns=["pluripotency_origin0", "pluripotency_origin1"],
+        target_columns=["pluripotency_target0", "pluripotency_target1"],
+        cpgs=clock.cpgs,
+    )
+    treated = pd.Series(origin + 0.3 * vector + random.normal(0, 0.01, len(CPGS)), index=list(CPGS))
+    control = pd.Series(origin, index=list(CPGS))
+    single = decompose_contrast(clock, axis, control=control, treated=treated, label="x", unit="u")
+    multiple = decompose_contrast_subspace(
+        clock, subspace, control=control, treated=treated, label="x", unit="u"
+    )
+    assert multiple.progress[0][1] == pytest.approx(single.axis_progress)
+    assert multiple.identity_years == pytest.approx(single.dedifferentiation_years)
+    assert multiple.retained_years == pytest.approx(single.retained_years)
+    assert multiple.condition_number == pytest.approx(1.0)
+
+
+def test_subspace_absorbs_a_second_confounder_the_single_axis_misses() -> None:
+    random = np.random.default_rng(73)
+    clock = linear_clock()
+    weights = clock.weights(CPGS)
+    origin = random.uniform(0.2, 0.8, len(CPGS))
+    pluripotency = random.normal(0, 0.1, len(CPGS))
+    culture = random.normal(0, 0.1, len(CPGS))
+    # Make the confounder orthogonal to the axis, so one axis cannot see it at all.
+    culture -= pluripotency * (pluripotency @ culture) / (pluripotency @ pluripotency)
+    frame, specification = subspace_frame(
+        {"pluripotency": pluripotency, "culture": culture}, origin
+    )
+    subspace = identity_subspace(frame, directions=specification, cpgs=clock.cpgs)
+    assert subspace.direction_names == ("pluripotency", "culture")
+    assert subspace.condition_number == pytest.approx(1.0, abs=0.01)
+    axis = dedifferentiation_axis(
+        frame,
+        origin_columns=["pluripotency_origin0", "pluripotency_origin1"],
+        target_columns=["pluripotency_target0", "pluripotency_target1"],
+        cpgs=clock.cpgs,
+    )
+    control = pd.Series(origin, index=list(CPGS))
+    treated = pd.Series(origin + 0.2 * pluripotency + 0.5 * culture, index=list(CPGS))
+    single = decompose_contrast(clock, axis, control=control, treated=treated, label="x", unit="u")
+    multiple = decompose_contrast_subspace(
+        clock, subspace, control=control, treated=treated, label="x", unit="u"
+    )
+    # One axis attributes only the pluripotency part and calls the rest rejuvenation.
+    assert single.retained_years == pytest.approx(0.5 * float(weights @ culture), abs=1e-6)
+    # The subspace recovers both coordinates and leaves nothing retained.
+    assert dict(multiple.progress)["pluripotency"] == pytest.approx(0.2, abs=1e-6)
+    assert dict(multiple.progress)["culture"] == pytest.approx(0.5, abs=1e-6)
+    assert multiple.retained_years == pytest.approx(0.0, abs=1e-6)
+    assert sum(value for _, value in multiple.attributable_years) == pytest.approx(
+        multiple.identity_years
+    )
+
+
+def test_subspace_refuses_directions_shorter_than_noise_and_names_them() -> None:
+    random = np.random.default_rng(79)
+    origin = random.uniform(0.2, 0.8, len(CPGS))
+    frame, specification = subspace_frame(
+        {
+            "pluripotency": random.normal(0, 0.1, len(CPGS)),
+            "culture": np.full(len(CPGS), 0.0005),
+        },
+        origin,
+    )
+    frame["rep_a"] = origin
+    frame["rep_b"] = origin + 0.05
+    with pytest.raises(ValueError, match=r"shorter than assay noise.*culture"):
+        identity_subspace(
+            frame,
+            directions=specification,
+            cpgs=CPGS,
+            replicate_pairs=[("rep_a", "rep_b")],
+        )
+    duplicated = [
+        specification[0],
+        {**specification[0], "name": "copy"},
+    ]
+    with pytest.raises(ValueError, match="collinear"):
+        identity_subspace(frame, directions=duplicated, cpgs=CPGS)
+
+
+def test_subspace_noise_correction_covers_shared_reference_samples() -> None:
+    random = np.random.default_rng(83)
+    origin = random.uniform(0.2, 0.8, len(CPGS))
+    first = random.normal(0, 0.1, len(CPGS))
+    second = random.normal(0, 0.1, len(CPGS))
+    frame = pd.DataFrame(
+        {
+            "shared": origin,
+            "a": origin + first,
+            "b": origin + second,
+            "rep_a": origin,
+            "rep_b": origin + 0.02,
+        },
+        index=list(CPGS),
+    )
+    # Both directions start from the same sample, so their estimates share its noise.
+    specification = [
+        {"name": "first", "origin": ["shared"], "target": ["a"]},
+        {"name": "second", "origin": ["shared"], "target": ["b"]},
+    ]
+    subspace = identity_subspace(
+        frame,
+        directions=specification,
+        cpgs=CPGS,
+        replicate_pairs=[("rep_a", "rep_b")],
+    )
+    raw = np.asarray(subspace.raw_gram)
+    corrected = np.asarray(subspace.gram)
+    # The shared sample enters both directions with weight -1, so the off-diagonal
+    # noise term is the full summed variance, not zero.
+    assert corrected[0][1] < raw[0][1]
+    assert raw[0][1] - corrected[0][1] == pytest.approx(subspace.noise_variance_per_cpg, rel=1e-9)
+    assert raw[0][0] - corrected[0][0] == pytest.approx(
+        2 * subspace.noise_variance_per_cpg, rel=1e-9
+    )
+
+
+def test_subspace_summary_and_frame_helper() -> None:
+    random = np.random.default_rng(89)
+    clock = linear_clock()
+    origin = random.uniform(0.2, 0.8, len(CPGS))
+    pluripotency = random.normal(0, 0.1, len(CPGS))
+    culture = random.normal(0, 0.1, len(CPGS))
+    frame, specification = subspace_frame(
+        {"pluripotency": pluripotency, "culture": culture}, origin
+    )
+    for donor in range(3):
+        base = origin + random.normal(0, 0.02, len(CPGS))
+        frame[f"control{donor}"] = base
+        frame[f"treated{donor}"] = base + 0.2 * pluripotency + 0.3 * culture
+    subspace = identity_subspace(frame, directions=specification, cpgs=clock.cpgs)
+    contrasts = contrasts_from_frame_subspace(
+        clock,
+        subspace,
+        frame,
+        [
+            {
+                "treated": f"treated{donor}",
+                "control": f"control{donor}",
+                "unit": f"donor-{donor}",
+                "duration": 10,
+            }
+            for donor in range(3)
+        ],
+    )
+    assert len(contrasts) == 3
+    report = summarize_subspace_contrasts(contrasts, clock=clock.name, subspace=subspace.name)
+    assert len(report.units) == 3
+    assert report.retained_years_mean == pytest.approx(0.0, abs=1e-6)
+    assert report.axis_progress_mean == pytest.approx(0.2, abs=1e-6)
+    with pytest.raises(ValueError, match="at least two contrasts"):
+        summarize_subspace_contrasts(contrasts[:1], clock=clock.name, subspace=subspace.name)
+    with pytest.raises(ValueError, match="at least one direction"):
+        identity_subspace(frame, directions=[], cpgs=clock.cpgs)
+    with pytest.raises(ValueError, match="needs origin and target"):
+        identity_subspace(
+            frame, directions=[{"name": "x", "origin": [], "target": ["a"]}], cpgs=clock.cpgs
+        )
+    with pytest.raises(ValueError, match="reuses a sample"):
+        identity_subspace(
+            frame,
+            directions=[{"name": "x", "origin": ["control0"], "target": ["control0"]}],
+            cpgs=clock.cpgs,
+        )
+    with pytest.raises(ValueError, match="not in the methylation frame"):
+        identity_subspace(
+            frame,
+            directions=[{"name": "x", "origin": ["absent"], "target": ["control0"]}],
+            cpgs=clock.cpgs,
+        )
+    with pytest.raises(ValueError, match="does not cover"):
+        subspace.matrix(["cg99999999"])

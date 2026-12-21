@@ -40,7 +40,7 @@ maturation-phase transient reprogramming essentially none of a 10-year drop is.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Literal
+from typing import Literal, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -52,17 +52,24 @@ from scipy.stats import t as student_t
 __all__ = [
     "ClockExposure",
     "DedifferentiationAxis",
+    "IdentitySubspace",
     "InductionWindow",
     "LinearClock",
     "ReprogrammingContrast",
     "RetainedRejuvenationReport",
+    "SubspaceContrast",
+    "SubspaceDirection",
     "clock_exposure",
     "contrasts_from_frame",
+    "contrasts_from_frame_subspace",
     "decompose_contrast",
+    "decompose_contrast_subspace",
     "dedifferentiation_axis",
     "donors_needed_for_retained_rejuvenation",
+    "identity_subspace",
     "recommend_induction_window",
     "summarize_retained_rejuvenation",
+    "summarize_subspace_contrasts",
 ]
 
 AgeTransform = Literal["identity", "horvath_anti_log"]
@@ -571,6 +578,336 @@ def recommend_induction_window(
         retained_years_by_duration=tuple(curve["retained_years"].astype(float)),
         first_exceeding_duration=(float(exceeding["duration"].iloc[0]) if len(exceeding) else None),
     )
+
+
+class SubspaceDirection(BaseModel):
+    """One named direction of an identity subspace, with its sample weights."""
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str = Field(min_length=1)
+    coordinates: tuple[float, ...] = Field(min_length=2)
+    sample_weights: tuple[tuple[str, float], ...] = Field(min_length=2)
+
+    @property
+    def vector(self) -> npt.NDArray[np.float64]:
+        """The direction as an array in subspace CpG order."""
+        return np.asarray(self.coordinates, dtype=np.float64)
+
+
+class IdentitySubspace(BaseModel):
+    """Several confounding directions projected out together.
+
+    One axis answers "is this cell becoming pluripotent?". Real cultures move for
+    other reasons at the same time: days in culture, passage number, selection
+    pressure, exposure to the delivery vector without reprogramming. Each is a
+    direction in methylation space, and a change orthogonal to the pluripotency
+    axis alone can still lie inside one of them.
+
+    With directions as the columns of ``U``, the contrast's coordinates come from
+    least squares, ``a = G^-1 U^T d`` with ``G = U^T U``, and the attributable clock
+    change is ``w^T U a``. For one direction this reduces exactly to the single-axis
+    projection. ``G`` is corrected for the sampling noise of the directions
+    themselves, including the covariance induced where two directions share a
+    reference sample.
+
+    Directions that nearly coincide make the split between them arbitrary, so
+    ``condition_number`` is reported and should be read before the per-direction
+    attributions are. It is the condition number of the correlation matrix, so it
+    measures angles between directions rather than the harmless scale difference
+    between a long axis and a short one.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str = Field(min_length=1)
+    cpgs: tuple[str, ...] = Field(min_length=2)
+    directions: tuple[SubspaceDirection, ...] = Field(min_length=1)
+    gram: tuple[tuple[float, ...], ...] = Field(min_length=1)
+    raw_gram: tuple[tuple[float, ...], ...] = Field(min_length=1)
+    condition_number: float = Field(ge=1)
+    noise_variance_per_cpg: float = Field(ge=0)
+
+    @model_validator(mode="after")
+    def validate_subspace(self) -> IdentitySubspace:
+        """Require square Gram matrices sized to the directions and matching CpGs."""
+        size = len(self.directions)
+        for matrix, label in ((self.gram, "gram"), (self.raw_gram, "raw_gram")):
+            if len(matrix) != size or any(len(row) != size for row in matrix):
+                raise ValueError(f"{label} must be square with one row per direction")
+        if len(set(self.cpgs)) != len(self.cpgs):
+            raise ValueError("subspace CpGs must be unique")
+        names = [item.name for item in self.directions]
+        if len(set(names)) != len(names):
+            raise ValueError("subspace directions must have unique names")
+        for item in self.directions:
+            if len(item.coordinates) != len(self.cpgs):
+                raise ValueError("each direction needs one coordinate per CpG")
+        return self
+
+    @property
+    def direction_names(self) -> tuple[str, ...]:
+        """Direction names in column order."""
+        return tuple(item.name for item in self.directions)
+
+    def matrix(self, cpgs: Sequence[str]) -> npt.NDArray[np.float64]:
+        """Return the CpG-by-direction matrix restricted and ordered to ``cpgs``."""
+        index = {cpg: position for position, cpg in enumerate(self.cpgs)}
+        missing = [item for item in cpgs if item not in index]
+        if missing:
+            raise ValueError(f"subspace {self.name!r} does not cover {missing[0]!r}")
+        rows = [index[item] for item in cpgs]
+        return np.column_stack([item.vector[rows] for item in self.directions])
+
+
+def identity_subspace(
+    profiles: pd.DataFrame,
+    *,
+    directions: Sequence[Mapping[str, object]],
+    cpgs: Sequence[str],
+    name: str = "identity subspace",
+    replicate_pairs: Sequence[tuple[str, str]] = (),
+) -> IdentitySubspace:
+    """Build a subspace from several named ``{name, origin, target}`` transitions.
+
+    Each entry gives a direction's reference samples, for example the pluripotency
+    axis from parental fibroblasts to iPSC, a vector-exposure direction from
+    untreated controls to cells that received the protocol without reprogramming,
+    and a culture-duration direction between early and late untreated controls.
+
+    The estimated directions carry sampling noise. Writing each direction as a
+    weighted sum of sample columns with weights ``C``, the noise contribution to the
+    Gram matrix is ``sigma^2 (C^T C)``, which covers both the diagonal inflation and
+    the covariance between directions that share a reference sample. It is estimated
+    from ``replicate_pairs`` and subtracted.
+    """
+    if not directions:
+        raise ValueError("at least one direction is required")
+    selected = _shared_cpgs(profiles.index, cpgs, "subspace")
+    block = profiles.loc[list(selected)]
+    built: list[SubspaceDirection] = []
+    weights_by_sample: list[dict[str, float]] = []
+    for entry in directions:
+        label = str(entry["name"])
+        origin = [str(item) for item in cast(Sequence[object], entry["origin"])]
+        target = [str(item) for item in cast(Sequence[object], entry["target"])]
+        if not origin or not target:
+            raise ValueError(f"direction {label!r} needs origin and target samples")
+        if set(origin) & set(target):
+            raise ValueError(f"direction {label!r} reuses a sample on both sides")
+        for column in (*origin, *target):
+            if column not in profiles.columns:
+                raise ValueError(f"sample {column!r} is not in the methylation frame")
+        weights: dict[str, float] = {}
+        for column in target:
+            weights[column] = weights.get(column, 0.0) + 1 / len(target)
+        for column in origin:
+            weights[column] = weights.get(column, 0.0) - 1 / len(origin)
+        coordinates = block[target].to_numpy(dtype=np.float64).mean(axis=1) - block[
+            origin
+        ].to_numpy(dtype=np.float64).mean(axis=1)
+        built.append(
+            SubspaceDirection(
+                name=label,
+                coordinates=tuple(float(value) for value in coordinates),
+                sample_weights=tuple(sorted(weights.items())),
+            )
+        )
+        weights_by_sample.append(weights)
+    matrix = np.column_stack([item.vector for item in built])
+    raw_gram = matrix.T @ matrix
+    noise = _replicate_noise_variance(profiles, selected, replicate_pairs)
+    samples = sorted({name for weights in weights_by_sample for name in weights})
+    coefficients = np.asarray(
+        [[weights.get(sample, 0.0) for sample in samples] for weights in weights_by_sample],
+        dtype=np.float64,
+    )
+    gram = raw_gram - noise * (coefficients @ coefficients.T)
+    eigenvalues = np.linalg.eigvalsh(gram)
+    if eigenvalues.min() <= 0:
+        lengths = {
+            item.name: float(gram[position, position]) for position, item in enumerate(built)
+        }
+        unusable = sorted(name for name, value in lengths.items() if value <= 0)
+        detail = (
+            f"shorter than assay noise: {unusable}"
+            if unusable
+            else "collinear once their sampling noise is accounted for"
+        )
+        raise ValueError(
+            f"the noise-corrected Gram matrix is not positive definite; directions are {detail}"
+        )
+    # Condition the correlation matrix, not the Gram: a short direction beside a long
+    # one is badly scaled, which is harmless, while a small angle between directions
+    # is what makes their separation arbitrary.
+    scale = np.sqrt(np.diag(gram))
+    correlation = gram / np.outer(scale, scale)
+    correlation_eigenvalues = np.linalg.eigvalsh(correlation)
+    if correlation_eigenvalues.min() <= 0:
+        raise ValueError("the noise-corrected directions are collinear")
+    return IdentitySubspace(
+        name=name,
+        cpgs=selected,
+        directions=tuple(built),
+        gram=tuple(tuple(float(value) for value in row) for row in gram),
+        raw_gram=tuple(tuple(float(value) for value in row) for row in raw_gram),
+        condition_number=float(correlation_eigenvalues.max() / correlation_eigenvalues.min()),
+        noise_variance_per_cpg=float(noise),
+    )
+
+
+class SubspaceContrast(BaseModel):
+    """A contrast decomposed against several identity directions at once."""
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    label: str = Field(min_length=1)
+    unit: str = Field(min_length=1)
+    duration: float | None = None
+    control_age: float
+    treated_age: float
+    total_years: float
+    progress: tuple[tuple[str, float], ...] = Field(min_length=1)
+    attributable_years: tuple[tuple[str, float], ...] = Field(min_length=1)
+    identity_years: float
+    retained_years: float
+    condition_number: float = Field(ge=1)
+    shared_cpgs: int = Field(ge=2)
+
+    @model_validator(mode="after")
+    def validate_subspace_decomposition(self) -> SubspaceContrast:
+        """Require the identity and retained parts to add up to the total."""
+        if not np.isclose(self.identity_years + self.retained_years, self.total_years, atol=1e-9):
+            raise ValueError("identity and retained years must sum to the total")
+        if tuple(name for name, _ in self.progress) != tuple(
+            name for name, _ in self.attributable_years
+        ):
+            raise ValueError("progress and attribution must name the same directions")
+        return self
+
+
+def decompose_contrast_subspace(
+    clock: LinearClock,
+    subspace: IdentitySubspace,
+    *,
+    control: pd.Series,
+    treated: pd.Series,
+    label: str,
+    unit: str,
+    duration: float | None = None,
+) -> SubspaceContrast:
+    """Project a contrast onto every identity direction before reading the clock.
+
+    ``progress`` gives each direction's coordinate, comparable to the single-axis
+    ``axis_progress``. ``attributable_years`` splits the identity-attributable change
+    between directions at the control's operating point; because the transform is
+    nonlinear the per-direction years are evaluated sequentially and sum exactly to
+    ``identity_years``. Read ``condition_number`` first: with nearly parallel
+    directions the total is stable but its division between them is not.
+    """
+    shared = _shared_cpgs(
+        pd.Index([item for item in control.index if item in set(treated.index)]),
+        [item for item in clock.cpgs if item in set(subspace.cpgs)],
+        "shared",
+    )
+    weights = clock.weights(shared)
+    matrix = subspace.matrix(shared)
+    control_values = control.loc[list(shared)].to_numpy(dtype=np.float64)
+    treated_values = treated.loc[list(shared)].to_numpy(dtype=np.float64)
+    difference = treated_values - control_values
+    gram = np.asarray(subspace.gram, dtype=np.float64)
+    coordinates = np.linalg.solve(gram, matrix.T @ difference)
+    control_linear = float(control_values @ weights + clock.intercept)
+    control_age = float(clock.to_years(control_linear))
+    treated_age = float(clock.to_years(treated_values @ weights + clock.intercept))
+    running = control_linear
+    attributions = []
+    for position, name in enumerate(subspace.direction_names):
+        step = float(coordinates[position] * (weights @ matrix[:, position]))
+        before = float(clock.to_years(running))
+        running += step
+        attributions.append((name, float(clock.to_years(running) - before)))
+    identity_years = float(clock.to_years(running) - control_age)
+    total = treated_age - control_age
+    return SubspaceContrast(
+        label=label,
+        unit=unit,
+        duration=duration,
+        control_age=control_age,
+        treated_age=treated_age,
+        total_years=total,
+        progress=tuple(
+            (name, float(coordinates[position]))
+            for position, name in enumerate(subspace.direction_names)
+        ),
+        attributable_years=tuple(attributions),
+        identity_years=identity_years,
+        retained_years=total - identity_years,
+        condition_number=subspace.condition_number,
+        shared_cpgs=len(shared),
+    )
+
+
+def summarize_subspace_contrasts(
+    contrasts: Sequence[SubspaceContrast],
+    *,
+    clock: str,
+    subspace: str,
+    confidence_level: float = 0.95,
+) -> RetainedRejuvenationReport:
+    """Average subspace contrasts within unit, then across units, as for one axis.
+
+    The report's ``axis_progress`` fields describe the whole identity subspace:
+    the mean is the fraction of the subspace-attributable clock change relative to
+    complete movement along the first direction, so read ``unit_frame`` and the
+    per-direction attributions on the contrasts for the detail.
+    """
+    if len(contrasts) < 2:
+        raise ValueError("at least two contrasts are required")
+    equivalent = [
+        ReprogrammingContrast(
+            label=item.label,
+            unit=item.unit,
+            duration=item.duration,
+            control_age=item.control_age,
+            treated_age=item.treated_age,
+            total_years=item.total_years,
+            axis_progress=dict(item.progress)[item.progress[0][0]],
+            dedifferentiation_years=item.identity_years,
+            retained_years=item.retained_years,
+            shared_cpgs=item.shared_cpgs,
+        )
+        for item in contrasts
+    ]
+    return summarize_retained_rejuvenation(
+        equivalent, clock=clock, axis=subspace, confidence_level=confidence_level
+    )
+
+
+def contrasts_from_frame_subspace(
+    clock: LinearClock,
+    subspace: IdentitySubspace,
+    profiles: pd.DataFrame,
+    pairs: Sequence[Mapping[str, object]],
+) -> tuple[SubspaceContrast, ...]:
+    """Decompose many contrasts against a subspace, as :func:`contrasts_from_frame` does."""
+    output = []
+    for row in pairs:
+        treated = str(row["treated"])
+        control = str(row["control"])
+        duration = row.get("duration")
+        output.append(
+            decompose_contrast_subspace(
+                clock,
+                subspace,
+                control=profiles[control],
+                treated=profiles[treated],
+                label=str(row.get("label", f"{treated} vs {control}")),
+                unit=str(row["unit"]),
+                duration=None if duration is None else float(duration),  # type: ignore[arg-type]
+            )
+        )
+    return tuple(output)
 
 
 def donors_needed_for_retained_rejuvenation(

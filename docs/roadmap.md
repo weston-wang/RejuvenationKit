@@ -33,10 +33,10 @@ These are ordered by how often they block a real preclinical aging analysis.
 2. **Hazard models.** Restricted mean survival time, site-stratified comparisons, combination
    interactions and resampling-based power planning are implemented. Cox models are still missing
    for designs where hazard ratios are the prespecified estimand.
-3. **Identity subspaces beyond one axis.** The reprogramming decomposition projects out a
-   single dedifferentiation direction. Proliferation, passage number and culture stress are
-   separate directions; the projection generalizes to a subspace but the estimator and its
-   noise correction for several directions are not implemented.
+3. **Confounders without a reference transition.** The reprogramming decomposition projects
+   out any direction with its own reference samples and refuses one shorter than assay noise,
+   but a confounder nobody measured is still reported as retained rejuvenation. Priors or
+   published culture signatures would extend this.
 4. **External validation.** Apply the package to at least one completed intervention study with
    the group that ran it, and publish the comparison with their original analysis, whatever it
    shows.

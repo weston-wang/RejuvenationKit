@@ -103,6 +103,48 @@ Three things follow, and none of them is visible from the clock readings alone.
    donors. Replicate control profiles alone differ by 3.4 years of Horvath age, so most of
    that scatter is measurement, not biology.
 
+### More than one confounder: identity subspaces
+
+One axis answers only "is this cell becoming pluripotent?". Cultures also move because of
+days in culture, passage number, selection pressure, and exposure to the delivery vector
+without reprogramming. Each is a direction, and a change orthogonal to the pluripotency
+axis can still lie inside one of them, where the single-axis estimator reports it as
+retained rejuvenation.
+
+`identity_subspace` takes several named transitions and projects all of them out at once,
+by least squares with the same noise correction extended to the whole Gram matrix,
+including the covariance between directions that share a reference sample. Two directions
+are estimable in this dataset beside pluripotency:
+
+| Direction | Reference samples | Squared length, raw → corrected |
+|---|---|---:|
+| Pluripotency | parental fibroblasts → iPSC | 17.034 → 16.758 |
+| Vector exposure | untreated controls → cells that received the protocol but failed to reprogram | 0.177 → 0.145 |
+| Culture duration | day-10 → day-17 untreated controls | 0.122 → **−0.043** |
+
+**Culture duration is not estimable here**, and the correction says so rather than
+silently projecting onto noise: its measured length is shorter than the replicate noise
+of the samples that define it, so `identity_subspace` refuses it and names it. Without
+the correction the estimator would happily attribute years to a direction that is noise.
+Pluripotency and vector exposure are nearly orthogonal (cosine 0.017, correlation-matrix
+condition number 1.0), so their attributions are well determined.
+
+Adding vector exposure to the projection:
+
+| Arm | Directions | Total | Identity-attributable | Retained (95% CI) |
+|---|---|---:|---:|---:|
+| Continuous | pluripotency | −22.0 y | −16.8 y | −5.2 (−8.0, −2.4), p = 0.010 |
+| Continuous | + vector exposure | −22.0 y | −17.4 y | −4.6 (−7.1, −2.1), p = 0.010 |
+| Transient | pluripotency | −9.7 y | −1.1 y | −8.6 (−19.6, +2.5), p = 0.079 |
+| Transient | + vector exposure | −9.7 y | −2.9 y | −6.8 (−18.7, +5.2), p = 0.136 |
+
+Transient reprogramming sits 0.57 of the way along the vector-exposure direction, which
+is unsurprising since those cells did receive the protocol, and that accounts for 1.8 of
+the 8.6 retained years, about a fifth of the claim. Continuous reprogramming barely moves,
+because SSEA4+ and CD13+ cells come from the same well and their vector exposure cancels
+in the contrast. This is what the generalization is for: the single-axis estimate was
+right about pluripotency and still credited a culture effect to rejuvenation.
+
 ### Where the window closes
 
 Axis progress identifies the transition directly. For continuous reprogramming it is
@@ -164,6 +206,28 @@ report = summarize_retained_rejuvenation(contrasts, clock=clock.name, axis=axis.
 window = recommend_induction_window(contrasts, maximum_axis_progress=0.1)
 ```
 
+To project out several confounders at once:
+
+```python
+from rejuvenatekit.reprogramming import (
+    contrasts_from_frame_subspace,
+    identity_subspace,
+    summarize_subspace_contrasts,
+)
+
+subspace = identity_subspace(
+    profiles,
+    directions=[
+        {"name": "pluripotency", "origin": parental_fibroblasts, "target": ipsc_lines},
+        {"name": "vector exposure", "origin": untreated, "target": failed_to_reprogram},
+    ],
+    cpgs=clock.cpgs,
+    replicate_pairs=control_replicates,
+)
+contrasts = contrasts_from_frame_subspace(clock, subspace, profiles, pairs)
+report = summarize_subspace_contrasts(contrasts, clock=clock.name, subspace=subspace.name)
+```
+
 `examples/reprogramming_identity_adjusted.py` runs the whole reanalysis above, streaming
 the two GEO matrices and keeping only the clock CpGs. RejuvenateKit does not ship clock
 coefficients; pass them from `biolearn`, `pyaging` or the clock's own publication.
@@ -172,10 +236,10 @@ coefficients; pass them from `biolearn`, `pyaging` or the clock's own publicatio
 
 - **It assumes a linear clock.** Neural clocks such as AltumAge have no weight vector, and
   the decomposition does not apply.
-- **It measures one axis at a time.** Proliferation, passage number and culture stress are
-  separate directions, and a change orthogonal to the pluripotency axis is reported as
-  retained even if another confounder explains it. The projection generalizes to a
-  subspace, which is the next planned step.
+- **It only projects out directions you can measure.** `identity_subspace` handles several
+  at once, but each needs its own reference samples, and one shorter than assay noise is
+  refused rather than estimated. A confounder with no reference transition is still
+  reported as retained.
 - **It cannot certify safety.** Low axis progress means the clock drop is not explained by
   movement toward pluripotency in methylation. It is not evidence about residual
   transgene expression, karyotype or tumourigenicity.

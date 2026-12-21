@@ -34,12 +34,16 @@ from rejuvenatekit.datasets import (
 from rejuvenatekit.reprogramming import (
     LinearClock,
     ReprogrammingContrast,
+    SubspaceContrast,
     clock_exposure,
     contrasts_from_frame,
+    contrasts_from_frame_subspace,
     dedifferentiation_axis,
     donors_needed_for_retained_rejuvenation,
+    identity_subspace,
     recommend_induction_window,
     summarize_retained_rejuvenation,
+    summarize_subspace_contrasts,
 )
 
 
@@ -117,6 +121,24 @@ def transient_pairs(profiles: pd.DataFrame) -> list[dict[str, object]]:
     return pairs
 
 
+def failed_to_reprogram(profiles: pd.DataFrame) -> list[str]:
+    """Cells that received the protocol but did not reprogram."""
+    return [
+        str(column)
+        for column in profiles.columns
+        if re.match(r"O\d_failed_to_transiently_reprogram_\d+days_exp\d$", str(column))
+    ]
+
+
+def untreated_controls(profiles: pd.DataFrame) -> list[str]:
+    """Untreated negative controls."""
+    return [
+        str(column)
+        for column in profiles.columns
+        if re.match(r"O\d_negative_control_\d+days_exp\d$", str(column))
+    ]
+
+
 def control_replicate_pairs(profiles: pd.DataFrame) -> list[tuple[str, str]]:
     """Negative controls measured twice for the same donor and duration."""
     pairs = []
@@ -152,6 +174,25 @@ def describe(
         f"p = {report.retained_years_p_value:.3f}"
         + (f", share from axis {share:.0%}" if share is not None else "")
     )
+
+
+def describe_subspace(
+    title: str, contrasts: Sequence[SubspaceContrast], clock: LinearClock, name: str
+) -> None:
+    """Print a subspace summary with its per-direction attributions."""
+    report = summarize_subspace_contrasts(contrasts, clock=clock.name, subspace=name)
+    low, high = report.retained_years_interval
+    print(f"  {title}: {len(contrasts)} contrasts, {len(report.units)} donors")
+    print(
+        f"    total {report.total_years_mean:+.1f} y, identity-attributable "
+        f"{report.dedifferentiation_years_mean:+.1f} y, retained "
+        f"{report.retained_years_mean:+.1f} y ({low:+.1f} to {high:+.1f}), "
+        f"p = {report.retained_years_p_value:.3f}"
+    )
+    progress = pd.DataFrame([dict(item.progress) for item in contrasts]).mean()
+    years = pd.DataFrame([dict(item.attributable_years) for item in contrasts]).mean()
+    for direction in progress.index:
+        print(f"    {direction}: progress {progress[direction]:+.3f}, {years[direction]:+.2f} y")
 
 
 def main() -> None:
@@ -236,6 +277,58 @@ def main() -> None:
             f"  last duration within a {arguments.max_axis_progress:.0%} ceiling: "
             f"{window.recommended_duration}, first exceeding: {window.first_exceeding_duration}"
         )
+        candidates = [
+            {
+                "name": "pluripotency",
+                "origin": fibroblasts,
+                "target": ipsc,
+            },
+            {
+                "name": "vector exposure",
+                "origin": untreated_controls(transient),
+                "target": failed_to_reprogram(transient),
+            },
+            {
+                "name": "culture duration",
+                "origin": [c for c in untreated_controls(transient) if "_10days_" in c],
+                "target": [c for c in untreated_controls(transient) if "_17days_" in c],
+            },
+        ]
+        while len(candidates) > 1:
+            try:
+                subspace = identity_subspace(
+                    transient,
+                    directions=candidates,
+                    cpgs=clock.cpgs,
+                    replicate_pairs=replicates,
+                    name=" + ".join(str(item["name"]) for item in candidates),
+                )
+            except ValueError as error:
+                print(f"  dropping a direction: {error}")
+                candidates = candidates[:-1]
+                continue
+            print(
+                f"  subspace {subspace.name}: correlation condition number "
+                f"{subspace.condition_number:.2f}"
+            )
+            describe_subspace(
+                "continuous, subspace",
+                contrasts_from_frame_subspace(
+                    clock, subspace, continuous, continuous_pairs(continuous)
+                ),
+                clock,
+                subspace.name,
+            )
+            describe_subspace(
+                "transient, subspace",
+                contrasts_from_frame_subspace(
+                    clock, subspace, transient, transient_pairs(transient)
+                ),
+                clock,
+                subspace.name,
+            )
+            break
+
         spread = float(np.std([item.retained_years for item in transient_contrasts], ddof=1))
         donors = donors_needed_for_retained_rejuvenation(
             retained_years=-10.0, donor_standard_deviation=spread

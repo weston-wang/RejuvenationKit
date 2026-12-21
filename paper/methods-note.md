@@ -216,6 +216,15 @@ replicate profiles of one biological state, \(\sum_j \sigma_j^2 (1/n_O + 1/n_T)\
 from replicate differences and subtracted from \(u^\top u\). Contrasts are averaged within donor
 before inference, with \(G - 1\) degrees of freedom across donors.
 
+Several confounders are projected out together by writing the directions as the columns of
+\(U\), taking coordinates \(a = G^{-1} U^\top d\) with \(G = U^\top U\), and attributing
+\(w^\top U a\). Writing each direction as a weighted sum of reference samples with weights
+\(C\), the noise contribution to \(G\) is \(\sigma^2 C^\top C\), which covers both the
+diagonal inflation and the covariance between directions sharing a reference sample. A
+direction whose corrected squared length is non-positive is not estimable and is refused.
+Collinearity is assessed on the correlation matrix rather than \(G\), so that a short
+direction beside a long one is not mistaken for ill-conditioning.
+
 ### 2.11 Partial-reprogramming reanalysis
 
 Gill et al. (2022) profiled both continuous Sendai OSKM reprogramming, sorted into SSEA4+
@@ -371,6 +380,24 @@ rapamycin-alone arm inside C2011 would have given equal precision with 720 rathe
 | Transient | Horvath skin & blood | −8.5 y | 0.006 | −0.9 y | −7.6 (−21.2, +6.1) | 10% |
 | Transient | PhenoAge | −7.0 y | −0.001 | +0.1 y | −7.1 (−53.4, +39.2) | −1% |
 
+**Table 12. Adding a vector-exposure direction (Horvath multi-tissue).**
+
+| Arm | Directions | Total | Identity-attributable | Retained (95% CI) |
+|---|---|---:|---:|---:|
+| Continuous | pluripotency | −22.0 y | −16.8 y | −5.2 (−8.0, −2.4) |
+| Continuous | + vector exposure | −22.0 y | −17.4 y | −4.6 (−7.1, −2.1) |
+| Transient | pluripotency | −9.7 y | −1.1 y | −8.6 (−19.6, +2.5) |
+| Transient | + vector exposure | −9.7 y | −2.9 y | −6.8 (−18.7, +5.2) |
+
+Three candidate directions were offered: pluripotency (parental fibroblasts to iPSC, corrected
+squared length 16.758), vector exposure (untreated controls to cells that received the protocol
+but failed to reprogram, 0.145) and culture duration (day-10 to day-17 untreated controls,
+−0.043). The third is shorter than the replicate noise of its own reference samples and was
+refused. The first two are nearly orthogonal, with cosine 0.017 and correlation condition number
+1.03. Transient reprogramming lies 0.574 along the vector-exposure direction, which accounts for
+1.8 of its 8.6 retained years; the continuous contrast is unaffected because its treated and
+control fractions come from the same well.
+
 Continuous: 11 contrasts, 4 donors. Transient: 13 contrasts, 3 donors. A share above 100% means
 the axis explains more than the whole observed drop, leaving a slightly positive retained term.
 Axis progress during continuous reprogramming is 0.030 at day 9, 0.039 at day 11 and 0.384 at
@@ -463,9 +490,8 @@ is close to optimal, and more animals are worth more than more visits.
 - Lifespan comparisons and randomized longitudinal effects resample whole cages, but the
   combination-interaction analyses still treat animals as independent.
 - The reprogramming decomposition assumes a linear clock, so it does not apply to neural clocks,
-  and it projects out one dedifferentiation direction at a time: a change orthogonal to the
-  pluripotency axis is reported as retained even when proliferation or culture stress explains
-  it. Low axis progress is evidence about methylation only, not about transgene expression,
+  and it can only project out directions with their own reference transitions: a confounder
+  nobody measured is still reported as retained. Low axis progress is evidence about methylation only, not about transgene expression,
   karyotype or tumourigenicity.
 - The partial-reprogramming reanalysis has three or four donors per arm. Its retained-years
   intervals for transient reprogramming include zero.

@@ -15,6 +15,13 @@ Keep a Changelog format.
   Gill et al. 2022 (GSE165178/GSE165179): 76-110% of the clock drop during continuous
   reprogramming is axis-attributable, against 10-12% for maturation-phase transient
   reprogramming, and the transient result needs about 21 donors for 80% power.
+- **Identity subspaces.** `identity_subspace` projects out several confounding directions
+  at once (pluripotency, vector exposure, culture duration) by least squares, with the noise
+  correction extended to the whole Gram matrix including the covariance between directions
+  that share a reference sample, and with a scale-free collinearity diagnostic. On Gill et al.
+  the culture-duration direction is shorter than replicate noise and is refused by name;
+  adding vector exposure moves 1.8 of transient reprogramming's 8.6 retained years into the
+  identity-attributable part.
 - **GEO partial-reprogramming adapters.** `datasets.download_reprogramming_methylation`
   streams the two 530 MB processed matrices, verifies their pinned SHA-256 from the streamed
   bytes and keeps only the requested CpGs.
