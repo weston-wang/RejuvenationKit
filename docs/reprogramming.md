@@ -1347,6 +1347,54 @@ And the case that matters most for anyone reaching for this first:
 The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
 restriction breaks orthonormality and an un-normalised basis would misreport the share.
 
+### The width must be fixed before the answer is read
+
+Auditing the widened null against the real data raised a red flag that turned out to be
+wrong, and a real problem underneath it.
+
+**The flag that was wrong.** The donor SE collapsed from 1.09 to 0.18 as the null widened,
+which looked like a null quietly absorbing the effect. It is not: the **identity share holds at
+85–90% across every width** rather than climbing toward 100%, so a wider null is not eating the
+contrast.
+
+**The real problem.** Reading the sorted contrast at increasing widths:
+
+| Width | Retained | Donor SD | Identity share |
+| ---: | ---: | ---: | ---: |
+| 3 (nominal) | +2.38 y | 2.18 | **107.5%** |
+| 5 | +0.78 y | 0.77 | 88.6% |
+| 8 | **−0.08 y** | **0.36** | 85.2% |
+| 12 | +1.17 y | 1.02 | 85.9% |
+
+A width picked by whichever gave the tightest interval lands on 8 and reports **−0.08 ± 0.38** —
+a far more publishable number than anything else on this page.
+
+That swing is **not** pure noise. Resampling the four donors at fixed width puts ~40% relative
+error on each donor SD (0.29 on 0.77, 0.15 on 0.36, 0.29 on 1.02) — right for four donors, but
+not enough to span 0.36 to 2.18. Width genuinely affects the donor spread.
+
+!!! danger "With four donors the question is unanswerable from the inside"
+
+    A bootstrap over the same four donors has **no held-out donors**, so it cannot separate a
+    real variance reduction from one that merely suits these four. Selecting width on the
+    outcome is therefore the post-selection error already guarded for rank — and here an
+    *unfalsifiable* one.
+
+`width_for_energy` fixes the width from the subspace's own spectrum before any contrast is
+read: the bootstrap union reaches 0.846 by width 3 and 0.933 by 5, so a 0.95 target gives 6 and
+a 0.90 target gives 4.
+
+!!! note "Width 3 removes more than the total movement"
+
+    The nominal null this package reports has an identity share of **107.5%** — above 100.
+    The identity projection removes more than the total movement, which happens when the
+    identity and retained components move in **opposite** directions. The retained estimate
+    there is a difference of two opposing terms, which is worth stating plainly rather than
+    leaving inside a rounding.
+
+None of this touches the [design result](#widening-the-null-removes-the-power-ceiling), which
+held the donor SD fixed at its observed value and varied only the basis error.
+
 ### Widening the null removes the power ceiling
 
 The calibration below leaves one hard constraint: basis error floors the combined standard

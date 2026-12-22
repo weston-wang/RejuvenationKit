@@ -21,6 +21,7 @@ from rejuvenatekit.subspace import (
     require_relevant_subspace,
     subspace_identifiability,
     widen_subspace_for_uncertainty,
+    width_for_energy,
 )
 
 CPGS = [f"cg{index:08d}" for index in range(120)]
@@ -563,3 +564,33 @@ def test_a_clock_can_be_fitted_against_a_widened_null() -> None:
     nominal_basis = subspace.matrix()
     leak = float(np.linalg.norm(nominal_basis.T @ weights) / np.linalg.norm(weights))
     assert leak < 1e-6
+
+
+def test_width_is_chosen_from_the_spectrum_not_the_answer() -> None:
+    """Width comes from cumulative energy, decided before any contrast is read."""
+    frame = profiles(24)
+    widened = widen_subspace_for_uncertainty(
+        frame, trajectories=trajectories(5), cpgs=CPGS, rank=2, width=8, draws=20, name="w"
+    )
+    narrow = width_for_energy(widened, energy=0.5)
+    broad = width_for_energy(widened, energy=0.999)
+    assert 1 <= narrow <= broad <= widened.rank
+    # A stricter energy target never asks for a narrower null.
+    assert width_for_energy(widened, energy=0.9) >= width_for_energy(widened, energy=0.6)
+
+
+def test_an_impossible_energy_target_is_refused() -> None:
+    """An energy outside (0, 1] is not a target, and an empty spectrum cannot answer."""
+    frame = profiles(24)
+    widened = widen_subspace_for_uncertainty(
+        frame, trajectories=trajectories(5), cpgs=CPGS, rank=2, width=4, draws=10, name="w"
+    )
+    for bad in (0.0, -0.1, 1.5):
+        with pytest.raises(ValueError, match="energy must lie"):
+            width_for_energy(widened, energy=bad)
+    empty = widened.model_copy(update={"spectrum": ()})
+    with pytest.raises(ValueError, match="carries no spectrum"):
+        width_for_energy(empty)
+    flat = widened.model_copy(update={"spectrum": (0.0, 0.0)})
+    with pytest.raises(ValueError, match="carries no energy"):
+        width_for_energy(flat)

@@ -837,3 +837,46 @@ def widen_subspace_for_uncertainty(
         spectrum=tuple(float(value) for value in spectrum),
         trajectories=len(trajectories),
     )
+
+
+def width_for_energy(subspace: IdentitySubspace, *, energy: float = 0.95) -> int:
+    """Choose a null width *before* seeing what it does to the answer.
+
+    Width must be fixed a priori. Reading the sorted contrast at widths 3, 5, 8 and 12 gave
+    retained estimates of +2.38, +0.78, -0.08 and +1.17 years, with donor standard deviations
+    of 2.18, 0.77, 0.36 and 1.02 -- so a width picked by whichever produced the tightest
+    interval would have landed on 8 and reported -0.08 plus or minus 0.38.
+
+    That swing is not pure noise. Resampling the four donors at a fixed width puts about 40 per
+    cent relative error on each donor standard deviation (0.29 on 0.77, 0.15 on 0.36, 0.29 on
+    1.02), which matches what four donors should give but does not span 0.36 to 2.18. Width
+    genuinely affects the donor spread.
+
+    The problem is that a bootstrap over the same four donors has no held-out donors, so it
+    cannot separate a real variance reduction from one that merely suits these four. With four
+    donors the question is unanswerable from the inside, which makes selecting width on the
+    outcome the same post-selection error already guarded for rank -- and an unfalsifiable one.
+
+    So this picks the width from the subspace's own spectrum: the smallest width whose
+    cumulative energy reaches ``energy``, decided before any contrast is read. For the
+    three-experiment subspace the bootstrap union reaches 0.846 by 3 and 0.933 by 5, so a 0.95
+    target gives 6 and a 0.90 target gives 4.
+
+    The widening itself is sound -- the identity share holds at 85 to 90 per cent across every
+    width rather than climbing toward 100, so a wider null is not quietly absorbing the effect.
+    It is only the *choice* of width that must not look at the answer.
+    """
+    if not 0.0 < energy <= 1.0:
+        raise ValueError(f"energy must lie in (0, 1], not {energy}")
+    if not subspace.spectrum:
+        raise ValueError("the subspace carries no spectrum, so width cannot be chosen from it")
+
+    running = 0.0
+    total = float(sum(subspace.spectrum))
+    if total <= 0.0:
+        raise ValueError("the subspace spectrum carries no energy")
+    for index, value in enumerate(subspace.spectrum, start=1):
+        running += float(value) / total
+        if running >= energy:
+            return index
+    return len(subspace.spectrum)

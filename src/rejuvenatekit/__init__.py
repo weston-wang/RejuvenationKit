@@ -196,6 +196,7 @@ from rejuvenatekit.subspace import (
     require_relevant_subspace,
     subspace_identifiability,
     widen_subspace_for_uncertainty,
+    width_for_energy,
 )
 from rejuvenatekit.surrogates import (
     HeldOutUnitPrediction,
@@ -473,5 +474,6 @@ __all__ = [
     "unit_effects_from_subjects",
     "validate_surrogate",
     "widen_subspace_for_uncertainty",
+    "width_for_energy",
 ]
 __version__ = "0.5.0a1"
