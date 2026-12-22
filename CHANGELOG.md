@@ -44,6 +44,21 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **The library path checked against the analysis it was built from.** The in vivo functions were
+  written from this session's scratchpad analyses, and whether they reproduce them had never been
+  checked -- an entry point that does not reproduce the result it was built from is worse than no
+  entry point at all.
+  The real 4F data run through `fit_shared_slope_clock`, `calibrate_in_experiment` and
+  `assess_in_vivo_experiment` reproduces it exactly: +0.013 y (-0.121, +0.148) at p = 0.8388 and
+  SE 0.065, with all six strata resolving (slopes 0.935 to 1.012, standard errors 0.009 to 0.019,
+  r 0.997 to 1.000), the comparator automatically restricted to a 0.01 age gap, and 0.211 y
+  detectable at 90 per cent power and 0.250 at 97. So the figure a reader gets from three library
+  calls is the figure on the evidence page.
+  `tests/test_in_vivo_pipeline.py` keeps that path under CI, planting a known effect and checking
+  the three-function path recovers it, since the 4F data is not in the repository. Writing it
+  caught a fixture bug worth recording: the aging direction must be SHARED between the cohort a
+  clock is fitted on and the cohort it is applied to, or the clock reads noise and returns a null
+  that looks like a real one.
 - **In-experiment calibration, closing the last manual step in the corrected path.**
   `assess_in_vivo_experiment` took already-computed readings, so fitting the clock and calibrating
   it stayed manual -- and calibration is exactly where one of the four errors lives.

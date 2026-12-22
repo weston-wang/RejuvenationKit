@@ -116,6 +116,15 @@ leaves too few controls, records where the calibration came from instead of assu
 reports via `excluded_above()` the smallest effect the design would actually have caught — so a
 null is never read as absence.
 
+!!! success "The library path was checked against the analysis it was built from"
+
+    The real 4F data run through these three functions — `fit_shared_slope_clock`,
+    `calibrate_in_experiment`, `assess_in_vivo_experiment` — reproduces the scratchpad analysis
+    exactly: **+0.013 y (−0.121, +0.148), p = 0.8388, SE 0.065**, with all six strata resolving
+    (slopes 0.935–1.012, r 0.997–1.000), the comparator automatically restricted to a 0.01 age
+    gap, and 0.211 y detectable at 90% power. `tests/test_in_vivo_pipeline.py` keeps that path
+    under CI against a planted effect, since the data itself is not in the repository.
+
 For the in vitro layout, `assess_reprogramming_experiment` plays the same role and additionally
 requires an adjudicated, relevant identity subspace.
 
