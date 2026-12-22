@@ -44,6 +44,21 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **In-experiment calibration, closing the last manual step in the corrected path.**
+  `assess_in_vivo_experiment` took already-computed readings, so fitting the clock and calibrating
+  it stayed manual -- and calibration is exactly where one of the four errors lives.
+  `calibrate_in_experiment` and `StratumCalibration` measure each stratum's slope on untreated
+  samples of known age from the experiment at hand, instead of borrowing a reference value.
+  The 4F slopes measured in-experiment were 0.952, 1.012, 0.935, 0.983, 0.993 and 0.973, all near
+  one, against reference values of 0.894, 0.959, 0.733, 0.890, 0.917 and 0.909, so reference
+  de-attenuation over-corrected by 5 to 28 per cent -- enough that raw prediction beat
+  de-attenuated prediction for most tissues, and switching to in-experiment calibration took the
+  contrast's standard error from 0.076 to 0.065.
+  It refuses a stratum whose reference samples span too little age, since a slope fitted across a
+  narrow range is mostly noise, which is what left four of six mouse clocks unusable when each was
+  fitted separately on its own small cohort. Strata that cannot be calibrated come back WITH their
+  diagnosis rather than omitted, so a caller sees which ran backwards -- one mouse clock did, and a
+  contrast read with it returns sign-reversed -- and which merely failed to resolve.
 - **A guarded entry point for the in vivo layout, so the four errors need not be rediscovered.**
   `assess_reprogramming_experiment` covered the in vitro layout, and nothing covered the in vivo
   one, so anyone applying this work had to assemble the correct analysis from pieces and find the

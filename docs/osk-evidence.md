@@ -102,7 +102,15 @@ result = assess_in_vivo_experiment(
 print(result.verdict())
 ```
 
-It averages within animal before anything else, checks the arms for age balance and cuts the
+The calibration that feeds it comes from `calibrate_in_experiment`, which measures each
+stratum's slope on untreated samples of known age from the same experiment rather than borrowing
+a reference value — the 4F slopes were 1.05–1.28× their reference counterparts, so reference
+de-attenuation over-corrected, and switching took the standard error from 0.076 to 0.065. It
+refuses a stratum whose reference samples span too little age (a slope fitted across a narrow
+range is mostly noise) and names the ones that run **backwards**, since one mouse clock did and
+a contrast read with it comes back sign-reversed.
+
+`assess_in_vivo_experiment` averages within animal before anything else, checks the arms for age balance and cuts the
 comparator to the overlapping range when they differ, refuses rather than guesses when matching
 leaves too few controls, records where the calibration came from instead of assuming it, and
 reports via `excluded_above()` the smallest effect the design would actually have caught — so a

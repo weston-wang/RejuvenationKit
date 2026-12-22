@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from rejuvenatekit.clock_fitting import (
+    calibrate_in_experiment,
     clock_resolution,
     fit_clock,
     fit_shared_slope_clock,
@@ -358,3 +359,65 @@ def test_a_shared_fit_needs_more_than_one_stratum() -> None:
         fit_shared_slope_clock(frame, ages=ages, strata=single, penalty=0.01)
     with pytest.raises(ValueError, match="at least two folds"):
         fit_shared_slope_clock(frame, ages=ages, strata=strata, penalty=0.01, folds=1)
+
+
+def _calibration_fixture(
+    slope: float = 0.95, span: tuple[float, float] = (0.3, 2.3), samples: int = 12
+) -> tuple[dict[str, float], dict[str, float], dict[str, str], list[str]]:
+    """Readings that track age with a known slope, in two strata."""
+    rng = np.random.default_rng(23)
+    readings, ages, strata, reference = {}, {}, {}, []
+    for index in range(samples):
+        for stratum in ("liver", "muscle"):
+            key = f"{stratum}_{index}"
+            age = float(rng.uniform(*span))
+            readings[key] = slope * age + 0.1 + float(rng.normal(0.0, 0.03))
+            ages[key] = age
+            strata[key] = stratum
+            reference.append(key)
+    return readings, ages, strata, reference
+
+
+def test_calibration_recovers_the_slope_in_the_experiment_at_hand() -> None:
+    """The measured slope matches the planted one, per stratum."""
+    readings, ages, strata, reference = _calibration_fixture(slope=0.95)
+    out = calibrate_in_experiment(readings, ages=ages, strata=strata, reference_samples=reference)
+    assert set(out) == {"liver", "muscle"}
+    for calibration in out.values():
+        assert calibration.slope == pytest.approx(0.95, abs=0.08)
+        assert calibration.resolves
+        assert not calibration.inverted
+        assert "of age on" in calibration.verdict()
+
+
+def test_a_backwards_clock_is_named_as_such() -> None:
+    """One mouse clock ran backwards; a contrast read with it comes back sign-reversed."""
+    readings, ages, strata, reference = _calibration_fixture(slope=-0.4)
+    out = calibrate_in_experiment(readings, ages=ages, strata=strata, reference_samples=reference)
+    for calibration in out.values():
+        assert calibration.inverted
+        assert not calibration.resolves
+        assert "BACKWARDS" in calibration.verdict()
+        assert "sign-reversed" in calibration.verdict()
+
+
+def test_a_narrow_age_range_cannot_calibrate() -> None:
+    """A slope fitted across a narrow range is mostly noise, so it is refused."""
+    readings, ages, strata, reference = _calibration_fixture(span=(1.0, 1.1))
+    with pytest.raises(ValueError, match="cannot be measured here"):
+        calibrate_in_experiment(readings, ages=ages, strata=strata, reference_samples=reference)
+
+
+def test_calibration_needs_readings_ages_and_strata_together() -> None:
+    """All three are required, and three samples is the floor for a slope."""
+    readings, ages, strata, reference = _calibration_fixture()
+    with pytest.raises(ValueError, match="at least three samples"):
+        calibrate_in_experiment(
+            readings,
+            ages=ages,
+            strata=strata,
+            reference_samples=reference,
+            minimum_samples=2,
+        )
+    with pytest.raises(ValueError, match="needs all three"):
+        calibrate_in_experiment(readings, ages=ages, strata=strata, reference_samples=["nobody"])
