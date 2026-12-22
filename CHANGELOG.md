@@ -25,6 +25,41 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **A resolved identity/retained split, on twelve donors.** Searching GEO rather than
+  asserting the data did not exist turned up GSE295849: 60 EPIC arrays, twelve donors, each
+  with its own day-0 baseline. It is the first series here where the donor constraint is not
+  binding, and it vindicates the design page on the first dataset that satisfied it.
+  The intervention is blood-to-induced-neural-stem-cell conversion, not transient OSK, which
+  makes it the sharpest test of this package's central claim rather than a weaker one: the
+  cells genuinely become another cell type, and Horvath reads progenitor states at about zero
+  years whatever the donor's age, so movement toward the new identity IS movement toward
+  clock zero. The series also supplies the identity endpoint the split needs -- small-molecule
+  neural progenitors, the same destination by a different route.
+  With a LEAVE-DONOR-OUT axis (nine of twelve contribute endpoint arrays, so an all-donor
+  axis is fitted partly to the samples it judges): total -37.70 y (-54.39, -21.01), identity
+  -26.22 y (-36.38, -16.07), retained -11.48 y (-19.86, -3.09), p = 0.012. All three
+  resolved. Restricted to the nine adult baselines: retained -15.66 y (-25.40, -5.92),
+  p = 0.006. The identity share is 69-70 per cent either way.
+  So the published de-aging is real and most of it is not rejuvenation: seven tenths is the
+  cell-type change, and the remaining three tenths is the first retained estimate in this
+  package whose interval excludes zero. It is resolved because twelve donors is past the
+  threshold of ten, not because the effect is large or the clock is good.
+  Caveats stated in the example and the docs: no donor ages, so no gain correction and no
+  resolution check, making the figure a floor on magnitude; Horvath applied well outside its
+  training cell types; and three donors with ~1 y baselines sit where the anti-log compresses
+  so hard that a large negative change is arithmetically impossible, which is why the adult
+  subset is reported separately.
+- **The registry pins multi-part series.** GEO ships some matrices as several files carrying
+  disjoint column blocks for the same probes, which the single-URL schema could not express.
+  `ReprogrammingSeries` now takes `parts` -- a url and SHA-256 for each -- under the new
+  `beta_parts` layout, and a dataclass guard requires exactly one of a single pinned file or
+  a pinned list of parts, so a source can never go unverified. Every part is hashed on its
+  own, so a reprocessed block cannot pass on the strength of its siblings.
+  One format wrinkle is handled explicitly because it silently corrupts labels: a part
+  written by R's `write.table` can carry a trailing empty header field, making the header one
+  longer than the data. Trusting the header length shifts every sample label in that part by
+  one, which is how this was caught -- the first build mismatched a column and was only
+  spotted because one array failed to join.
 - **A consolidated design page: what would settle it.** The design requirements were
   computed piecemeal across six examples and never gathered, which made the most actionable
   part of the project the hardest to find. `docs/what-would-settle-it.md` and

@@ -1075,6 +1075,60 @@ usually scaled.
 
 `examples/transient_reprogramming_verdict.py` produces this table from GEO.
 
+## A resolved split, at last: twelve donors instead of five
+
+Everything above ends unresolved, and [the design page](what-would-settle-it.md) says why:
+five donors where ten were needed. GSE295849 has **twelve**, each with its own day-0
+baseline. It is the first series here where the donor constraint is not binding, and the
+answer changes accordingly.
+
+The intervention is not transient OSK. It is conversion of blood cells to induced neural
+stem cells, and the authors report epigenetic de-aging. That makes it the sharpest available
+test of this package's central claim, because the confound is maximal and undeniable: the
+cells really do become another cell type, and Horvath's clock reads progenitor states at
+about zero years whatever the donor's age. Movement toward the new identity *is* movement
+toward clock zero.
+
+The series supplies the one thing the split needs — an identity endpoint that is not the
+treated cells. Small-molecule neural progenitors reach the same destination by a different
+route, so the axis runs blood → progenitor, **built leaving out each donor it is applied
+to**. Nine of the twelve contribute progenitor arrays, so an all-donor axis would be fitted
+partly to the samples it then judges, which manufactures retained years from nothing.
+
+| Converted endpoint | Total | Identity | **Retained** |
+| --- | ---: | ---: | ---: |
+| All 12 donors | −37.70 y (−54.39, −21.01) | −26.22 y (−36.38, −16.07) | **−11.48 y (−19.86, −3.09)**, p = 0.012 |
+| 9 adult baselines | −50.06 y (−62.49, −37.63) | −34.40 y (−39.88, −28.91) | **−15.66 y (−25.40, −5.92)**, p = 0.006 |
+
+**All three components are resolved**, and the identity share is stable at 69–70 per cent
+across both readings.
+
+**The de-aging is real and most of it is not rejuvenation.** About seven tenths is the cells
+becoming a different cell type, which this clock scores as young by construction. The
+remaining three tenths is resolved and excludes zero — the first retained estimate in this
+package that does.
+
+It is resolved because twelve donors is past the threshold of ten, not because the effect is
+large or the clock is good. That is the design page's prediction coming true on the first
+dataset that satisfied it.
+
+### What it does not establish
+
+This is neural-stem-cell conversion, not transient OSK, so it does not answer the question
+the Gill analysis asks. No donor ages are published, so there is no gain correction and no
+resolution check; by the [positive control](#does-any-of-this-find-a-real-effect) an
+uncorrected estimate understates by 23–42 per cent, which makes −11.5 y a floor on magnitude
+rather than a point value. And Horvath's clock is applied here far outside the cell types it
+was fitted on — the within-donor pairing and the identity projection are what make that
+tolerable, not an assumption that the clock behaves normally off-distribution.
+
+Three donors have baselines near one year, where the anti-log compresses hard enough that a
+large negative change is arithmetically impossible; that is why the table reports the nine
+adult baselines separately, and the effect is larger there.
+
+`examples/insc_conversion_verdict.py` reproduces it. Note that the series ships its matrix
+as three files, which is why the registry now pins multi-part series.
+
 ## In vivo OSK: a grid of brackets instead of a refusal
 
 Earlier this page reports that no in vivo estimate is published from GSE190665, because six

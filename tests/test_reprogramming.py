@@ -532,14 +532,45 @@ def test_pinned_series_checksums_are_recorded() -> None:
         "age_reference",
         "blood_reference",
         "continuous",
+        "insc_conversion",
         "mouse_in_vivo",
         "time_course",
         "transient",
     }
+    prefix = "https://ftp.ncbi.nlm.nih.gov/geo/series/"
     for series in REPROGRAMMING_SERIES.values():
-        assert re.fullmatch(r"[0-9a-f]{64}", series.sha256)
-        assert series.url.startswith("https://ftp.ncbi.nlm.nih.gov/geo/series/")
-        assert series.layout in {"beta", "signal_intensities", "series_matrix"}
+        assert series.layout in {
+            "beta",
+            "beta_parts",
+            "signal_intensities",
+            "series_matrix",
+        }
+        if series.parts:
+            # A split series pins every part, so a reprocessed block cannot slip through
+            # on the strength of its siblings still matching.
+            assert not series.url and not series.sha256
+            assert series.layout == "beta_parts"
+            for url, digest in series.parts:
+                assert re.fullmatch(r"[0-9a-f]{64}", digest)
+                assert url.startswith(prefix)
+            assert len({digest for _, digest in series.parts}) == len(series.parts)
+        else:
+            assert re.fullmatch(r"[0-9a-f]{64}", series.sha256)
+            assert series.url.startswith(prefix)
+
+
+def test_a_series_must_pin_exactly_one_kind_of_source() -> None:
+    """Neither source, or both at once, would leave a download silently unverified."""
+    from rejuvenatekit.datasets.reprogramming import ReprogrammingSeries
+
+    with pytest.raises(ValueError, match="either url and sha256, or parts"):
+        ReprogrammingSeries(accession="X", description="d")
+    with pytest.raises(ValueError, match="either url and sha256, or parts"):
+        ReprogrammingSeries(
+            accession="X", description="d", url="u", sha256="s", parts=(("a", "b"),)
+        )
+    with pytest.raises(ValueError, match="needs layout 'beta_parts'"):
+        ReprogrammingSeries(accession="X", description="d", parts=(("a", "b"),))
 
 
 def subspace_frame(

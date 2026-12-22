@@ -26,6 +26,7 @@ https://doi.org/10.1073/pnas.1413299111
 
 from __future__ import annotations
 
+import csv
 import gzip
 import hashlib
 import io
@@ -67,13 +68,22 @@ class ReprogrammingSeries:
     """
 
     accession: str
-    url: str
-    sha256: str
     description: str
+    url: str = ""
+    sha256: str = ""
     layout: str = "beta"
+    parts: tuple[tuple[str, str], ...] = ()
     header_rows: int = 1
     accession_row: bool = True
     sample_titles: tuple[tuple[str, str], ...] = ()
+
+    def __post_init__(self) -> None:
+        """Require exactly one of a single pinned file or a pinned list of parts."""
+        single = bool(self.url and self.sha256)
+        if single == bool(self.parts):
+            raise ValueError(f"{self.accession}: set either url and sha256, or parts, but not both")
+        if self.parts and self.layout != "beta_parts":
+            raise ValueError(f"{self.accession}: a multi-part series needs layout 'beta_parts'")
 
 
 REPROGRAMMING_SERIES: dict[str, ReprogrammingSeries] = {
@@ -150,6 +160,34 @@ REPROGRAMMING_SERIES: dict[str, ReprogrammingSeries] = {
             "age-spread reference cohort for fitting a clock and for known-truth checks"
         ),
         layout="series_matrix",
+    ),
+    "insc_conversion": ReprogrammingSeries(
+        accession="GSE295849",
+        description=(
+            "Berg et al. blood-to-induced-neural-stem-cell conversion, 60 EPIC arrays, 12 "
+            "donors, each with a day-0 blood baseline and converted timepoints, plus "
+            "small-molecule neural progenitors as an independently derived identity "
+            "endpoint: the published 'epigenetic de-aging' claim, with enough donors to "
+            "resolve the retained component"
+        ),
+        layout="beta_parts",
+        parts=(
+            (
+                "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE295nnn/GSE295849/suppl/"
+                "GSE295849_Berg_et_al_beta_values_1.txt.gz",
+                "c13d9efcb094e57d8f69f819440620de671bd398b45e8c24c29194aa7f228d32",
+            ),
+            (
+                "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE295nnn/GSE295849/suppl/"
+                "GSE295849_Berg_et_al_beta_values_2.txt.gz",
+                "4ca091cef1128ddcea24e6c2b349c038ae1de8dc4eb302f7f218304e17479fcd",
+            ),
+            (
+                "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE295nnn/GSE295849/suppl/"
+                "GSE295849_Berg_et_al_beta_values_3.txt.gz",
+                "fa92b4124a5bd7c69a878ae4557d2def91b1698203fc975fe63003de27640f2d",
+            ),
+        ),
     ),
     "mouse_in_vivo": ReprogrammingSeries(
         accession="GSE190665",
@@ -364,6 +402,53 @@ class _HashingReader(io.RawIOBase):
         return self._digest.hexdigest()
 
 
+def _multipart_columns(
+    series: ReprogrammingSeries,
+    wanted: frozenset[str],
+    *,
+    verify_checksum: bool,
+    timeout: float,
+) -> tuple[list[str], dict[str, list[str]]]:
+    """Stream every part of a split series and join the kept probes across them.
+
+    GEO sometimes ships one matrix as several files, each carrying a disjoint block of
+    columns for the same probes. Each part is streamed and hashed on its own, and only the
+    requested probes are retained, so the full set -- hundreds of megabytes -- is never
+    stored. A probe missing from any part is dropped rather than padded, since a short row
+    would silently misalign every column after the gap.
+
+    One wrinkle the format forces: a part written by R's ``write.table`` may carry a
+    trailing empty header field, so the header can be one longer than the data. Taking the
+    non-empty header names and reading exactly that many values keeps the two aligned; the
+    alternative, trusting the header length, shifts every sample label in that part by one.
+    """
+    names: list[str] = []
+    values: dict[str, list[str]] = {}
+    for url, expected in series.parts:
+        request = Request(url, headers={"User-Agent": _USER_AGENT})
+        with urlopen(request, timeout=timeout) as response:
+            reader = _HashingReader(response)
+            with gzip.GzipFile(fileobj=reader) as unzipped:
+                stream = io.TextIOWrapper(unzipped, encoding="utf-8", errors="replace")
+                header = [
+                    field.strip('"').strip() for field in stream.readline().rstrip("\n").split("\t")
+                ]
+                columns = [field for field in header if field]
+                for line in stream:
+                    fields = line.rstrip("\n").split("\t")
+                    probe = fields[0].strip('"')
+                    if probe in wanted:
+                        values.setdefault(probe, []).extend(fields[1 : len(columns) + 1])
+            digest = reader.hexdigest
+        if verify_checksum and digest != expected:
+            raise ValueError(
+                f"{series.accession} part checksum mismatch: expected {expected}, got {digest}"
+            )
+        names.extend(columns)
+    width = len(names)
+    return names, {probe: row for probe, row in values.items() if len(row) == width}
+
+
 def download_reprogramming_methylation(
     arm: str,
     cpgs: Sequence[str],
@@ -386,6 +471,19 @@ def download_reprogramming_methylation(
     wanted = frozenset(cpgs)
     destination.parent.mkdir(parents=True, exist_ok=True)
     partial = destination.with_suffix(destination.suffix + ".partial")
+    if series.parts:
+        names, rows_by_probe = _multipart_columns(
+            series, wanted, verify_checksum=verify_checksum, timeout=timeout
+        )
+        if not rows_by_probe:
+            raise ValueError(f"none of the requested CpGs are present in {series.accession}")
+        with partial.open("w", newline="") as output:
+            writer = csv.writer(output)
+            writer.writerow(["ID_REF", *names])
+            for probe in sorted(rows_by_probe):
+                writer.writerow([probe, *rows_by_probe[probe]])
+        shutil.move(str(partial), str(destination))
+        return destination
     request = Request(series.url, headers={"User-Agent": _USER_AGENT})
     with urlopen(request, timeout=timeout) as response:
         reader = _HashingReader(response)
@@ -448,6 +546,10 @@ def download_reprogramming_metadata(arm: str, *, timeout: float = 120.0) -> pd.D
             current = {"accession": line.split("=", 1)[1].strip()}
         elif line.startswith("!Sample_title"):
             current["title"] = line.split("=", 1)[1].strip()
+        elif line.startswith("!Sample_supplementary_file"):
+            # Some series name their matrix columns by chip position but carry that
+            # position only in the raw file names, not in the sample title.
+            current.setdefault("supplementary_file", line.split("=", 1)[1].strip())
         elif line.startswith("!Sample_source_name"):
             # GEO puts the tissue here rather than in the characteristics for many series.
             current["tissue"] = line.split("=", 1)[1].strip()
@@ -463,7 +565,12 @@ def download_reprogramming_metadata(arm: str, *, timeout: float = 120.0) -> pd.D
     if not rows:
         raise ValueError(f"GEO returned no samples for {series.accession}")
     frame = pd.DataFrame(rows)
-    if "title" in frame.columns:
+    if series.parts and "supplementary_file" in frame.columns:
+        # A split series is written straight from the array software, so its columns are
+        # bare chip positions, taken here from the raw file names rather than the titles.
+        positions = frame["supplementary_file"].str.extract(r"(\d{10,}_R\d\dC\d\d)")[0]
+        frame["column"] = positions
+    elif "title" in frame.columns:
         positions = frame["title"].str.extract(r"(\d{10,}_R\d\dC\d\d)$")[0]
         frame["column"] = ("X" + positions).where(positions.notna())
     # A series whose titles carry no chip position names its matrix columns by accession,
