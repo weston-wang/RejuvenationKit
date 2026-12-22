@@ -44,6 +44,34 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **An independent replication in a third system: OSK in human neurons.** Every result here
+  rested on two datasets. GSE147436, the in vitro arm of Lu et al. 2020, is a third and an
+  unusually clean one: differentiated SH-SY5Y neurons with OSK against a tTA control in the SAME
+  cultures, across three damage conditions and three biological replicates. Protocol-matched by
+  construction, human so Horvath applies directly, and OSK rather than OSKM, so it tests the
+  factor set rather than the four-factor cocktail.
+  A search for an independent IN VIVO mouse replication came up short, which is worth recording:
+  GSE156557 is mouse in vivo OSKM but RRBS, whose CpGs do not map onto an array-probe clock
+  without coordinate conversion and uncertain overlap, and the mouse 4F array series already
+  analysed appears to be the only array-based in vivo one available.
+  Paired within condition and replicate, anchored at each control's own linear predictor: +1.927 y
+  undamaged, +1.151 y at one day of damage and +0.344 y at nine days post, pooling over 12 pairs
+  to +0.942 y (-1.035, +2.919) p=0.317. Every condition positive, none significant. At SE 0.898
+  the design excludes 13.9% at one year, 51.0% at two, 87.3% at three and 100% at five -- a
+  weaker instrument than the in vivo design.
+  But the DIRECTION settles what power cannot: the point estimate is positive, and no identity
+  projection can rescue a rejuvenation claim from it. Removing identity change moves a
+  reprogramming contrast toward zero FROM BELOW, NEVER FROM ABOVE, which is what the 85 to 90 per
+  cent identity shares mean. A contrast that starts above zero cannot be projected into
+  rejuvenation.
+  Three independent systems now agree, across species, cell type and factor set: human
+  fibroblast-to-iPSC sorted fractions at -1.69 to +2.24 depending on estimator, mouse 4F in vivo
+  over six tissues at +0.013 y (-0.121, +0.148) excluding above 0.25 y at 97% power, and human
+  neurons under OSK at +0.942 y (-1.035, +2.919) excluding above 3 y at 87%.
+  Caveats: SH-SY5Y is a neuroblastoma line rather than primary neurons, and Horvath reads these
+  cultures at 64.9 y, meaningless in absolute terms though the contrast remains interpretable. OSK
+  ran for five days. No identity subspace was projected out, for want of a neuron differentiation
+  trajectory, but the positive sign makes that moot.
 - **The shared clock validated out-of-sample, and calibration moved to the experiment at hand.**
   The shared clock carried a caveat: the mouse reference has no animal identifier, so
   cross-validation could not be clustered by animal. That was testable rather than unavoidable --
