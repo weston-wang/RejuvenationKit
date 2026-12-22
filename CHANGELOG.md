@@ -44,6 +44,30 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **The identity machinery discriminates: 0.1% in vivo against 85-91% in vitro.** Every null
+  here rests on projecting an identity subspace out of a contrast, and the obvious objection is
+  that such a projection might simply remove whatever it is pointed at, making a retained
+  estimate near zero meaningless. In vivo partial reprogramming is the test, since it does not
+  convert one tissue into another, so the same machinery must find a SMALL share there.
+  On the 4F mouse in vivo experiment -- 168 arrays, 12,518 probes, five tissues with working
+  clocks, seven months of doxycycline against wild-type controls -- with the subspace taken from
+  the data's own between-tissue variation at rank 3 capturing 87.7% of it, the identity shares
+  are 1.2% for kidney, 0.0% for liver, 1.3% for muscle, 0.7% for skin and -2.6% for spleen,
+  pooling to 0.1%. In vitro the same metric gives 85.2% to 90.6%: three orders of magnitude
+  apart, from the same construction. The machinery finds the confound where it must exist and
+  essentially none where it must not, so the in vitro nulls are not artefacts of over-removal --
+  answered with data rather than argument, which is the only way it could be answered.
+  The second consequence matters more: THE IN VIVO RESULT NEEDS NO SUBSPACE CORRECTION AT ALL.
+  With a share near zero the raw contrast already IS the retained estimate, so the in vivo bound
+  of +0.078 y (-0.063, +0.218) stands without depending on any of this machinery, which makes it
+  the most trustworthy number in the package precisely because it needs the least from these
+  methods. All five tissues also move the same way, and it is POSITIVE: treated animals read as
+  marginally older.
+  What this does NOT show: the mouse subspace is tissue-versus-tissue, the axis for conversion
+  BETWEEN tissues, while the in vitro subspace was built from somatic-to-iPSC trajectories, the
+  pluripotency axis, which cannot be defined here for lack of iPSC samples. So it establishes
+  that in vivo 4F does not move tissues toward one another, not that it produces no
+  dedifferentiation of any kind.
 - **The null's width must be fixed before the answer is read.** Auditing the widened null
   against the real data raised a red flag that turned out to be wrong, and a real problem under
   it. The flag: the donor SE collapsed from 1.09 to 0.18 as the null widened, which looked like
