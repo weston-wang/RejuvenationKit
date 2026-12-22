@@ -25,6 +25,27 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **Rank and trajectory set must be adjudicated TOGETHER, and a stale rank manufactured a
+  result.** Acting on the diversity finding, a third independent experiment was added:
+  GSE31848, a 450k panel of 29 independently derived iPSC lines, 19 ES lines and 22 primary
+  somatic samples plus ES-to-NPC/OPC and iPS-to-NPC/OPC arms, giving seven distinct start/end
+  pairs covering identity change in both directions.
+  Holding rank at 2, the basis error fell as predicted from 1.68 to 1.20 AND the retained
+  estimate jumped from -2.76 to -4.48 y at p = 0.0037. That looked like the result this whole
+  analysis had been working toward. It was an artefact. Rank 2 had been adjudicated for FIFTEEN
+  trajectories; re-adjudicating against the same 656 aged arrays on the enlarged set gives age
+  retention of 0.973, 0.953, 0.959 and 0.980 for ranks 1 to 4, failing the floor at rank 5, so
+  the adjudicated rank rises to 4 -- where the estimate is -1.69 y (-5.31, +1.93) p = 0.2347.
+  The entire apparent result was the stale rank.
+  WHY HOLDING RANK FIXED IS NOT CONSERVATIVE: a more diverse trajectory set spans more identity
+  directions, so a rank chosen for the smaller set becomes a compromise that fits any one
+  contrast worse, removes less identity, and inflates whatever is reported as retained. Adding
+  data while holding rank fixed biases the result TOWARD finding an effect.
+  Note also that with the diversified set the estimate is no longer rank-robust, spanning -1.69
+  to -5.27 across ranks where the fifteen-trajectory set gave -3.13 to -6.03: sharpening the
+  basis made the rank choice matter more, not less.
+  New guard: `assert_rank_was_adjudicated_for` refuses a subspace whose rank was adjudicated on
+  a different trajectory set, so this cannot happen silently again.
 - **Trajectory DIVERSITY, not count, is what sharpens the subspace, and it makes the decisive
   experiment far cheaper.** Basis error carries 88% of the variance and the square-root law
   priced the fix at about sixty independent trajectories against fifteen in hand. If those had

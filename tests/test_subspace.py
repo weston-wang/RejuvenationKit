@@ -12,6 +12,7 @@ import pytest
 from rejuvenatekit.reprogramming import LinearClock
 from rejuvenatekit.subspace import (
     SubspaceUncertainty,
+    assert_rank_was_adjudicated_for,
     identity_subspace,
     propagate_subspace_uncertainty,
     subspace_identifiability,
@@ -373,3 +374,15 @@ def test_propagation_reports_when_too_few_draws_succeed() -> None:
             sampling_error=1.0,
             draws=20,
         )
+
+
+def test_a_rank_adjudicated_for_another_set_is_refused() -> None:
+    """A rank chosen for fifteen trajectories may not be applied to twenty-three."""
+    frame = profiles(24)
+    paths = trajectories(4)
+    subspace = identity_subspace(frame, trajectories=paths[:2], cpgs=CPGS, rank=2, name="stale")
+    # The set the rank was adjudicated for is honoured.
+    assert_rank_was_adjudicated_for(subspace, trajectories=paths[:2], adjudicated_for=2)
+    # A larger set is refused rather than silently inheriting the rank.
+    with pytest.raises(ValueError, match="must be adjudicated together"):
+        assert_rank_was_adjudicated_for(subspace, trajectories=paths, adjudicated_for=2)

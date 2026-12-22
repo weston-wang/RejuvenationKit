@@ -1316,6 +1316,45 @@ limits this result.
 
 `examples/rank_selection_error.py` reproduces it.
 
+### Rank and trajectory set must be adjudicated together
+
+Acting on the diversity finding, a third independent experiment was added: GSE31848, a 450k
+panel of 29 independently derived iPSC lines, 19 ES lines and 22 primary somatic samples, plus
+ES→NPC/OPC and iPS→NPC/OPC arms — identity change in both directions. Seven distinct
+start/end pairs, pooled within type.
+
+Holding rank at 2, the basis error fell as predicted (1.68 → 1.20) **and the retained estimate
+jumped from −2.76 to −4.48 y, p = 0.0037.** That looked like the result the whole analysis had
+been working toward. It was an artifact.
+
+Rank 2 was adjudicated for *fifteen* trajectories. Re-adjudicating against the same 656 aged
+arrays on the enlarged set:
+
+| Rank | Age kept | Variance | Retained | 95% interval | p |
+| ---: | ---: | ---: | ---: | --- | ---: |
+| 1 | 0.973 | 0.546 | −5.27 y | (−8.42, −2.12) | 0.0129 |
+| 2 | 0.953 | 0.755 | −4.48 y | (−6.95, −2.00) | 0.0104 |
+| 3 | 0.959 | 0.834 | −3.89 y | (−6.65, −1.13) | 0.0207 |
+| **4 (adjudicated)** | **0.980** | **0.873** | **−1.69 y** | **(−5.31, +1.93)** | **0.2347** |
+| 5 | 0.890 | 0.897 | — fails the floor | | |
+
+**The adjudicated rank rises from 2 to 4, and the estimate returns to −1.69 y at p = 0.235.**
+The entire apparent result was a stale rank.
+
+!!! danger "Why holding rank fixed is not conservative"
+
+    A more diverse trajectory set spans more identity directions. A rank chosen for the
+    smaller set becomes a compromise that fits any one contrast worse, **removes less
+    identity, and inflates whatever is reported as retained.** Adding data while holding rank
+    fixed biases the result *toward* finding an effect.
+
+Note also that with the diversified set the estimate is **no longer rank-robust** — it spans
+−1.69 to −5.27 across ranks, where the fifteen-trajectory set gave −3.13 to −6.03. Sharpening
+the basis made the rank choice matter more, not less.
+
+`assert_rank_was_adjudicated_for` now refuses a subspace whose rank was adjudicated on a
+different trajectory set, so this cannot be done silently again.
+
 ### Diversity, not count, is what sharpens the subspace
 
 If the ~60 trajectories the square-root law priced had to come from OSK experiments, the cost

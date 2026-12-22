@@ -498,3 +498,36 @@ def propagate_subspace_uncertainty(
         trajectories=len(trajectories),
         draws=len(values),
     )
+
+
+def assert_rank_was_adjudicated_for(
+    subspace: IdentitySubspace,
+    *,
+    trajectories: Sequence[tuple[Sequence[str], Sequence[str]]],
+    adjudicated_for: int,
+) -> None:
+    """Refuse a subspace whose rank was adjudicated on a different trajectory set.
+
+    Rank and trajectory set must be adjudicated **together**. Adding trajectories while
+    holding the rank fixed is not conservative in either direction: a more diverse set spans
+    more identity directions, so a rank chosen for the smaller set becomes a compromise that
+    fits any one contrast worse, removes less identity, and inflates whatever is reported as
+    retained.
+
+    This is not hypothetical. Enlarging a fifteen-trajectory set to twenty-three while holding
+    rank at 2 moved a retained estimate from -2.76 to -4.48 years and its p-value from 0.18 to
+    0.004. Re-adjudicating against the same aged cohort raised the rank to 4 and returned the
+    estimate to -1.69 years at p = 0.23. The entire apparent result was the stale rank.
+
+    Raises when the trajectory count differs from the one the rank was adjudicated for, so
+    that the caller must re-run :func:`adjudicate_subspace_rank` rather than silently inherit
+    a rank chosen for other data.
+    """
+    if len(trajectories) != adjudicated_for:
+        raise ValueError(
+            f"{subspace.name}: rank {subspace.rank} was adjudicated for {adjudicated_for} "
+            f"trajectories but {len(trajectories)} were supplied. Rank and trajectory set "
+            "must be adjudicated together -- re-run adjudicate_subspace_rank on this set. "
+            "Holding a rank fixed while the set grows under-removes identity and inflates "
+            "the retained estimate."
+        )
