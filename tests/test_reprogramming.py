@@ -1856,3 +1856,63 @@ def test_variance_components_guard_their_inputs() -> None:
         good.arrays_per_donor(1.0, durations=[1.0, 2.0])
     with pytest.raises(ValueError, match="must not all be equal"):
         good.arrays_per_donor(1.0, durations=[2.0, 2.0, 2.0])
+
+
+def test_contrast_precision_ranks_clocks_by_what_a_study_needs() -> None:
+    """A worse age predictor can be the better instrument, and the ratio must say so."""
+    from rejuvenatekit.reprogramming import ContrastPrecision, contrast_precision
+
+    random = np.random.default_rng(99)
+
+    # Two clocks measuring the same material twice. The first is noisier per array but
+    # steeper against age; the second is quieter but shallower.
+    def contrasts_for(noise: float, seed: int) -> tuple[list[object], list[tuple[str, str]]]:
+        from rejuvenatekit.reprogramming import ReprogrammingContrast
+
+        draw = np.random.default_rng(seed)
+        items, pairs = [], []
+        for index in range(60):
+            shared = random.normal(0, 1.0)
+            units = []
+            for replicate in range(2):
+                unit = f"{seed}_sample{index}_run{replicate}"
+                value = shared + draw.normal(0, noise)
+                items.append(
+                    ReprogrammingContrast(
+                        label=unit,
+                        unit=unit,
+                        control_age=50.0,
+                        treated_age=50.0 + value,
+                        total_years=value,
+                        axis_progress=0.0,
+                        dedifferentiation_years=0.0,
+                        retained_years=value,
+                        shared_cpgs=100,
+                    )
+                )
+                units.append(unit)
+            pairs.append((units[0], units[1]))
+        return items, pairs
+
+    loud, loud_pairs = contrasts_for(12.0, 1)
+    quiet, quiet_pairs = contrasts_for(4.0, 2)
+    predictor = contrast_precision(
+        loud, replicate_pairs=loud_pairs, slope=0.8, probes=350, clock="good predictor"
+    )
+    instrument = contrast_precision(
+        quiet, replicate_pairs=quiet_pairs, slope=0.6, probes=18_000, clock="good instrument"
+    )
+    assert predictor.technical_sd > instrument.technical_sd
+    assert predictor.slope > instrument.slope
+    # The steeper slope does not save it: precision is noise over slope.
+    assert instrument.precision < predictor.precision
+    # And the array requirement scales with the square of precision.
+    ratio = predictor.arrays_relative_to(instrument)
+    assert ratio == pytest.approx((predictor.precision / instrument.precision) ** 2)
+    assert ratio > 3.0
+    assert instrument.arrays_relative_to(predictor) == pytest.approx(1.0 / ratio)
+
+    with pytest.raises(ValueError, match="zero slope"):
+        ContrastPrecision(
+            name="dead", clock="c", probes=10, pairs=5, technical_sd=1.0, slope=0.0
+        ).validate_slope()

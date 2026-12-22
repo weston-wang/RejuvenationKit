@@ -17,6 +17,30 @@ Keep a Changelog format.
   on the scale of years or attenuated towards zero by a named factor. A programme no longer
   has to assemble five functions correctly to get the checks that decide whether its result
   means anything.
+- **`contrast_precision`: the clock that predicts age best is not the one that measures
+  interventions best.** The previous entry names per-array clock precision as the lever, so
+  we built a better clock and measured what it buys. A ridge clock fitted on the age
+  reference over the 18,711 probes it shares with the Gill arrays, against Horvath's 353, on
+  the same replicate pairs of the same fibroblast material: Horvath gives an age MAE of
+  4.77 y against 6.99 and a technical SD of 12.81 y against 3.68, so once each is divided by
+  its own slope against true age the wide clock measures a contrast 2.7 times better while
+  predicting age considerably worse. That is the matched-filter arithmetic -- per-array noise
+  goes as ||w|| sigma and signal as w.d, so spreading a given age sensitivity over more
+  probes improves the ratio, and fitting for a tight age prediction does the opposite. The
+  two objectives are different and the field selects on the wrong one.
+  A slope read off a subset of a clock's probes describes a different clock: the reference's
+  20,000-probe prefix holds only eight Horvath CpGs and gives a slope of 0.011 rather than
+  0.797, so each clock's slope is measured over its own probes.
+- **Two bottlenecks, and only one is the clock.** Reading Gill's transient arm with the
+  better instrument gives *wider* intervals, not narrower: (-30.73, +9.31) against
+  (-25.01, +3.71). A 3.5-fold cut in per-array noise buys nothing there, because a
+  donor-level interval built from three donor means is dominated by between-donor variation,
+  which no instrument touches. The within-donor residual blocking the dose-response is
+  entirely technical; the between-donor error under the published existence claims is not.
+  So for mechanism the lever is a better clock (2.7x precision, ~7x fewer arrays) and for
+  existence it is donors, with the clock irrelevant. This qualifies the previous entry's
+  recommendation, which covered only the first case, and it is the structural reason nothing
+  in this corpus resolves: three donors cannot be repaired by any instrument or correction.
 - **What the published human corpus can establish, taken together.** Each other entry
   analyses one arm; `examples/published_corpus_assessment.py` asks what the public data as a
   whole supports when analysed as the rest of this package says it must be -- against

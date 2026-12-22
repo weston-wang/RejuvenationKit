@@ -1075,6 +1075,72 @@ usually scaled.
 
 `examples/transient_reprogramming_verdict.py` produces this table from GEO.
 
+## The clock that predicts age best is not the clock that measures interventions best
+
+The section above concludes that per-array clock precision is the lever. That invites the
+obvious test: build a better clock and see what it buys. A ridge clock was fitted on the
+age reference over the 18,711 probes it shares with the Gill arrays, and both clocks were
+then measured on **the same replicate pairs of the same fibroblast material**.
+
+| Clock | Probes | Age MAE | Slope | Technical SD | **SD / slope** |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Horvath multi-tissue | 353 | **4.77 y** | 0.797 | 12.81 y | 16.08 y |
+| wide ridge clock | 18,711 | 6.99 y | 0.613 | **3.68 y** | **6.00 y** |
+
+Horvath predicts chronological age considerably better and measures a contrast **2.7 times
+worse**. That is not a paradox, it is the matched-filter arithmetic: per-array noise goes as
+‖w‖σ while signal goes as wᵀd, so spreading the same age sensitivity across more probes
+improves the ratio. Fitting for a tight age prediction concentrates weight on few probes and
+does the opposite.
+
+The two objectives are different and the field selects on the wrong one. `contrast_precision`
+measures the right one:
+
+```python
+precision = contrast_precision(
+    contrasts,
+    replicate_pairs=pairs,
+    slope=resolution.slope,
+    probes=len(clock.coefficients),
+    clock=clock.name,
+)
+precision.precision  # years, comparable across clocks
+precision.arrays_relative_to(other)  # 2.7x precision means 7x fewer arrays
+```
+
+A slope read off a *subset* of a clock's probes describes a different clock, so it makes the
+comparison meaningless — the age reference's 20,000-probe prefix carries only eight of
+Horvath's CpGs, and reading its slope there gives 0.011 instead of 0.797.
+
+### Two bottlenecks, and only one of them is the clock
+
+Here is the result that matters, and it corrects the section above. Reading Gill's transient
+arm with the better instrument gives *wider* intervals, not narrower:
+
+| Clock | Comparator | Estimate | 95% CI | p |
+| --- | --- | ---: | --- | ---: |
+| Horvath | untreated control | −10.65 y | (−25.01, +3.71) | 0.086 |
+| Horvath | failed to reprogram | −6.44 y | (−22.13, +9.25) | 0.220 |
+| wide ridge | untreated control | −10.71 y | (−30.73, +9.31) | 0.148 |
+| wide ridge | failed to reprogram | −9.46 y | (−33.69, +14.77) | 0.235 |
+
+A 3.5× reduction in per-array noise buys nothing, because a donor-level interval computed
+from three donor means is dominated by **between-donor** variation, which no instrument
+touches. The within-donor residual that blocks the dose-response is 100% technical; the
+between-donor standard error that the published existence claims rest on is not.
+
+So the lever depends on the question:
+
+| Question | Binding constraint | What to buy |
+| --- | --- | --- |
+| does a dose-response exist? (mechanism) | per-array clock noise | a better clock — 2.7× precision is 7× fewer arrays |
+| does the effect exist at all? (existence) | between-donor variation | **more donors; the clock is irrelevant** |
+
+My earlier statement that the budget belongs in a clock rather than a cohort was half right,
+and this is the half it missed. Three donors is the binding constraint on every existence
+claim in this corpus, and no analysis, correction or instrument can repair it — which is the
+structural reason nothing here resolves.
+
 ## What the published corpus can establish, taken together
 
 The preceding sections analyse one arm each. The question a funder or a reviewer asks is

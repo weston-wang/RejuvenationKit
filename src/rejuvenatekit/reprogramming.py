@@ -58,6 +58,7 @@ __all__ = [
     "ClockFunction",
     "CompositionSubspaceFit",
     "ConfounderSensitivity",
+    "ContrastPrecision",
     "ControlSubspaceFit",
     "DedifferentiationAxis",
     "DoseResponse",
@@ -75,6 +76,7 @@ __all__ = [
     "clock_exposure",
     "composition_subspace",
     "confounder_sensitivity",
+    "contrast_precision",
     "contrasts_from_frame",
     "contrasts_from_frame_subspace",
     "control_subspace",
@@ -1881,6 +1883,109 @@ def retained_variance_components(
     technical = float(np.sqrt(float((values**2).sum()) / (2.0 * values.size)))
     return VarianceComponents(
         name=name, pairs=values.size, total_sd=float(total_sd), technical_sd=technical
+    )
+
+
+class ContrastPrecision(BaseModel):
+    r"""How well a clock measures a contrast, as opposed to how well it predicts age.
+
+    These are different objectives and the field selects on the wrong one. A clock's
+    error against chronological age rewards a tight fit in a reference cohort. What an
+    intervention study needs is the noise of a *contrast* once it has been put on a years
+    scale, which is the per-array technical spread divided by the clock's slope against
+    true age -- both scale together, so neither alone is comparable across clocks.
+
+    The per-array noise of a linear clock goes as :math:`\lVert w \rVert \sigma` while
+    its signal goes as :math:`w^\top d`, so spreading the same age sensitivity over more
+    probes improves the ratio. A clock with a worse age error can therefore be a markedly
+    better instrument, and on real fibroblast replicates one is: Horvath's multi-tissue
+    clock predicts age better than a wide ridge clock and measures contrasts 2.7 times
+    worse.
+
+    ``precision`` is in years and is directly comparable between clocks: it is the standard
+    deviation of a single contrast's retained estimate after attenuation correction.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str
+    clock: str = Field(min_length=1)
+    probes: int = Field(ge=1)
+    pairs: int = Field(ge=2)
+    technical_sd: float = Field(gt=0.0)
+    slope: float
+
+    @model_validator(mode="after")
+    def validate_slope(self) -> ContrastPrecision:
+        """Reject a clock with no age sensitivity, which cannot measure anything."""
+        if self.slope == 0.0:
+            raise ValueError("a clock with zero slope against age measures nothing")
+        return self
+
+    @property
+    def precision(self) -> float:
+        """The spread of one contrast in corrected years: the figure to compare."""
+        return float(self.technical_sd / abs(self.slope))
+
+    def arrays_relative_to(self, other: ContrastPrecision) -> float:
+        """How many arrays this clock needs for every one ``other`` needs.
+
+        The requirement scales with the square of the precision, so a clock twice as
+        precise needs a quarter of the arrays. Below one, this clock is the cheaper
+        instrument.
+        """
+        return float((self.precision / other.precision) ** 2)
+
+
+def contrast_precision(
+    contrasts: Sequence[ReprogrammingContrast] | Sequence[SubspaceContrast],
+    *,
+    replicate_pairs: Sequence[tuple[str, str]],
+    slope: float,
+    probes: int,
+    clock: str,
+    name: str = "contrast precision",
+) -> ContrastPrecision:
+    """Measure a clock as an instrument for contrasts rather than as an age predictor.
+
+    ``replicate_pairs`` names contrast ``unit`` values measuring the same material twice,
+    so their disagreement is the clock's own noise. ``slope`` is the clock's slope against
+    true age, from :func:`clock_resolution` or :func:`clock_gain`, measured on a reference
+    cohort over the clock's own probe set -- a slope read from a subset of its probes
+    describes a different clock and makes the comparison meaningless.
+    """
+    components = retained_variance_components(
+        contrasts,
+        replicate_pairs=replicate_pairs,
+        # Only the technical half is wanted here, so the total is set to match it; the
+        # biological half plays no part in an instrument's precision.
+        total_sd=max(
+            float(
+                np.sqrt(
+                    sum(
+                        (
+                            float(
+                                {c.unit: c.retained_years for c in contrasts}[first]
+                                - {c.unit: c.retained_years for c in contrasts}[second]
+                            )
+                            ** 2
+                        )
+                        for first, second in replicate_pairs
+                    )
+                    / (2.0 * len(replicate_pairs))
+                )
+            ),
+            1e-12,
+        ),
+        name=name,
+    )
+    return ContrastPrecision(
+        name=name,
+        clock=clock,
+        probes=probes,
+        pairs=components.pairs,
+        technical_sd=components.technical_sd,
+        slope=float(slope),
     )
 
 

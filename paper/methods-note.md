@@ -531,7 +531,49 @@ seeking mechanism rather than existence the budget therefore belongs in a clock 
 window in hand (§2.13), not in additional donors, animals or wells -- a conclusion from the
 measurement model, and the opposite of how such experiments are usually scaled.
 
-### 2.20 What the published human corpus establishes
+### 2.20 Age prediction and contrast precision are different objectives
+
+Section 2.19 identifies per-array clock precision as the lever, which invites the direct test.
+We fitted a ridge clock (§2.13) on the age reference over the 18,711 probes it shares with the
+Gill arrays and measured both clocks on the same replicate pairs of the same fibroblast
+material.
+
+For a linear clock the per-array noise of a contrast goes as \(\lVert w \rVert \sigma\) while the
+signal goes as \(w^\top d\), so spreading a given age sensitivity over more probes improves the
+ratio, while fitting for a tight age prediction concentrates weight and does the opposite. The
+comparable figure of merit is the technical spread divided by the slope against true age, since
+an estimate must be divided by that slope to be read in years (§2.14); ``contrast_precision``
+returns it.
+
+**Table 11m. The same two clocks as age predictors and as instruments.**
+
+| Clock | Probes | Age MAE | Slope | Technical SD | SD / slope |
+|---|---:|---:|---:|---:|---:|
+| Horvath multi-tissue | 353 | 4.77 y | 0.797 | 12.81 y | 16.08 y |
+| wide ridge clock | 18,711 | 6.99 y | 0.613 | 3.68 y | 6.00 y |
+
+Horvath predicts chronological age substantially better and measures a contrast 2.7 times worse.
+A slope read from a subset of a clock's probes describes a different clock: the age reference's
+20,000-probe prefix carries only eight of Horvath's CpGs and yields a slope of 0.011 rather than
+0.797, so each clock's slope must be measured over its own probe set.
+
+**Two bottlenecks.** Reading Gill's transient arm with the better instrument widens the
+intervals rather than narrowing them: \(-10.71\) y with 95% CI \((-30.73, +9.31)\) against an
+untreated control, and \(-9.46\) y with \((-33.69, +14.77)\) against the failed arm, compared with
+\((-25.01, +3.71)\) and \((-22.13, +9.25)\) under Horvath. A 3.5-fold reduction in per-array noise
+buys nothing there, because a donor-level interval formed from three donor means is dominated by
+between-donor variation, which no instrument affects. The within-donor residual that blocks the
+dose-response is entirely technical (§2.19); the between-donor standard error underlying the
+published existence claims is not.
+
+The lever therefore depends on the question. For mechanism -- a dose-response -- the binding
+constraint is per-array clock noise, and 2.7 times the precision is roughly seven times fewer
+arrays. For existence, the binding constraint is between-donor variation and the clock is
+irrelevant; only donors help. This qualifies §2.19's conclusion, which addressed the first case
+only, and it is the structural reason no analysis in this corpus resolves: three donors cannot
+be repaired by any instrument or correction.
+
+### 2.21 What the published human corpus establishes
 
 Sections 2.18 and 2.19 analyse one arm. We finally ask what the public human data supports
 taken together, analysed as the preceding sections require: against comparators that received
@@ -570,7 +612,7 @@ survives correct analysis while its magnitude does not, and the deciding experim
 §2.19 at roughly 200 arrays per donor at this clock's precision, or 52 at twice that -- has not
 been run.
 
-### 2.21 In vivo partial reprogramming
+### 2.22 In vivo partial reprogramming
 
 Browder et al. (2022) induced OSK in 4F mice for 1, 7 and 10 months (GEO GSE190665; 168
 mammalian-array profiles, six tissues, 95 untreated and 73 induced arrays). A clock was fitted per
@@ -580,7 +622,7 @@ subspace built by §2.10's composition route. Age matching is load-bearing: the 
 0.25 y and 1.75-2.25 y, so a contrast against its mean reads chronological age rather than
 treatment.
 
-### 2.22 Independent verification
+### 2.23 Independent verification
 
 Random-effects fusion, Welch degrees of freedom, Holm and Benjamini–Hochberg adjustment, OLS with
 classical and HC3 covariance, the Kalman filter and RTS smoother, and the stratified log-rank test
