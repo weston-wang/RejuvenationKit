@@ -1347,6 +1347,53 @@ And the case that matters most for anyone reaching for this first:
 The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
 restriction breaks orthonormality and an un-normalised basis would misreport the share.
 
+### Arrays are not animals either
+
+This package was built around the rule that arrays are not people. The in vivo analysis broke
+that rule in its own headline.
+
+The 4F mouse experiment has **168 arrays from 30 animals** — every mouse contributes six
+tissues — so pooling tissues as independent overstates precision; the effective sample size is
+30. An injection check put the array-as-unit estimator's false-positive rate at **18.3%**
+against a nominal 5.
+
+The ages are also imbalanced: treated animals average 1.94 y and start at 1.75, controls
+average 1.54 and reach down to 0.25, so much of the control arm has no treated counterpart at
+any age. With the animal as the unit:
+
+| Comparison | Estimate | 95% interval | p |
+| --- | ---: | --- | ---: |
+| All controls (0.25–2.24 y) | +0.522 y | (−0.051, +1.095) | 0.072 |
+| **Age-matched (both arms ≥1.75 y)** | **−0.039 y** | **(−0.290, +0.212)** | 0.75 |
+
+!!! danger "The apparent accelerated aging was the age confound"
+
+    It vanishes entirely once the arms are matched, which makes matching mandatory here rather
+    than a refinement. The crude unmatched reading would have reported 4F animals aging
+    *faster* at p = 0.07.
+
+What the corrected design excludes, at SE 0.121 on 13 animals per arm:
+
+| Effect | % of lifespan | Power |
+| ---: | ---: | ---: |
+| 0.10 y | 4% | 13.1% |
+| 0.25 y | 10% | 54.2% |
+| **0.50 y** | **20%** | **98.5%** |
+| 0.75 y | 30% | 100% |
+
+!!! abstract "A real bound, correctly derived"
+
+    This experiment **excludes retained rejuvenation above about half a year — a fifth of mouse
+    lifespan — at 98.5% power**, with roughly even odds at a quarter-year effect.
+
+That is the honest version of a bound this page earlier put at 0.22 y. The standard error
+behind that figure was about half what it should have been, because arrays were counted as
+animals. Two further corrections: only the **liver and muscle** clocks both resolve and are not
+inverted, not the four claimed earlier; and the point estimate is now marginally negative,
+though at p = 0.75 its sign carries no information.
+
+`examples/invivo_animal_clustered.py` reproduces it.
+
 ### Does the machinery discriminate, or remove everything regardless?
 
 Every null here rests on projecting an identity subspace out of a contrast. The obvious

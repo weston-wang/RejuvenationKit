@@ -44,6 +44,28 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **Arrays are not animals either, so the in vivo bound was about twice as tight as it should
+  have been.** This package was built around the rule that arrays are not people, and the in vivo
+  analysis broke that rule in its own headline. The 4F mouse experiment has 168 arrays from 30
+  ANIMALS -- every mouse contributes six tissues -- so pooling tissues as independent overstates
+  precision, and the effective sample size is 30, not 168. An injection check put the
+  array-as-unit estimator's false-positive rate at 18.3% against a nominal 5.
+  The ages are also imbalanced: treated animals average 1.94 y and start at 1.75, while controls
+  average 1.54 and reach down to 0.25, so much of the control arm has no treated counterpart at
+  any age. With the animal as the unit, all controls give +0.522 y (-0.051, +1.095) p=0.072 while
+  age-matched controls (both arms at or above 1.75 y, 13 against 13) give -0.039 y (-0.290,
+  +0.212) p=0.75. THE APPARENT ACCELERATED AGING WAS THE AGE CONFOUND: it vanishes entirely on
+  matching, so matching is mandatory here rather than a refinement, and the crude unmatched
+  reading would have reported 4F animals aging FASTER at p=0.07.
+  What the corrected design excludes at SE 0.121 on 13 animals per arm: 13.1% power at 0.10 y,
+  54.2% at 0.25 y, 98.5% at 0.50 y and 100% at 0.75 y. So the experiment excludes retained
+  rejuvenation above about half a year, a fifth of mouse lifespan, at 98.5% power, with roughly
+  even odds at a quarter-year effect. That is a real and useful bound, and it is the honest
+  version of the 0.22 y bound claimed earlier, whose standard error was about half what it should
+  have been.
+  Two further corrections: only the LIVER and MUSCLE clocks both resolve and are not inverted,
+  not the four claimed earlier; and the point estimate is now marginally negative rather than
+  positive, though at p=0.75 its sign carries no information.
 - **The identity machinery discriminates: 0.1% in vivo against 85-91% in vitro.** Every null
   here rests on projecting an identity subspace out of a contrast, and the obvious objection is
   that such a projection might simply remove whatever it is pointed at, making a retained
