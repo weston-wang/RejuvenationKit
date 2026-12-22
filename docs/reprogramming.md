@@ -1179,6 +1179,54 @@ This is the failure mode the whole package exists to catch, and it caught me. No
 grid above *does* age-match within 0.25 years, which is why its numbers differ from the raw
 ones here; the matching was doing essential work.
 
+## Both confounders handled, not subtracted
+
+Every estimate above fought two confounders by subtracting noisy estimates of each, which
+compounds their errors. [Correcting the pooled estimate](#the-corrected-pooled-estimate) that
+way gave +0.05 y with an interval eleven years wide, because two uncertainties were added in
+quadrature.
+
+The continuous reprogramming series does better, and it sat in the registry unused. It carries
+**SSEA4 and CD13 sorted fractions from the same cultures**, four donors × three timepoints.
+SSEA4 marks cells acquiring pluripotency; CD13 marks cells that kept fibroblast identity. Both
+came out of the same dish, took the same protocol for the same number of days, and were sorted
+apart at the end.
+
+So `SSEA4 − CD13` is a contrast in which **the protocol's cost cancels by construction** —
+one error, not two. The identity component is then removed at the rank
+[adjudicated on 656 aged arrays](#which-rank-is-right-settled-on-656-aged-arrays),
+leave-donor-out, since two of these donors contribute trajectories of their own.
+
+| | Estimate | 95% interval | p |
+| --- | ---: | --- | ---: |
+| Total (SSEA4 vs CD13) | −21.99 y | (−27.63, −16.36) | 0.0011 |
+| Identity component | −18.87 y | (−25.35, −12.38) | 0.0027 |
+| **Retained** | **−3.13 y** | **(−6.26, +0.00)** | **0.0501** |
+
+**Identity change is 85.8% of it** — higher than the 69.8% for iNSC conversion, which is what
+continuous reprogramming should look like, since these cells travel further toward
+pluripotency than a lineage conversion does.
+
+Three things about the retained figure, stated precisely:
+
+- **It does not clear 0.05.** p = 0.0501, upper bound +0.00 to two decimals. This sits at the
+  exact edge of what four donors resolve, and calling it significant would be a rounding error
+  dressed as a finding.
+- **It agrees with the pooled transient estimate** of −3.11 y across thirteen *different*
+  donors in a *different* protocol. Neither was constructed to match the other, so two
+  independent routes converging on about three years is worth more than either alone.
+- **It is the strongest intervention available.** Continuous reprogramming runs far longer
+  than transient protocols, so if the retained component scaled with exposure, this is where
+  it would show.
+
+!!! abstract "What OSK reprogramming does to a methylation clock"
+
+    On the best controls available, it moves the clock a great deal — **of which roughly one
+    seventh survives asking what the cells became** — and that seventh is about three years,
+    sitting at the boundary of what four donors can resolve.
+
+`examples/sorted_fraction_verdict.py` reproduces it.
+
 ## The corrected pooled estimate
 
 This package reported a pooled retained effect of **−3.11 years** across thirteen donors and

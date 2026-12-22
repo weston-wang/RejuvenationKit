@@ -25,6 +25,29 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **Both confounders handled by construction rather than subtracted, giving the cleanest
+  estimate in the package.** Every estimate here fought two confounders by subtracting noisy
+  estimates of each, compounding their errors: correcting the pooled transient estimate that
+  way gave an interval eleven years wide. The continuous reprogramming series does better and
+  was sitting in the registry unused. It carries SSEA4 and CD13 sorted fractions from the SAME
+  cultures across four donors and three timepoints -- SSEA4 marks cells acquiring pluripotency,
+  CD13 marks cells that kept fibroblast identity, and both came out of one dish having taken
+  the same protocol for the same days. So SSEA4 minus CD13 cancels the protocol's cost BY
+  CONSTRUCTION: one error, not two. Identity is then removed at the rank the 656 aged arrays
+  adjudicated, leave-donor-out, since two of these donors contribute trajectories themselves.
+  Donor-clustered: total -21.99 y (-27.63, -16.36) p = 0.0011; identity -18.87 y
+  (-25.35, -12.38) p = 0.0027; RETAINED -3.13 y (-6.26, +0.00) p = 0.0501. Identity change is
+  85.8% of it, higher than the 69.8% for iNSC conversion, which is what continuous
+  reprogramming should look like since these cells travel further toward pluripotency.
+  Three things stated precisely. It does NOT clear 0.05 -- p = 0.0501 with an upper bound of
+  +0.00 to two decimals -- so calling it significant would be a rounding error dressed as a
+  finding. It AGREES with the -3.11 y pooled across thirteen different donors in a different
+  protocol, and neither was constructed to match the other. And it is the STRONGEST
+  intervention available, running far longer than the transient protocols, so if the retained
+  component scaled with exposure this is where it would show.
+  On the best controls available, OSK reprogramming moves a methylation clock a great deal, of
+  which roughly one seventh survives asking what the cells became, and that seventh is about
+  three years at the boundary of what four donors resolve.
 - **The pooled transient estimate corrected, and it comes out at zero.** This package
   reported a pooled retained effect of -3.11 y across thirteen donors, always conditional on
   the comparator: all thirteen used an UNTREATED control arm omitting the delivery protocol's
