@@ -375,3 +375,32 @@ def test_attenuation_bracket_holds_the_two_estimates() -> None:
     # A positive estimate brackets the other way round, still ordered.
     rising = correct_for_attenuation(0.30, 0.05, resolution_with(0.6), clock="clock")
     assert rising.bracket == (pytest.approx(0.30), pytest.approx(0.5))
+
+
+def test_clock_gain_flags_an_inverted_clock_like_a_resolution_does() -> None:
+    """Both accepted types must expose the same inversion flag and both must be refused."""
+    from rejuvenatekit.calibration import ClockGain, correct_for_attenuation
+
+    inverted = ClockGain(
+        name="inverted gain",
+        samples=30,
+        age_window=(40.0, 80.0),
+        slope=-0.68,
+        slope_standard_error=0.09,
+        bias=0.0,
+    )
+    assert inverted.reads_backwards
+    forwards = inverted.model_copy(update={"slope": 0.68})
+    assert not forwards.reads_backwards
+    # A small but positive gain is attenuated, not inverted: a different condition.
+    assert not inverted.model_copy(update={"slope": 0.05}).reads_backwards
+
+    # The refusal must not depend on the flag a caller chooses to pass.
+    for refuse in (True, False):
+        with pytest.raises(ValueError, match="does not track age"):
+            correct_for_attenuation(
+                -5.0, 1.0, inverted, clock="inverted gain", refuse_below_minimum=refuse
+            )
+    # And the forward-running one still corrects, so the guard is not over-broad.
+    corrected = correct_for_attenuation(-5.0, 1.0, forwards, clock="forward gain")
+    assert corrected.corrected == pytest.approx(-5.0 / 0.68, rel=1e-9)

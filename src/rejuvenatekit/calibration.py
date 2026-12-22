@@ -266,6 +266,20 @@ class ClockGain(BaseModel):
     slope_standard_error: float = Field(ge=0)
     bias: float
 
+    @property
+    def reads_backwards(self) -> bool:
+        """Whether the clock is anti-correlated with age on the samples it was measured on.
+
+        The same condition, and the same consequence, as
+        :attr:`ClockResolution.reads_backwards`: a negative gain means a contrast read
+        through this clock has its sign reversed rather than its scale shrunk, so a
+        rejuvenation reading means the tissue aged. :func:`correct_for_attenuation` refuses
+        such a clock whatever ``refuse_below_minimum`` says, but that refusal only fires if
+        a correction is asked for, so the flag is carried here too for a caller who reads
+        the gain directly.
+        """
+        return self.slope < 0.0
+
 
 def clock_gain(
     clock: LinearClock,

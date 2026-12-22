@@ -17,6 +17,14 @@ Keep a Changelog format.
   on the scale of years or attenuated towards zero by a named factor. A programme no longer
   has to assemble five functions correctly to get the checks that decide whether its result
   means anything.
+- **`ClockGain` carries the same inversion flag as `ClockResolution`.** Both are accepted by
+  `correct_for_attenuation`, which reads the `slope` field they share, so the refusal already
+  covered a negative gain -- verified, with the refusal firing whether or not
+  `refuse_below_minimum` is set. But a caller who inspected a gain object directly had no
+  flag to read, so `ClockGain.reads_backwards` now exists for parity. Checked at the same
+  time, and found already correct: the errors-in-variables correction in
+  `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
+  rather than letting `axis_progress` divide by it.
 - **A clock that reads backwards can no longer be certified as resolving its window.**
   `ClockResolution.reads_backwards` reports a negative slope against age, and
   `resolves_the_window` is now false whenever it holds. Until now an inverted clock whose
