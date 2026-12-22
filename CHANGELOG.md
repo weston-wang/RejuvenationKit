@@ -25,6 +25,53 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **Trajectory DIVERSITY, not count, is what sharpens the subspace, and it makes the decisive
+  experiment far cheaper.** Basis error carries 88% of the variance and the square-root law
+  priced the fix at about sixty independent trajectories against fifteen in hand. If those had
+  to come from OSK experiments the cost would be prohibitive. They do not: the subspace is a
+  property of what methylation does when a cell changes identity, so ANY identity-change
+  trajectory informs it. Tested with an independent retroviral OSKM time course already pinned
+  in the registry (GSE54848, sharing no donors, protocol or laboratory).
+  How the series is counted matters, since its five endpoints share one day-0 start and all
+  finish pluripotent -- one experiment with five endpoints, not five independent trajectories.
+  All four countings: original 15 gives -3.13 y (-8.32, +2.07) p = 0.236 at basis SE 2.43;
+  pooled as one, 16 gives -2.76 y (-6.25, +0.72) p = 0.112 at 1.21; as two, 17 gives -2.86 y
+  (-5.99, +0.27) p = 0.067 at 0.77; as five, 20 gives -3.09 y (-6.09, -0.10) p = 0.045 at 0.60.
+  THE CONSERVATIVE COUNTING IS WHAT THIS PACKAGE REPORTS: -2.76 y (-6.25, +0.72) p = 0.112,
+  which still does not resolve. The p = 0.045 at the most generous counting is NOT this
+  package's result; treating it as one would be exactly the error of counting correlated
+  vectors as independent draws.
+  The striking part is the basis error: one independent experiment halves it, 2.43 to 1.21,
+  where the square-root law predicts a 3% improvement. The law assumed exchangeable draws and
+  these are not -- the original fifteen were three fibroblast-to-iPSC contrasts that SHARE
+  their iPSC endpoint plus twelve lineage conversions pointing a different way, so a clean
+  independent fibroblast-to-pluripotent trajectory anchors the leading direction they left
+  loose. The sixty-trajectory estimate was therefore wrong, in the useful direction.
+  This changes the economics: the expensive half, pinning the identity subspace, can be done
+  with public data that already exists and costs nothing, since every differentiation course,
+  lineage conversion and iPSC derivation ever deposited is a candidate. What a laboratory must
+  generate is only the sorted-fraction arm. The point estimate moves only from -2.76 to -3.13 y
+  across all four countings, so the subspace is neither inventing the effect nor erasing it.
+- **Rank selection error measured, and the worry was unfounded.** Rank 2 was adjudicated
+  against 656 aged arrays with a retention floor of 0.90 and then used as if certain: rank 2
+  keeps 95.8% of the age signal and rank 3 keeps 81.2%, so the floor separates them and the
+  floor was a choice. Selecting a model from data and reporting inference as though it were
+  fixed in advance is post-selection bias, and the transient analysis gave every reason to
+  worry, swinging -19.47 to -10.33 to -3.68 across ranks 1 to 3.
+  Varying the rank deliberately on the sorted contrast: rank 1 gives -3.73 (-6.54, -0.92)
+  p = 0.0242; rank 2 -3.13 (-6.26, +0.00) p = 0.0501; rank 3 -5.80 (-9.49, -2.11) p = 0.0154;
+  rank 4 -6.03 p = 0.0138; rank 5 -5.94 p = 0.0163. The estimate is RANK-ROBUST, every rank
+  giving the same sign and three to six years, because the sorted within-culture design is far
+  better conditioned than the transient one whose trajectories shared an iPSC endpoint.
+  The adjudicated rank is the LEAST significant of the five: ranks 1, 3, 4 and 5 all clear 0.05
+  and rank 2 does not. Switching to rank 3 to report p = 0.015 would be selection on the
+  outcome, so the reported figure stays the one the adjudication chose, which happens to be the
+  most conservative available -- the right way round for a selection rule to fail.
+  Re-adjudicating the rank inside each bootstrap draw, so model choice and basis estimation
+  propagate together, the chosen rank varies (rank 2 in 59% of draws, rank 3 in 29%, rank 4 in
+  8%) but the estimate becomes -3.13 y (-8.75, +2.50) p = 0.274 at SE 2.85, against 2.69 with
+  the rank fixed. Rank selection adds 0.94 y in quadrature and the basis still carries 88% of
+  the variance: the subspace estimate, not the rank, is what limits this result.
 - **The identity basis was never known, and it carries most of the error.** Every estimate in
   this package treated the subspace basis as exact. It is not: it is an SVD of fifteen finite
   trajectory samples. In array processing this is the sample-covariance problem, where an

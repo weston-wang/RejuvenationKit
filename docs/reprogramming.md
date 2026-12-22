@@ -1272,6 +1272,101 @@ Three things about the retained figure, stated precisely:
 
 `examples/sorted_fraction_verdict.py` reproduces it.
 
+### Whether the rank choice made the result
+
+Rank 2 was adjudicated against 656 aged arrays with a retention floor of 0.90 — then used as
+if certain. Rank 2 keeps 95.8% of the aged cohort's age signal and rank 3 keeps 81.2%: the
+floor separates them, and the floor was a choice. Selecting a model from data and reporting
+inference as though it had been fixed in advance is post-selection bias, and the transient
+analysis gave every reason to worry (there the estimate swung −19.47 → −10.33 → −3.68 across
+ranks 1–3).
+
+| Rank | Retained | 95% interval | p |
+| ---: | ---: | --- | ---: |
+| 1 | −3.73 y | (−6.54, −0.92) | 0.0242 |
+| **2 (adjudicated)** | **−3.13 y** | **(−6.26, +0.00)** | **0.0501** |
+| 3 | −5.80 y | (−9.49, −2.11) | 0.0154 |
+| 4 | −6.03 y | (−9.72, −2.34) | 0.0138 |
+| 5 | −5.94 y | (−9.79, −2.08) | 0.0163 |
+
+**The estimate is rank-robust** — every rank gives the same sign and three to six years. The
+sorted within-culture design is far better conditioned than the transient one, whose
+trajectories shared an iPSC endpoint.
+
+!!! warning "The adjudicated rank is the least significant of the five"
+
+    Ranks 1, 3, 4 and 5 all clear 0.05; rank 2 does not. Switching to rank 3 to report
+    p = 0.015 would be selection on the outcome, so the reported figure stays the one the
+    adjudication chose — which happens to be the most conservative available. That is the
+    right way round for a selection rule to fail.
+
+Re-adjudicating the rank **inside** each bootstrap draw, so model choice and basis estimation
+propagate together, the chosen rank varies (rank 2 in 59% of draws, rank 3 in 29%, rank 4 in
+8%) but the interval barely moves:
+
+| | Estimate | 95% interval | p | SE |
+| --- | ---: | --- | ---: | ---: |
+| Rank fixed, basis known | −3.13 y | — | — | 0.98 |
+| Rank fixed, basis propagated | −3.13 y | (−8.46, +2.20) | 0.248 | 2.69 |
+| **Rank re-adjudicated, basis propagated** | **−3.13 y** | **(−8.75, +2.50)** | **0.274** | **2.85** |
+
+Rank selection adds 0.94 y in quadrature — the basis still carries **88%** of the variance.
+The worry was worth testing and it was unfounded: the subspace estimate, not the rank, is what
+limits this result.
+
+`examples/rank_selection_error.py` reproduces it.
+
+### Diversity, not count, is what sharpens the subspace
+
+If the ~60 trajectories the square-root law priced had to come from OSK experiments, the cost
+would be prohibitive. They don't. The subspace is not a property of OSK — it is a property of
+what methylation does when a cell changes identity, so **any** identity-change trajectory
+informs it.
+
+Testing that with an independent retroviral OSKM time course already pinned in the registry
+(GSE54848 — no shared donors, protocol or laboratory) gives something the square-root law does
+not predict. How it is counted matters: its five endpoints share one day-0 start and all
+finish pluripotent, so they are one experiment with five endpoints, not five independent
+trajectories.
+
+| Counting | n | Retained | 95% interval | p | Basis SE |
+| --- | ---: | ---: | --- | ---: | ---: |
+| original | 15 | −3.13 y | (−8.32, +2.07) | 0.236 | 2.43 |
+| **+1 (whole series pooled)** | **16** | **−2.76 y** | **(−6.25, +0.72)** | **0.112** | **1.21** |
+| +2 (derived vs established) | 17 | −2.86 y | (−5.99, +0.27) | 0.067 | 0.77 |
+| +5 (one per endpoint) | 20 | −3.09 y | (−6.09, −0.10) | 0.045 | 0.60 |
+
+!!! warning "The conservative counting is the one this package reports"
+
+    Pooled as a single trajectory: **−2.76 y (−6.25, +0.72), p = 0.112**. It still does not
+    resolve. The p = 0.045 at the most generous counting is **not** this package's result, and
+    treating it as one would be exactly the error of counting correlated vectors as
+    independent draws.
+
+The striking column is the last. **One independent experiment halves the basis error** (2.43 →
+1.21) where the square-root law predicts a 3% improvement. The law assumed exchangeable draws
+and these are not: the original fifteen were three fibroblast-to-iPSC contrasts that *share
+their iPSC endpoint*, plus twelve lineage conversions pointing a different way. A clean
+independent fibroblast-to-pluripotent trajectory anchors the leading direction the first
+fifteen left loose.
+
+So the sixty-trajectory estimate was wrong, in the useful direction. What the subspace needs is
+**diversity — independent experiments, different laboratories, different routes into
+pluripotency — not count.** Public methylation data is full of it: every differentiation
+course, lineage conversion and iPSC derivation ever deposited is a candidate, and none has to
+be generated.
+
+!!! abstract "What this does to the cost of the decisive experiment"
+
+    The expensive half — pinning the identity subspace — can be done with data that already
+    exists and costs nothing. What a laboratory must actually generate is **only the
+    sorted-fraction arm**.
+
+The point estimate moves only from −2.76 to −3.13 y across all four countings, so whatever the
+subspace is doing, it is neither inventing the effect nor erasing it.
+
+`examples/trajectory_diversity.py` reproduces it.
+
 ### The basis was never known, and that is most of the error
 
 Everything above treated the identity basis as exact. It is not: it is an SVD of fifteen
