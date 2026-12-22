@@ -1075,6 +1075,62 @@ usually scaled.
 
 `examples/transient_reprogramming_verdict.py` produces this table from GEO.
 
+## Transient reprogramming: the retained component, resolved
+
+The Gill analysis above ends unresolved at five donors. GSE142439 clears the bar at eight,
+because its design is tighter: every donor gives a treated and an untreated sample of the
+*same cell type*, so the contrast is paired within donor rather than pooled across arms.
+
+It is also the right intervention. Sarkar's protocol delivers the factors as mRNA —
+non-integrating and transient, the same family of perturbation as Gill's transient arm rather
+than a conversion to another cell type. And it publishes chronological ages, which the
+neural-conversion series does not.
+
+The series ships the authors' own DNAm age per sample, so the pipeline can be checked against
+published numbers before being trusted. Absolute ages differ by about three years, because
+this reads raw betas rather than BMIQ-normalised ones — but that offset cancels within a pair,
+and **the paired means agree to a fifth of a year** (−3.40 y published against −3.57 y here).
+
+| Component | Estimate | 95% CI | p |
+| --- | ---: | --- | ---: |
+| Authors' own clock | −3.40 y | (−6.16, −0.63) | 0.023 |
+| Total | −3.57 y | (−6.36, −0.78) | 0.019 |
+| Identity | −1.05 y | (−2.13, +0.03) | 0.055 |
+| **Retained** | **−2.52 y** | **(−4.42, −0.62)** | **0.016** |
+
+**Axis progress is +0.009.** The cells barely dedifferentiate — matching the 0.001 measured on
+Gill's transient arm — which is exactly what separates this from a conversion protocol.
+
+And yet that one per cent carries **roughly a third of the total**. The fibroblast-to-iPSC
+axis is long, so a small move along it is worth more clock years than its size suggests. That
+is the whole reason to decompose rather than read the clock directly, and it is the clearest
+demonstration of it in this package.
+
+There is no dedifferentiated endpoint in this series, so the axis is **borrowed** from the
+Gill series — a different study on a different platform. `borrowed_axis_bias` exists for that,
+and the cosine against the clock is reported so the borrowing is visible rather than implicit.
+
+### What it does not establish
+
+**The comparator is the honest weakness.** "Normal" means untreated, not vehicle-treated or
+failed-to-reprogram, and [the comparator section](#reprogramming-or-the-protocol-the-test-nobody-runs)
+measured that choice as worth about a third of an apparent effect. Part of this −2.52 y may be
+the protocol rather than the reprogramming, and no reanalysis of this series can tell.
+
+Neither cell type resolves alone (n = 4 each: fibroblasts −1.70 y, p = 0.13; endothelial
+−3.34 y, p = 0.09), so the pooled result depends on both.
+
+The clock's slope against age here is +0.698 on eight samples over a 22-year window — positive,
+so not inverted, but far too weak to pin. No gain correction is applied, and since correction
+divides by a slope below one, **−2.52 y is a floor on magnitude**.
+
+Eight donors is also under the ten [the design page](what-would-settle-it.md) asks for at this
+effect size. This resolved because the paired design is tight, not because the study was well
+sized — which is itself the design lesson: pairing within donor buys more than adding donors to
+an unpaired comparison.
+
+`examples/mrna_transient_verdict.py` reproduces it.
+
 ## A resolved split, at last: twelve donors instead of five
 
 Everything above ends unresolved, and [the design page](what-would-settle-it.md) says why:

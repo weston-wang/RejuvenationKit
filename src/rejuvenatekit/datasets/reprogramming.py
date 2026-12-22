@@ -161,6 +161,22 @@ REPROGRAMMING_SERIES: dict[str, ReprogrammingSeries] = {
         ),
         layout="series_matrix",
     ),
+    "mrna_transient": ReprogrammingSeries(
+        accession="GSE142439",
+        description=(
+            "Sarkar et al. 2020 transient non-integrative mRNA reprogramming, 16 EPIC "
+            "arrays, eight donors paired treated against untreated, four skin fibroblast "
+            "and four vein endothelial, chronological ages 47-69, with the authors' own "
+            "DNAm age per sample: the only published transient-reprogramming series with "
+            "enough donors and published ages to resolve a retained estimate"
+        ),
+        url=(
+            "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE142nnn/GSE142439/matrix/"
+            "GSE142439_series_matrix.txt.gz"
+        ),
+        sha256="980876ca79b1db0fe06eaacc9acf3c13956cffd402279e943b44d4c729e42877",
+        layout="series_matrix",
+    ),
     "insc_conversion": ReprogrammingSeries(
         accession="GSE295849",
         description=(

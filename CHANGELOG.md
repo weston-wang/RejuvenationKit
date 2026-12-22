@@ -25,6 +25,35 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **The retained component of TRANSIENT reprogramming, resolved on eight donors.** The
+  previous entry resolved a split for neural-stem-cell conversion, which is not transient OSK
+  and does not answer the question the Gill analysis asks. Searching systematically for
+  transient-reprogramming methylation series with donor counts, rather than relying on the
+  registry I had built, found GSE142439: Sarkar's non-integrative mRNA protocol, 16 EPIC
+  arrays, eight donors each contributing a treated and an untreated sample OF THE SAME CELL
+  TYPE, with chronological ages published.
+  It clears the bar at eight where Gill fails at five because the design is paired within
+  donor rather than pooled across arms. Authors' own clock -3.40 y (-6.16, -0.63) p = 0.023;
+  total here -3.57 y (-6.36, -0.78) p = 0.019; identity -1.05 y (-2.13, +0.03) p = 0.055;
+  RETAINED -2.52 y (-4.42, -0.62) p = 0.016.
+  The series publishes its own DNAm age per sample, so the pipeline was validated against
+  those numbers before being trusted: absolute ages differ by about 3 y because this reads raw
+  betas rather than BMIQ-normalised ones, but the offset cancels within a pair and the paired
+  means agree to a fifth of a year.
+  The mechanistic point is the one the package was built for. Axis progress is +0.009 -- the
+  cells barely dedifferentiate, matching the 0.001 on Gill's transient arm, which is what
+  separates this from a conversion protocol. Yet that one per cent carries about a third of
+  the total clock change, because the fibroblast-to-iPSC axis is long and a small move along
+  it is worth more years than its size suggests. That is the clearest demonstration in this
+  package of why the clock must be decomposed rather than read.
+  Limits stated in the example and the docs: the comparator is untreated, not vehicle-treated
+  or failed-to-reprogram, and that choice was worth about a third of the apparent effect in
+  the Gill series, so part of this may be delivery rather than reprogramming; neither cell
+  type resolves alone at n = 4; the clock's slope against age is +0.698 on eight samples over
+  a 22-year window, too weak to pin, so with no gain correction the figure is a floor on
+  magnitude; and eight donors is under the ten the design page asks for, so this resolved
+  because the pairing is tight, not because the study was well sized -- itself the design
+  lesson, that pairing within donor buys more than donors added to an unpaired comparison.
 - **A resolved identity/retained split, on twelve donors.** Searching GEO rather than
   asserting the data did not exist turned up GSE295849: 60 EPIC arrays, twelve donors, each
   with its own day-0 baseline. It is the first series here where the donor constraint is not
