@@ -44,6 +44,27 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **Widening the null removes the power ceiling, so the decisive experiment is eight donors.**
+  The calibration below left one hard constraint: basis error floors the combined standard error
+  at 1.18 y, capping power at a three-year effect near 70% however many donors are added. A hard
+  null steered at an ESTIMATED interference subspace is precisely what degrades under estimation
+  error, and the robust-beamforming treatment is to widen the null until it contains the
+  uncertainty region, trading gain for insensitivity.
+  Resampling the trajectory set, recomputing the subspace per draw and spanning every resulting
+  basis gives the directions the subspace could have occupied. Nominal rank 3 gives a held-out
+  MAE of 5.74 y at r = +0.899 with a basis SE of 1.181; width 5 gives 6.40 y, +0.881 and 0.347;
+  width 12 gives 6.55 and 0.232; width 20 gives 6.78 and exactly 0.000. So widening from 3 to 5
+  costs 0.66 y of clock accuracy, on a clock already at 5.74, and cuts basis error by 70%.
+  What that buys in power at three years: four donors 37.4% nominal against 36.6% widened, six
+  48.7% against 74.8%, EIGHT 54.1% AGAINST 89.2%, twelve 59.4% against 97.7%. The 70% ceiling
+  was a design parameter, not a law. Below about six donors the widening does not help, since the
+  extra estimation offsets the gain, so it is a choice that pays once the contrast arm is
+  adequate. At width 20 the basis error is exactly zero because the null then contains the whole
+  bootstrap span and no resampled subspace can move the estimate -- the degenerate limit rather
+  than a free lunch, costing a full year of accuracy.
+  New in the library: `widen_subspace_for_uncertainty`, whose result is a drop-in constraint for
+  `fit_identity_blind_clock`. It refuses a width narrower than the nominal rank, since that is a
+  narrowing rather than a widening.
 - **What the nulls are actually worth, and it is less than it looked.** Three instruments
   agreeing on zero is worthless unless the pipeline can detect an effect that is really there,
   and none of the subspace machinery had been calibrated against a known answer. Injecting a

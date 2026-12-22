@@ -1347,6 +1347,48 @@ And the case that matters most for anyone reaching for this first:
 The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
 restriction breaks orthonormality and an un-normalised basis would misreport the share.
 
+### Widening the null removes the power ceiling
+
+The calibration below leaves one hard constraint: basis error floors the combined standard
+error at 1.18 years, capping power at a three-year effect near **70% however many donors are
+added**. A hard null steered at an *estimated* interference subspace is precisely what degrades
+under estimation error, and the robust-beamforming treatment is to widen the null until it
+contains the uncertainty region — trading gain for insensitivity.
+
+Resampling the trajectory set, recomputing the subspace on each draw and spanning every
+resulting basis gives the directions the subspace *could* have occupied:
+
+| Null width | Held-out MAE | r | Basis SE | Total SE (8 donors) |
+| ---: | ---: | ---: | ---: | ---: |
+| 3 (nominal) | 5.74 y | +0.899 | 1.181 | 1.42 |
+| **5** | **6.40 y** | +0.881 | **0.347** | **0.86** |
+| 8 | 6.47 y | +0.880 | 0.337 | 0.86 |
+| 12 | 6.55 y | +0.883 | 0.232 | 0.83 |
+| 20 | 6.78 y | +0.873 | 0.000 | 0.79 |
+
+Widening from 3 to 5 costs **0.66 years of clock accuracy** — on a clock already at 5.74 — and
+cuts basis error by **70%**. What that buys:
+
+| Donors | Nominal null | Widened null (width 5) |
+| ---: | ---: | ---: |
+| 4 | 37.4% | 36.6% |
+| 6 | 48.7% | 74.8% |
+| **8** | **54.1%** | **89.2%** |
+| 12 | 59.4% | 97.7% |
+
+!!! abstract "The ceiling was a design parameter, not a law"
+
+    **Eight donors against a widened null reaches ~90% power at a three-year effect**, where
+    the nominal null reaches 54%. Below about six donors the widening does not help — the extra
+    estimation offsets the gain — so it is a choice that pays once the contrast arm is adequate.
+
+At width 20 the basis error is *exactly* zero, because the null then contains the entire
+bootstrap span and no resampled subspace can move the estimate. That is the degenerate limit
+rather than a free lunch, and it costs a full year of accuracy.
+
+`widen_subspace_for_uncertainty` builds these, and the result is a drop-in constraint for
+`fit_identity_blind_clock`.
+
 ### What the nulls are actually worth
 
 Three instruments agreeing on zero is worthless unless the pipeline can detect an effect that

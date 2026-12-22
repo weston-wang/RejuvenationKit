@@ -20,6 +20,7 @@ from rejuvenatekit.subspace import (
     propagate_subspace_uncertainty,
     require_relevant_subspace,
     subspace_identifiability,
+    widen_subspace_for_uncertainty,
 )
 
 CPGS = [f"cg{index:08d}" for index in range(120)]
@@ -503,3 +504,62 @@ def test_the_blind_clock_guards_its_inputs() -> None:
             penalty=1.0,
             name="x",
         )
+
+
+def test_widening_covers_more_than_the_nominal_subspace() -> None:
+    """The widened basis spans the nominal one and then some."""
+    frame = profiles(24)
+    paths = trajectories(5)
+    nominal = identity_subspace(frame, trajectories=paths, cpgs=CPGS, rank=2, name="nominal")
+    widened = widen_subspace_for_uncertainty(
+        frame, trajectories=paths, cpgs=CPGS, rank=2, width=5, draws=20, name="wide"
+    )
+    assert widened.rank == 5
+    assert widened.rank > nominal.rank
+    # Everything the nominal null blocked, the widened null still blocks.
+    residual = nominal.matrix() - widened.matrix() @ (widened.matrix().T @ nominal.matrix())
+    assert float(np.linalg.norm(residual)) < 1e-8
+
+
+def test_a_narrower_width_than_the_rank_is_refused() -> None:
+    """Widening means widening; a narrower null is a different thing entirely."""
+    frame = profiles(24)
+    paths = trajectories(5)
+    with pytest.raises(ValueError, match="narrowing rather than a widening"):
+        widen_subspace_for_uncertainty(
+            frame, trajectories=paths, cpgs=CPGS, rank=3, width=2, draws=5, name="x"
+        )
+    with pytest.raises(ValueError, match="exceeds the"):
+        widen_subspace_for_uncertainty(
+            frame,
+            trajectories=paths,
+            cpgs=CPGS[:4],
+            rank=2,
+            width=99,
+            draws=5,
+            name="x",
+        )
+    with pytest.raises(ValueError, match="at least two draws"):
+        widen_subspace_for_uncertainty(
+            frame, trajectories=paths, cpgs=CPGS, rank=2, width=4, draws=1, name="x"
+        )
+
+
+def test_a_clock_can_be_fitted_against_a_widened_null() -> None:
+    """The widened subspace is a drop-in constraint for the blind clock."""
+    frame, ages = _aged_cohort()
+    subspace = _identity_direction_subspace(frame)
+    paths = [([f"t{index}s"], [f"t{index}e"]) for index in range(4)]
+    widened = widen_subspace_for_uncertainty(
+        frame, trajectories=paths, cpgs=CPGS, rank=1, width=3, draws=10, name="wide"
+    )
+    fitted = fit_identity_blind_clock(
+        frame, ages=ages, subspace=widened, penalty=1.0, name="robust"
+    )
+    assert fitted.blind
+    assert fitted.subspace_rank == 3
+    # Blind to the nominal direction too, since the widened null contains it.
+    weights = np.array([weight for _, weight in fitted.clock.coefficients])
+    nominal_basis = subspace.matrix()
+    leak = float(np.linalg.norm(nominal_basis.T @ weights) / np.linalg.norm(weights))
+    assert leak < 1e-6
