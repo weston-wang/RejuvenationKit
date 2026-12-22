@@ -1347,6 +1347,29 @@ And the case that matters most for anyone reaching for this first:
 The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
 restriction breaks orthonormality and an un-normalised basis would misreport the share.
 
+### Checking the correction, rather than assuming it
+
+The corrected GSE156557 figures used leave-one-out, and simulation later put that construction's
+false-positive rate at 67.2% against a known-zero ground truth, where disjoint controls reached
+5.8%. Asserting the conclusion survives is not the same as checking it, so: redone over **every**
+disjoint split of the five old controls, with the across-split spread folded into the standard
+error so the choice of split is not free.
+
+| Tissue | 2 build / 3 scored | 3 build / 2 scored | Earlier (LOO) |
+| --- | ---: | ---: | ---: |
+| liver | −3.9 w (−33.8, +26.0) p=0.76 | −5.3 w (−37.1, +26.5) p=0.68 | −6.8, p=0.51 |
+| **pancreas** | **+8.7 w (−35.3, +52.7) p=0.64** | **+12.9 w (−39.9, +65.7) p=0.56** | **+22.9, p=0.055** |
+| spleen | −6.9 w (−45.7, +31.9) p=0.68 | −9.0 w (−61.9, +43.9) p=0.68 | −10.2, p=0.54 |
+
+The conclusion holds — every p between 0.56 and 0.76, signs still disagreeing across tissues.
+The intervals widen as predicted, and point estimates shrink toward zero.
+
+!!! note "The check earned its keep"
+
+    Pancreas's borderline **p = 0.055 dissolves to 0.64**. That near-significant reading was
+    itself an artefact of the optimistic leave-one-out interval, which is exactly what the
+    simulation predicted would happen and exactly what assuming the conclusion would have missed.
+
 ### A circular age axis manufactures 81% of a lifespan
 
 "Define an aging signature from young versus old, then show the treatment moves toward young" is

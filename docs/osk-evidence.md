@@ -56,7 +56,11 @@ Each is reproducible from simulation with **no treatment effect whatsoever**, vi
     correlated and their variance is understated. Only a control group **disjoint** from the axis
     reaches nominal. The corrected GSE156557 figures on this page used leave-one-out, so their
     intervals are optimistic — which does not change the conclusion, since they were
-    non-significant already and a wider interval only strengthens that.
+    non-significant already and a wider interval only strengthens that. **Checked rather than
+    assumed:** redone over every disjoint split of the five old controls, liver gives −3.9 to
+    −5.3 weeks (p = 0.68–0.76), pancreas +8.7 to +12.9 (p = 0.56–0.64) and spleen −6.9 to −9.0
+    (p = 0.68). The conclusion holds, and pancreas's borderline p = 0.055 dissolves — it was
+    itself an artefact of the optimistic interval.
 
 The first is the one most worth knowing: *"define an aging signature from young versus old, then
 show the treatment moves toward young"* is a standard published analysis, and when the defining
