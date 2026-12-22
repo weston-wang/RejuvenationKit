@@ -25,6 +25,24 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **`compare_group_balance`, from a resolved result that was entirely an age gap.** The in
+  vivo series carries both protocol-matched comparators on the same treated animals, so it
+  should independently measure the comparator effect that makes the human estimate
+  conditional. Measured with the lifespan clocks it gave -0.573 y across four tissues, 95% CI
+  (-0.785, -0.361), p = 0.0033, same sign in every tissue.
+  All of it was the age gap between the two control arms. The transgene-only controls span
+  0.25-2.24 y; the dox-only controls are two animals both at 2.08. Gap times slope reproduces
+  the finding in every tissue (-0.318 vs -0.479 skin, -0.559 vs -0.760 muscle, -0.677 vs
+  -0.577 liver, -0.518 vs -0.477 kidney). The clocks were working correctly: they reported an
+  age difference, which is their job. Restricting both arms to one window leaves two or three
+  animals. So in vivo comparator inflation cannot be measured from this series.
+  `compare_group_balance` generalises the mistake: given both groups' ages and the clock's
+  slope it reports how much of an observed difference the age gap alone predicts, with
+  `confounded` true when that is at least half. Call it before reading any between-group
+  difference as an effect -- a p-value cannot say whether the groups were comparable, and an
+  unmatched comparison produces exactly the signature of a real finding: right sign, tight
+  interval, convincing p. This is the failure the package exists to catch, and it caught me
+  one step short of publishing it.
 - **The in vivo grid re-run on a real instrument, retracting a pattern I reported.** The
   shipped in vivo analysis fits a clock per tissue on the experiment's own control animals,
   which span about a year inside a two-year lifespan. That is far too narrow, and the damage

@@ -1129,6 +1129,56 @@ for more than the effect.
 `examples/in_vivo_with_reference_clocks.py` reproduces it. The reference is 4.2 GB compressed
 and is streamed rather than stored.
 
+## A resolved result that was entirely an age gap
+
+The in vivo series carries both protocol-matched comparators on the same treated animals, so
+it should give an independent measurement of what the comparator choice is worth — the thing
+that makes the human estimate conditional. With the lifespan clocks in place I measured it.
+
+**−0.573 y across four tissues, 95% CI (−0.785, −0.361), p = 0.0033, the same sign in every
+tissue.** Resolved, consistent, and on good clocks.
+
+All of it was the age gap between the two control arms.
+
+| Tissue | Control age gap | Slope | Gap × slope | Measured |
+| --- | ---: | ---: | ---: | ---: |
+| skin | −0.716 y | 0.445 | −0.318 | −0.479 |
+| muscle | −0.857 y | 0.652 | −0.559 | −0.760 |
+| liver | −0.857 y | 0.790 | −0.677 | −0.577 |
+| kidney | −0.764 y | 0.678 | −0.518 | −0.477 |
+
+The transgene-only controls span 0.25–2.24 years; the dox-only controls are two animals, both
+at 2.08. Multiplying that gap by each clock's slope reproduces the finding. **The clocks were
+working correctly — they reported an age difference, which is their job.** Restricting both
+arms to the same window leaves two or three animals and measures nothing.
+
+So in vivo comparator inflation cannot be measured from this series. That is the honest
+answer, and it is recorded here because I came one step from publishing the artifact instead.
+
+### The guard this produced
+
+`compare_group_balance` generalises the mistake. Given both groups' ages and the clock's
+slope, it reports how much of an observed difference the age gap alone predicts:
+
+```python
+from rejuvenatekit.calibration import compare_group_balance
+
+balance = compare_group_balance(
+    -0.760, treated_ages=..., control_ages=..., slope=0.652, name="muscle"
+)
+balance.confounded  # True: the age gap explains most of it
+balance.residual  # the most that could still be an effect
+```
+
+`confounded` is true when the age gap accounts for at least half the observation. Call it
+before reading any between-group difference as an effect: a p-value cannot tell you whether
+the groups were comparable, and an unmatched comparison produces exactly the signature of a
+real finding — right sign, tight interval, convincing p.
+
+This is the failure mode the whole package exists to catch, and it caught me. Note that the
+grid above *does* age-match within 0.25 years, which is why its numbers differ from the raw
+ones here; the matching was doing essential work.
+
 ## Arrays are not people: a census of what the field actually has
 
 Three times while building this package I asserted that some dataset did not exist, and twice

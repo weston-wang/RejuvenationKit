@@ -65,12 +65,97 @@ __all__ = [
     "CalibrationSpread",
     "ClockGain",
     "CombinedRetainedInterval",
+    "GroupBalance",
     "clock_calibration_spread",
     "clock_gain",
     "combine_calibration_and_donor_error",
+    "compare_group_balance",
     "correct_for_attenuation",
     "precision_floor_units",
 ]
+
+
+class GroupBalance(BaseModel):
+    """How much of two groups' clock difference is explained by their age difference alone.
+
+    A contrast between two groups is only an effect if the groups are matched on age. When
+    they are not, a clock that works correctly will report their age gap, and it will look
+    exactly like a treatment effect: same sign, same scale, a small standard error, and a
+    convincing p-value.
+
+    This is not hypothetical. Measuring the comparator effect in a published in vivo series
+    gave a difference of -0.573 years across four tissues, 95 per cent interval (-0.785,
+    -0.361), p = 0.0033, the same sign in every tissue -- and all of it was the age gap
+    between the two control arms, which differed by 0.72 to 0.86 years because one spanned
+    the lifespan and the other sat at a single old age. Multiplying that gap by each clock's
+    slope reproduced the finding almost exactly.
+
+    ``explained`` is that product: the clock-year difference the age gap alone predicts.
+    ``residual`` is what is left of the observed difference once it is removed, which is the
+    most that could be an effect. ``confounded`` is true when the age gap explains at least
+    half of what was observed, which means the comparison cannot carry a causal reading
+    whatever its p-value.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str = Field(min_length=1)
+    observed: float
+    age_gap: float
+    slope: float
+    treated_samples: int = Field(ge=1)
+    control_samples: int = Field(ge=1)
+
+    @property
+    def explained(self) -> float:
+        """The clock-year difference predicted by the age gap alone."""
+        return self.age_gap * self.slope
+
+    @property
+    def residual(self) -> float:
+        """What remains of the observed difference once the age gap is removed."""
+        return self.observed - self.explained
+
+    @property
+    def explained_share(self) -> float:
+        """The fraction of the observed difference the age gap accounts for."""
+        if self.observed == 0.0:
+            return 0.0
+        return self.explained / self.observed
+
+    @property
+    def confounded(self) -> bool:
+        """Whether the age gap accounts for at least half of what was observed."""
+        return self.explained_share >= 0.5
+
+
+def compare_group_balance(
+    observed: float,
+    *,
+    treated_ages: Sequence[float],
+    control_ages: Sequence[float],
+    slope: float,
+    name: str,
+) -> GroupBalance:
+    """Report how much of ``observed`` the two groups' age difference already explains.
+
+    Call this before reading any between-group clock difference as an effect. It needs the
+    ages of both groups and the clock's held-out slope against age, and it answers the
+    question a p-value cannot: whether the groups were comparable in the first place.
+    """
+    if not treated_ages or not control_ages:
+        raise ValueError("both groups need at least one age")
+    treated = np.asarray(treated_ages, dtype=np.float64)
+    control = np.asarray(control_ages, dtype=np.float64)
+    return GroupBalance(
+        name=name,
+        observed=float(observed),
+        age_gap=float(treated.mean() - control.mean()),
+        slope=float(slope),
+        treated_samples=len(treated),
+        control_samples=len(control),
+    )
+
 
 MINIMUM_TRUSTWORTHY_SLOPE = 0.5
 """Below this held-out slope the attenuation correction over-corrects; see the module docs."""

@@ -404,3 +404,51 @@ def test_clock_gain_flags_an_inverted_clock_like_a_resolution_does() -> None:
     # And the forward-running one still corrects, so the guard is not over-broad.
     corrected = correct_for_attenuation(-5.0, 1.0, forwards, clock="forward gain")
     assert corrected.corrected == pytest.approx(-5.0 / 0.68, rel=1e-9)
+
+
+def test_group_balance_catches_an_age_gap_masquerading_as_an_effect() -> None:
+    """The real in vivo case: a resolved p-value that was entirely a control age gap."""
+    from rejuvenatekit.calibration import compare_group_balance
+
+    # Muscle, as published: transgene-only controls spanning the lifespan against dox-only
+    # controls sitting at one old age. The observed difference looked like an effect.
+    balance = compare_group_balance(
+        -0.760,
+        treated_ages=[0.25, 0.25, 1.0, 1.0, 1.75, 2.24, 2.24, 2.24, 2.24],
+        control_ages=[2.08, 2.08],
+        slope=0.652,
+        name="muscle, dox-only versus transgene-only",
+    )
+    assert balance.age_gap < 0
+    # The age gap alone predicts most of what was measured, so this cannot be read causally.
+    assert balance.confounded
+    assert balance.explained_share > 0.5
+    assert abs(balance.residual) < abs(balance.observed)
+
+    # A properly matched comparison leaves the observation intact.
+    matched = compare_group_balance(
+        -0.760,
+        treated_ages=[2.0, 2.1, 2.0, 2.1],
+        control_ages=[2.05, 2.05],
+        slope=0.652,
+        name="matched",
+    )
+    assert not matched.confounded
+    assert abs(matched.explained) < 0.05
+    assert matched.residual == pytest.approx(matched.observed, abs=0.05)
+
+
+def test_group_balance_guards_its_inputs() -> None:
+    """An empty group has no mean age, so there is nothing to balance against."""
+    from rejuvenatekit.calibration import compare_group_balance
+
+    with pytest.raises(ValueError, match="at least one age"):
+        compare_group_balance(1.0, treated_ages=[], control_ages=[2.0], slope=1.0, name="x")
+    with pytest.raises(ValueError, match="at least one age"):
+        compare_group_balance(1.0, treated_ages=[2.0], control_ages=[], slope=1.0, name="x")
+    # A zero observation has no share to explain, and must not divide by zero.
+    zero = compare_group_balance(
+        0.0, treated_ages=[1.0], control_ages=[2.0], slope=1.0, name="zero"
+    )
+    assert zero.explained_share == 0.0
+    assert zero.residual == pytest.approx(1.0)
