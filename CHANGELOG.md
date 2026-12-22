@@ -25,6 +25,25 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **A donor census of the public literature: arrays are not people.** Having been wrong twice
+  about what data exists, the claim that the needed design has not been run is now a search
+  written down rather than an assertion. One question of every candidate series: how many
+  distinct PEOPLE, against how many arrays.
+  Fifteen of twenty series record no human identifier at all. The largest by array count has
+  244 arrays and no recorded donor; the next has 207 arrays and two cell lines. The largest
+  by named people relevant to reprogramming has twelve. Arrays accumulate through passages,
+  clones, timepoints and replicates and a claim about human ageing generalises over none of
+  them, which is why every estimate here is donor-clustered.
+  The documented gap: no public series pairs a non-reprogramming control arm with ten or more
+  donors.
+  Four wrong numbers preceded the right one, each recorded in the example because the same
+  mistakes are easy to make reading this literature. Matching `line` as a substring made
+  `loring pipeline sample id` a donor field and reported a per-array identifier as 25 donors.
+  Fixing that exposed a subtler one -- a cell line is not a person -- since those 13 `cell
+  line` values are mixed cell types and established lines, two of them embryonic stem lines;
+  lines now have their own column. A bare `except Exception` reported a tuple unpacked to the
+  wrong width as twenty unreachable series. And `\bdonor\b` does not match `donor_id`, because
+  an underscore is a word character, so a 16-donor cohort read as zero.
 - **The two transient studies pooled, gain-bracketed, and comparator-bounded.** Neither
   published study settles the question alone: Gill carries the failed-to-reprogram comparator
   but five donors and does not resolve, Sarkar has eight paired donors and resolves but

@@ -1075,6 +1075,59 @@ usually scaled.
 
 `examples/transient_reprogramming_verdict.py` produces this table from GEO.
 
+## Arrays are not people: a census of what the field actually has
+
+Three times while building this package I asserted that some dataset did not exist, and twice
+I was wrong, because I had reasoned from the series already collected rather than searching.
+So here is the search, written down so the claim can be checked instead of trusted.
+
+One question of every candidate series: **how many distinct people**, as opposed to how many
+arrays?
+
+| Series | Arrays | Named people | Lines | Key used |
+| --- | ---: | ---: | ---: | --- |
+| GSE49053 | 244 | 0 | 0 | (none recorded) |
+| GSE44430 | 207 | 0 | 2 | cell line |
+| GSE56851 | 192 | 0 | 4 | cell line |
+| GSE60924 | 181 | 0 | 1 | cell line |
+| GSE252045 | 130 | **16** | 0 | donor_id |
+| GSE159297 | 112 | 0 | 2 | cell line |
+| GSE165179 (Gill) | 96 | 2 | 0 | donor age (years) |
+| GSE42448 | 70 | 0 | 0 | (none recorded) |
+| GSE295849 | 60 | **12** | 0 | genotype |
+| GSE139085 | 60 | 7 | 0 | donor id |
+| GSE40909 | 25 | 0 | 13 | cell line |
+| GSE142439 (Sarkar) | 16 | **8** | 0 | individual |
+
+**Fifteen of twenty series record no human identifier at all.** The largest by array count has
+244 arrays and no recorded donor; the next has 207 arrays and two cell lines.
+
+Arrays accumulate through passages, clones, timepoints and replicates, and a claim about human
+ageing generalises over none of those. Reading array counts as study sizes is the easiest way
+to overstate what this field has shown, and it is why every estimate in this package is
+clustered by donor before it is reported.
+
+**The gap, now documented rather than asserted:** no public series pairs a non-reprogramming
+control arm with ten or more donors.
+
+### Four wrong numbers before the right one
+
+Each of these produced a confident figure before being caught, and they are recorded because
+the same mistakes are easy to make when reading this literature:
+
+1. Matching `line` as a substring made `loring pipeline sample id` look like a donor field,
+   reporting a per-array identifier as **25 donors** — the headline figure at the time.
+2. **A cell line is not a person.** That series' 13 `cell line` values are a mix of cell types
+   and established lines, two of them embryonic stem lines. Lines now have their own column
+   and are never reported as donors.
+3. A bare `except Exception` reported a bug in the script — a tuple unpacked to the wrong
+   width — as twenty unreachable series. Only network errors are tolerated now.
+4. `\bdonor\b` does not match `donor_id`, because an underscore is a word character, so a
+   16-donor cohort read as **zero**. Keys are now split into alphabetic tokens.
+
+A series flagged by its line count rather than a human identifier still needs reading by hand
+before its number means anything. `examples/donor_census.py` reproduces the table.
+
 ## The pooled transient estimate, and the bound that outweighs it
 
 Neither published transient study settles the question alone. Gill has the comparator that
