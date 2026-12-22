@@ -1166,26 +1166,38 @@ p = 0.125 clustered on donor). Because this is paired *within* the treated sampl
 the best-powered quantity in the corpus, and it still does not quite resolve — but the point
 estimate says a third of the reported effect is the protocol, not reprogramming.
 
-**And a trap worth naming.** Pooling the two arms gives a point estimate of −2.30 y with
-Q = 1.11 on 1 df:
+**The two arms are not independent studies.** Donors O1 and O2 appear in both, at the same
+donor age — a check I should have run before pooling them, and did not. A random-effects
+meta-analysis over the arms violates independence on top of having two studies, so the
+correct unit is the donor: each unique donor contributes one estimate, averaged over
+whichever arms it appears in, and the corpus becomes one sample of donors.
 
-| Method | 95% CI | Resolves? |
-| --- | --- | --- |
-| DerSimonian–Laird, normal quantiles | (−4.23, −0.37) | yes |
-| Hartung–Knapp, t on 1 df | (−14.80, +10.20) | no |
+| Donor | Age | Retained |
+| --- | ---: | ---: |
+| O1 | 53 | −1.18 y |
+| O2 | 53 | −1.78 y |
+| O3 | 38 | −10.94 y |
+| Y1 | 29 | −3.42 y |
+| Y2 | 35 | −2.96 y |
 
-With two studies the Hartung–Knapp correction is the defensible one. A conventional
-random-effects meta-analysis of this corpus reports a resolved effect that is not there,
-and I nearly published that interval before applying the correction.
-`examples/published_corpus_assessment.py` prints both for that reason.
+**Donor-level pooled estimate: −4.05 y, 95% CI (−8.96, +0.85), p = 0.084, n = 5 donors.**
+That is the single best estimate the public human corpus supports. O3 is a clear outlier
+carrying most of it; the other four lie between −1.18 and −3.42 y.
+
+For contrast, pooling the *arms* as if they were independent gives a point estimate of
+−2.30 y, with DerSimonian–Laird at (−4.23, −0.37) and Hartung–Knapp at (−14.80, +10.20).
+Both are inadmissible here, and they disagree about whether the effect is resolved, which is
+what a two-study pooling buys. The example prints them for that reason.
 
 ### The two statements the corpus supports
 
-1. Every point estimate taken against a protocol-matched comparator is negative and modest —
-   low single-digit to single-digit years, **not the tens of years usually quoted**. The
-   large figures come from comparing against untreated cells and from not clustering on
-   donor.
+1. The best available estimate is **−4.05 y (−8.96, +0.85)** over five donors. The interval
+   includes zero and **excludes anything larger than about nine years**, so published
+   figures of twenty to thirty years lie outside it. The large numbers come from comparing
+   against untreated cells and from not clustering on donor.
 2. **No published human arm, alone or pooled, resolves such an effect at donor level.**
+   Five donors at four distinct ages, all from one laboratory, is the whole of the public
+   human evidence.
 
 Those two together are the actionable result. They say the direction of the field's claim
 survives correct analysis while its magnitude does not, and they say the deciding experiment

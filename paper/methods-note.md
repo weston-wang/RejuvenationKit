@@ -599,18 +599,32 @@ controls and −6.91 y against protocol-matched cells; the paired difference is 
 paired within the treated samples, this is the best-powered quantity in the corpus, and its point
 estimate assigns a third of the published effect to the protocol rather than to reprogramming.
 
-Pooling the two arms yields a point estimate of −2.30 y with \(Q = 1.11\) on 1 df. The method
-decides the conclusion: DerSimonian-Laird with normal quantiles gives (−4.23, −0.37) and excludes
-zero, while the Hartung-Knapp correction on 1 df gives (−14.80, +10.20) and does not. With two
-studies the latter is the defensible choice, so a conventional random-effects meta-analysis of
-this corpus would report an effect it cannot establish. We print both.
+The two arms are not independent studies: donors O1 and O2 appear in both at the same donor
+age, so a random-effects meta-analysis over the arms violates independence as well as resting on
+two studies. The correct unit is the donor. Each unique donor contributes one estimate, averaged
+over whichever arms it appears in, and the corpus becomes a single sample of donors.
 
-Two statements survive. Every estimate taken against a protocol-matched comparator is negative
-and modest, in single-digit years rather than the tens commonly quoted; and no published human
-arm, alone or pooled, resolves such an effect at donor level. The direction of the field's claim
-survives correct analysis while its magnitude does not, and the deciding experiment -- sized in
-§2.19 at roughly 200 arrays per donor at this clock's precision, or 52 at twice that -- has not
-been run.
+**Table 11n. Donor-level estimates, protocol-matched comparators, each donor counted once.**
+
+| Donor | Age | Retained |
+|---|---:|---:|
+| O1 | 53 | −1.18 y |
+| O2 | 53 | −1.78 y |
+| O3 | 38 | −10.94 y |
+| Y1 | 29 | −3.42 y |
+| Y2 | 35 | −2.96 y |
+| **pooled** | | **−4.05 y, 95% CI (−8.96, +0.85), \(p = 0.084\)** |
+
+This is the best estimate the public human corpus supports. O3 is a clear outlier carrying most
+of it, the remaining four lying between −1.18 and −3.42 y. Pooling the arms instead, as if they
+were independent, gives −2.30 y with DerSimonian-Laird at (−4.23, −0.37) and Hartung-Knapp at
+(−14.80, +10.20); both are inadmissible and they disagree about whether the effect is resolved.
+
+Two statements survive. The best available estimate is −4.05 y with an interval that includes
+zero and excludes anything beyond about nine years, so published figures of twenty to thirty
+years lie outside it; and no published human arm, alone or pooled, resolves such an effect at
+donor level. Five donors at four distinct ages, all from one laboratory, is the whole of the
+public human evidence, and §2.20 shows that no instrument repairs it.
 
 ### 2.22 In vivo partial reprogramming
 

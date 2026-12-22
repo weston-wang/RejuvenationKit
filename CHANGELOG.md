@@ -17,6 +17,19 @@ Keep a Changelog format.
   on the scale of years or attenuated towards zero by a named factor. A programme no longer
   has to assemble five functions correctly to get the checks that decide whether its result
   means anything.
+- **The two Gill arms are not independent studies, and the pooled estimate is corrected.**
+  Donors O1 and O2 appear in both arms at the same donor age -- a check that should have
+  preceded the pooling below and did not. A random-effects meta-analysis over the arms
+  violates independence on top of resting on two studies, so the unit is the donor: each
+  unique donor contributes one estimate, averaged over whichever arms it appears in.
+  Five unique donors across the whole public human corpus, not the seven an arm-wise count
+  suggests: O1 (53) -1.18, O2 (53) -1.78, O3 (38) -10.94, Y1 (29) -3.42, Y2 (35) -2.96.
+  **Donor-level pooled estimate -4.05 y, 95% CI (-8.96, +0.85), p = 0.084.** That is the best
+  estimate the corpus supports. O3 carries most of it; the other four lie between -1.18 and
+  -3.42 y. The interval includes zero and excludes anything beyond about nine years, so
+  published figures of twenty to thirty years lie outside it.
+  The arm-wise pooling is kept in the example for contrast, labelled inadmissible, because
+  its two intervals disagree about whether the effect is resolved.
 - **`contrast_precision`: the clock that predicts age best is not the one that measures
   interventions best.** The previous entry names per-array clock precision as the lever, so
   we built a better clock and measured what it buys. A ridge clock fitted on the age

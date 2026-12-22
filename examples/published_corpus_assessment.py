@@ -229,6 +229,32 @@ def main() -> None:
         f"({mean_p - half_p:+.2f}, {mean_p + half_p:+.2f}), p = {p_p:.4f}"
     )
 
+    # The two arms are NOT independent studies: donors O1 and O2 appear in both, at the
+    # same donor age. A random-effects meta-analysis over the arms therefore violates
+    # independence on top of having two studies, so the correct unit is the donor. Each
+    # unique donor contributes one estimate, averaged over whichever arms it appears in,
+    # and the corpus becomes one sample of donors.
+    continuous_donors = set(continuous["donor"])
+    transient_donors = set(transient["donor"])
+    shared = sorted(continuous_donors & transient_donors)
+    print(f"\nDonors appearing in both arms: {shared or 'none'}")
+    combined = pd.concat(
+        [
+            continuous.groupby("donor")["retained"].mean().rename("retained").reset_index(),
+            transient.groupby("donor")["vs_matched"].mean().rename("retained").reset_index(),
+        ]
+    )
+    per_donor = combined.groupby("donor")["retained"].mean()
+    mean_d, _, half_d, p_d = interval(per_donor.to_numpy())
+    print(f"  {len(per_donor)} unique donors across the corpus, each counted once")
+    print(f"  {', '.join(f'{d} {v:+.2f}' for d, v in per_donor.items())}")
+    print(
+        f"  donor-level pooled estimate {mean_d:+.2f} y, 95% CI "
+        f"({mean_d - half_d:+.2f}, {mean_d + half_d:+.2f}), p = {p_d:.4f}"
+    )
+
+    # Kept for illustration: a conventional meta-analysis over the arms, which is invalid
+    # here for both reasons, and whose two intervals disagree about the answer.
     estimates = np.array([mean_c, mean_t])
     errors = np.array([error_c, error_t])
     precision = 1.0 / errors**2
@@ -244,8 +270,8 @@ def main() -> None:
         np.sqrt((adjusted * (estimates - pooled) ** 2).sum() / (degrees * adjusted.sum()))
     )
     critical = float(stats.t.ppf(0.975, degrees))
-    print(f"\nPooling the two arms (Q = {cochran:.2f} on {degrees} df, tau^2 = {tau2:.2f})")
-    print(f"  point estimate {pooled:+.2f} y")
+    print("\nFor contrast, pooling the ARMS as if they were independent studies")
+    print(f"  point estimate {pooled:+.2f} y, Q = {cochran:.2f} on {degrees} df")
     print(
         f"  DerSimonian-Laird, normal quantiles: "
         f"({pooled - 1.96 * naive_error:+.2f}, {pooled + 1.96 * naive_error:+.2f})"
@@ -255,17 +281,15 @@ def main() -> None:
         f"({pooled - critical * knapp_error:+.2f}, {pooled + critical * knapp_error:+.2f})"
     )
     print(
-        "\nThe first interval excludes zero and the second does not. With two studies the"
-        "\nHartung-Knapp correction is the defensible one, so the pooled corpus does not"
-        "\nresolve the effect either -- and a conventional meta-analysis of it would report"
-        "\nthat it does. That trap is why this example prints both."
+        "  Both are inadmissible here -- the arms share donors -- and they disagree about"
+        "\n  whether the effect is resolved, which is what a two-study pooling buys you."
     )
     print(
-        "\nWhat the corpus supports: every point estimate taken against a protocol-matched"
-        "\ncomparator is negative and modest, in the low single-digit to single-digit years,"
-        "\nnot the tens of years usually quoted; and no published human arm, alone or pooled,"
-        "\nresolves one at donor level. The gap between those two statements is the work the"
-        "\nfield has left to do, and the preceding example sizes it."
+        "\nWhat the corpus supports, on the donor-level estimate: a retained effect of a few"
+        "\nyears, with an interval that includes zero and excludes anything larger than about"
+        "\nnine years. Published figures of twenty to thirty years are outside it. Five donors"
+        "\nat four distinct ages, all from one laboratory, is the whole of the public human"
+        "\nevidence, and no instrument or correction repairs that."
     )
 
 
