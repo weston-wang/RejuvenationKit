@@ -1075,6 +1075,60 @@ usually scaled.
 
 `examples/transient_reprogramming_verdict.py` produces this table from GEO.
 
+## The same grid, with a real instrument
+
+The grid above fits a clock per tissue on the experiment's own controls. That was the wrong
+instrument, and the consequences were worse than imprecision.
+
+The Mammalian Methylation Consortium published 15,043 arrays on the **same platform** through
+the **same normalisation**, of which **1,621 are mouse samples** in these six tissues spanning
+the whole lifespan. Fitting on those is what this package's clock machinery is for.
+
+| Tissue | Reference n | Held-out MAE | Slope | Resolves window |
+| --- | ---: | ---: | ---: | --- |
+| liver | 1119 | **0.113 y** | **+0.790** | yes |
+| muscle | 228 | 0.164 y | +0.652 | yes |
+| kidney | 123 | 0.219 y | +0.678 | no |
+| skin | 49 | 0.246 y | +0.445 | no |
+| spleen | 80 | 0.365 y | −0.307 | no (still backwards) |
+| lung | 22 | — | — | reference too small to fit |
+
+**The liver clock goes from −0.766 to +0.790.** It read backwards before; it now has a
+held-out error of 0.113 years against a two-year lifespan, from 1,119 arrays across 145 chips
+and ages 0.02–2.78 y (cross-validated r = 0.978). The backwards reading was a fitting
+artifact, not a property of liver methylation.
+
+| Tissue | Comparator | Observed | p | Holm | Slope | MAE |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Kidney | dox, no transgene | **+0.276 y** | 0.054 | 0.435 | 0.678 | 0.219 |
+| Skin | transgene, no dox | −0.219 y | 0.093 | 0.650 | 0.445 | 0.246 |
+| Liver | dox, no transgene | **+0.205 y** | 0.111 | 0.664 | 0.790 | 0.113 |
+| Liver | transgene, no dox | −0.154 y | 0.190 | 0.950 | 0.790 | 0.113 |
+| Muscle | dox, no transgene | +0.076 y | 0.476 | 1.000 | 0.652 | 0.164 |
+| Skin | dox, no transgene | +0.102 y | 0.559 | 1.000 | 0.445 | 0.246 |
+| Kidney | transgene, no dox | −0.050 y | 0.572 | 1.000 | 0.678 | 0.219 |
+| Muscle | transgene, no dox | −0.014 y | 0.883 | 1.000 | 0.652 | 0.164 |
+
+Still **zero of eight** survive Holm or Benjamini–Hochberg. But now **four of eight** rest on
+clocks that resolve their window, against two of twelve.
+
+### The correction that matters
+
+**The directional pattern is gone.** With the narrow clocks, eleven of twelve estimates were
+negative, and I reported a sign test on them as "a pattern, not a result". With clocks that
+track age, **four are positive and four are negative**.
+
+That direction was the instrument. Offering it as a hint was a mistake, and this section
+retracts it. The headline conclusion — no detectable in vivo effect — is unchanged; what
+changed is that there is now a reason to believe it, and no spurious hint attached.
+
+Note also that the dox-only comparator yields *positive* estimates in four tissues, while the
+transgene-matched comparator yields slightly negative ones. Comparator choice again accounts
+for more than the effect.
+
+`examples/in_vivo_with_reference_clocks.py` reproduces it. The reference is 4.2 GB compressed
+and is streamed rather than stored.
+
 ## Arrays are not people: a census of what the field actually has
 
 Three times while building this package I asserted that some dataset did not exist, and twice
@@ -1331,6 +1385,14 @@ eight:
 
 **Nothing survives either correction.** Zero of eight at 0.05. Only two of the twelve clocks
 resolve their window at all.
+
+!!! warning "The direction below was the instrument, not the biology"
+
+    These clocks are fitted on the experiment's own control animals, which span about a year
+    inside a two-year lifespan — far too narrow. [Refitting them on a lifespan
+    reference](#the-same-grid-with-a-real-instrument) removes the directional pattern
+    entirely: four estimates positive, four negative. The sign test reported in the next
+    paragraph does not survive a clock that tracks age, and should not be read as a hint.
 
 **What the per-cell tests miss.** Every interpretable point estimate is negative. Against the
 transgene-matched comparator all six tissues were negative before the inverted ones were

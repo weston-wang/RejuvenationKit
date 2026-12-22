@@ -25,6 +25,28 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **The in vivo grid re-run on a real instrument, retracting a pattern I reported.** The
+  shipped in vivo analysis fits a clock per tissue on the experiment's own control animals,
+  which span about a year inside a two-year lifespan. That is far too narrow, and the damage
+  was worse than imprecision.
+  The Mammalian Methylation Consortium published 15,043 arrays on the SAME platform through
+  the SAME normalisation, of which 1,621 are mouse samples in these six tissues across the
+  whole lifespan, now registered as `mammalian_reference`. Fitting on those:
+  liver goes from -0.766, reading BACKWARDS, to +0.790 with a held-out error of 0.113 y
+  against a two-year lifespan, from 1,119 arrays over 145 chips and ages 0.02-2.78
+  (cross-validated r = 0.978). The backwards reading was a fitting artifact, not a property of
+  liver methylation. Muscle, kidney and skin also come out forward-running; spleen still reads
+  backwards at 80 arrays and lung cannot be fitted at 22.
+  Four of eight cells now rest on clocks that resolve their window, against two of twelve.
+  Zero still survive Holm or Benjamini-Hochberg.
+  THE RETRACTION: with the narrow clocks, eleven of twelve estimates were negative and I
+  reported a sign test on them as "a pattern, not a result". With clocks that track age, four
+  are positive and four are negative. That direction was the instrument, the hint should never
+  have been offered, and the docs now carry a warning on the old table pointing at the new one.
+  The headline conclusion is unchanged -- no detectable in vivo effect -- but there is now a
+  reason to believe it and no spurious hint attached. The dox-only comparator also yields
+  positive estimates in four tissues where the transgene-matched one yields negative, so
+  comparator choice again accounts for more than the effect.
 - **A donor census of the public literature: arrays are not people.** Having been wrong twice
   about what data exists, the claim that the needed design has not been run is now a search
   written down rather than an assertion. One question of every candidate series: how many

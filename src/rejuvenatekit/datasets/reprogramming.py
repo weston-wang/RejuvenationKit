@@ -161,6 +161,21 @@ REPROGRAMMING_SERIES: dict[str, ReprogrammingSeries] = {
         ),
         layout="series_matrix",
     ),
+    "mammalian_reference": ReprogrammingSeries(
+        accession="GSE223748",
+        description=(
+            "Mammalian Methylation Consortium, 15,043 arrays, of which 1,621 are mouse "
+            "samples in skin, muscle, liver, lung, spleen and kidney spanning the whole "
+            "lifespan, on the SAME platform and normalisation as the in vivo series: the "
+            "reference cohort for fitting a mouse clock that tracks age, rather than fitting "
+            "one on an experiment's own narrow age window"
+        ),
+        url=(
+            "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE223nnn/GSE223748/suppl/"
+            "GSE223748_datBetaNormalized.csv.gz"
+        ),
+        sha256="3580d9d592714bf7fd7d2404d2ca94138496be78528ee70d4ea5b23e5cad29ac",
+    ),
     "mrna_transient": ReprogrammingSeries(
         accession="GSE142439",
         description=(

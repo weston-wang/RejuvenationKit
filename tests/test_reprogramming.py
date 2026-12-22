@@ -533,6 +533,7 @@ def test_pinned_series_checksums_are_recorded() -> None:
         "blood_reference",
         "continuous",
         "insc_conversion",
+        "mammalian_reference",
         "mouse_in_vivo",
         "mrna_transient",
         "time_course",
