@@ -83,6 +83,34 @@ rejuvenation from noise alone.
   four of six mouse clocks, including one that ran *backwards*, and tightened the in vivo bound
   from 0.5 y to 0.25 y.
 
+## Running the correct analysis
+
+`assess_in_vivo_experiment` is the guarded entry point for the in vivo layout, so none of the
+four errors has to be rediscovered:
+
+```python
+from rejuvenatekit import assess_in_vivo_experiment
+
+result = assess_in_vivo_experiment(
+    readings,  # array -> clock reading, on the age scale
+    animals=animals,  # array -> the animal it came from
+    ages=ages,  # animal -> age
+    treated=treated,  # which animals were treated
+    name="4F, 7 months dox",
+    calibration_source="in-experiment slopes",
+)
+print(result.verdict())
+```
+
+It averages within animal before anything else, checks the arms for age balance and cuts the
+comparator to the overlapping range when they differ, refuses rather than guesses when matching
+leaves too few controls, records where the calibration came from instead of assuming it, and
+reports via `excluded_above()` the smallest effect the design would actually have caught — so a
+null is never read as absence.
+
+For the in vitro layout, `assess_reprogramming_experiment` plays the same role and additionally
+requires an adjudicated, relevant identity subspace.
+
 ## What would settle it
 
 For the in vitro question, about **eight donors** with sorted fractions against a subspace pinned

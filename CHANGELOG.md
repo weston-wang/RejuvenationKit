@@ -44,6 +44,22 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **A guarded entry point for the in vivo layout, so the four errors need not be rediscovered.**
+  `assess_reprogramming_experiment` covered the in vitro layout, and nothing covered the in vivo
+  one, so anyone applying this work had to assemble the correct analysis from pieces and find the
+  same four errors the hard way. `assess_in_vivo_experiment` and `InVivoAssessment` close that.
+  It takes array-level readings with an animal map, an age per animal and the treated animals,
+  then: averages within animal before anything else, since six tissues per mouse pooled as
+  independent put the false-positive rate at 39.3% in simulation against a known-zero ground truth
+  and 4.5% once animals were the unit; checks the arms for age balance and cuts the comparator to
+  the overlapping range when they differ, which took the real 4F reading from +0.440 y at p=0.049
+  to +0.002; refuses rather than guesses when matching leaves too few controls; records where the
+  calibration came from rather than assuming it, since slopes measured in the 4F experiment were
+  1.05 to 1.28 times the reference values; and reports through `excluded_above()` the smallest
+  effect the design would actually have caught, so a null is never read as absence.
+  All four were committed in this package's own in vivo analysis before being caught, and each
+  pushes toward a publishable result, which is the case for making the corrected path the default
+  one rather than a documented option.
 - **The GSE156557 correction checked with disjoint splits, rather than assumed.** The corrected
   figures used leave-one-out, and simulation then put that construction's false-positive rate at
   67.2% against a known-zero ground truth where disjoint controls reached 5.8%. The previous entry

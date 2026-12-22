@@ -40,11 +40,13 @@ received that same confident number.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
+from scipy.stats import norm
+from scipy.stats import t as student_t
 
 from rejuvenatekit.calibration import GroupBalance, compare_group_balance
 from rejuvenatekit.clock_fitting import ClockResolution
@@ -461,3 +463,199 @@ def assert_one_row_per_subject(
             f"{(measurements / distinct) ** 0.5:.1f}x and raises the false-positive rate well "
             f"above its nominal level."
         )
+
+
+class InVivoAssessment(BaseModel):
+    """What an in vivo reprogramming contrast supports, with every guard already applied."""
+
+    name: str
+    animals: int = Field(ge=2)
+    arrays: int = Field(ge=2)
+    treated_animals: int = Field(ge=2)
+    control_animals: int = Field(ge=2)
+    estimate: float
+    standard_error: float = Field(ge=0.0)
+    interval: tuple[float, float]
+    p_value: float = Field(ge=0.0, le=1.0)
+    balance: ArmBalance
+    comparator_restricted: bool
+    calibration_source: str
+    blocked: tuple[str, ...] = ()
+
+    @property
+    def usable(self) -> bool:
+        """True when nothing blocked the estimate."""
+        return not self.blocked
+
+    def excluded_above(self, power: float = 0.9) -> float:
+        """Give the smallest effect this design would detect with the given power."""
+        if not 0.5 < power < 1.0:
+            raise ValueError(f"power must lie in (0.5, 1), not {power}")
+        return float((norm.ppf(power) + norm.ppf(0.975)) * self.standard_error)
+
+    def verdict(self) -> str:
+        """State the estimate and what the design can and cannot rule out."""
+        if self.blocked:
+            return f"{self.name}: blocked. " + " ".join(self.blocked)
+        low, high = self.interval
+        return (
+            f"{self.name}: {self.estimate:+.3f} ({low:+.3f}, {high:+.3f}), p = {self.p_value:.3f}, "
+            f"from {self.treated_animals} treated and {self.control_animals} control animals "
+            f"over {self.arrays} arrays. Calibration: {self.calibration_source}. This design "
+            f"would detect an effect of {self.excluded_above():.3f} nine times in ten, so it "
+            f"does not speak to anything smaller."
+        )
+
+
+def assess_in_vivo_experiment(
+    readings: Mapping[str, float],
+    *,
+    animals: Mapping[str, str],
+    ages: Mapping[str, float],
+    treated: Sequence[str],
+    name: str,
+    calibration_source: str = "unstated",
+    restrict_comparator: bool = True,
+    balance_tolerance: float = 0.25,
+    minimum_animals: int = 4,
+) -> InVivoAssessment:
+    """Assess an in vivo reprogramming contrast with the animal as the unit.
+
+    ``readings`` maps each array to its clock reading on the age scale; ``animals`` maps each
+    array to the animal it came from; ``ages`` maps each **animal** to its age; ``treated`` names
+    the treated animals.
+
+    Four errors are refused or corrected here, because all four were committed in this package's
+    own in vivo analysis before being caught, and each pushes toward a publishable result:
+
+    1. **Arrays counted as animals.** Six tissues per mouse pooled as independent put the
+       false-positive rate at 39.3 per cent in simulation against a known-zero ground truth,
+       falling to 4.5 once animals were the unit. Readings are averaged within animal first.
+    2. **Age-imbalanced arms.** A clock reads age, so unmatched arms differ whatever the
+       treatment did. On the 4F ages this manufactured +0.747 years of apparent effect from
+       nothing in simulation, and +0.44 years at p = 0.049 in the real data. With
+       ``restrict_comparator`` the comparator is cut to the overlapping range, which took that
+       real reading from +0.440 to +0.002.
+    3. **Reference calibration where the experiment's own is available.** Slopes measured in the
+       4F experiment were 1.05 to 1.28 times the reference values, so de-attenuating by reference
+       slopes corrected an attenuation that experiment did not have. ``calibration_source`` is
+       recorded in the verdict rather than assumed.
+    4. **A null reported as absence.** :meth:`InVivoAssessment.excluded_above` names the smallest
+       effect the design would actually catch, so a null is never mistaken for proof of none.
+    """
+    if minimum_animals < 4:
+        raise ValueError("fewer than four animals cannot support a two-arm contrast")
+
+    arrays = [a for a in readings if a in animals]
+    if not arrays:
+        raise ValueError("no array carries both a reading and an animal")
+    grouped: dict[str, list[float]] = {}
+    for array in arrays:
+        grouped.setdefault(animals[array], []).append(float(readings[array]))
+    missing = sorted(set(grouped) - set(ages))
+    if missing:
+        raise ValueError(
+            f"{len(missing)} animal(s) have readings but no age ({', '.join(missing[:4])}); an "
+            f"age is needed for every animal, since the arms must be checked for balance"
+        )
+
+    treated_set = set(treated)
+    per_animal = {animal: float(np.mean(values)) for animal, values in grouped.items()}
+    treated_ids = sorted(a for a in per_animal if a in treated_set)
+    control_ids = sorted(a for a in per_animal if a not in treated_set)
+
+    blocked: list[str] = []
+    if len(treated_ids) < 2 or len(control_ids) < 2:
+        blocked.append(
+            f"Only {len(treated_ids)} treated and {len(control_ids)} control animals; each arm "
+            "needs at least two."
+        )
+        balance = ArmBalance(
+            name=name,
+            treated_mean=0.0,
+            control_mean=0.0,
+            treated_floor=0.0,
+            control_floor=0.0,
+            unmatched_fraction=0.0,
+            tolerance=balance_tolerance,
+        )
+    else:
+        balance = check_arm_balance(
+            [ages[a] for a in treated_ids],
+            [ages[a] for a in control_ids],
+            tolerance=balance_tolerance,
+            name=name,
+        )
+
+    restricted = False
+    if not blocked and not balance.balanced and restrict_comparator:
+        kept = [a for a in control_ids if ages[a] >= balance.treated_floor]
+        if len(kept) >= 2:
+            control_ids, restricted = kept, True
+            balance = check_arm_balance(
+                [ages[a] for a in treated_ids],
+                [ages[a] for a in control_ids],
+                tolerance=balance_tolerance,
+                name=name,
+            )
+        else:
+            blocked.append(
+                f"Restricting the comparator to the treated age range leaves {len(kept)} "
+                "control animal(s), too few to compare. " + balance.verdict()
+            )
+    elif not blocked and not balance.balanced:
+        blocked.append(balance.verdict())
+
+    if not blocked and len(treated_ids) + len(control_ids) < minimum_animals:
+        blocked.append(
+            f"Only {len(treated_ids) + len(control_ids)} animals survive the guards, below the "
+            f"{minimum_animals} required."
+        )
+
+    if blocked:
+        return InVivoAssessment(
+            name=name,
+            animals=max(len(per_animal), 2),
+            arrays=max(len(arrays), 2),
+            treated_animals=max(len(treated_ids), 2),
+            control_animals=max(len(control_ids), 2),
+            estimate=0.0,
+            standard_error=0.0,
+            interval=(0.0, 0.0),
+            p_value=1.0,
+            balance=balance,
+            comparator_restricted=restricted,
+            calibration_source=calibration_source,
+            blocked=tuple(blocked),
+        )
+
+    first = np.asarray([per_animal[a] for a in treated_ids], dtype=float)
+    second = np.asarray([per_animal[a] for a in control_ids], dtype=float)
+    difference = float(first.mean() - second.mean())
+    first_term = float(first.var(ddof=1) / len(first))
+    second_term = float(second.var(ddof=1) / len(second))
+    error = float(np.sqrt(first_term + second_term))
+    if error <= 0.0:
+        freedom = float(len(first) + len(second) - 2)
+        half, probability = 0.0, 1.0
+    else:
+        freedom = (first_term + second_term) ** 2 / (
+            first_term**2 / (len(first) - 1) + second_term**2 / (len(second) - 1)
+        )
+        half = float(student_t.ppf(0.975, freedom)) * error
+        probability = float(2 * student_t.sf(abs(difference / error), freedom))
+
+    return InVivoAssessment(
+        name=name,
+        animals=len(per_animal),
+        arrays=len(arrays),
+        treated_animals=len(treated_ids),
+        control_animals=len(control_ids),
+        estimate=difference,
+        standard_error=error,
+        interval=(difference - half, difference + half),
+        p_value=probability,
+        balance=balance,
+        comparator_restricted=restricted,
+        calibration_source=calibration_source,
+    )

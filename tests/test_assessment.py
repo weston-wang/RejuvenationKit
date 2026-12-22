@@ -8,6 +8,7 @@ import pytest
 
 from rejuvenatekit.assessment import (
     assert_one_row_per_subject,
+    assess_in_vivo_experiment,
     assess_reprogramming_experiment,
     check_arm_balance,
 )
@@ -384,3 +385,91 @@ def test_the_inflation_factor_is_named_in_the_refusal() -> None:
     animals = [f"m{index}" for index in range(4)]
     with pytest.raises(ValueError, match=r"4\.0x"):
         assert_one_row_per_subject(animals, measurements=64)
+
+
+def _in_vivo_fixture(
+    *, tissues: int = 6, treated_count: int = 5, control_count: int = 5, effect: float = 0.0
+) -> tuple[dict[str, float], dict[str, str], dict[str, float], list[str]]:
+    """Animals contributing several tissues each, with age-matched arms by default."""
+    rng = np.random.default_rng(11)
+    readings, animals, ages, treated = {}, {}, {}, []
+    for index in range(treated_count + control_count):
+        animal = f"m{index}"
+        is_treated = index < treated_count
+        ages[animal] = 2.0 + float(rng.uniform(-0.05, 0.05))
+        if is_treated:
+            treated.append(animal)
+        offset = float(rng.normal(0.0, 0.2)) + (effect if is_treated else 0.0)
+        for tissue in range(tissues):
+            array = f"{animal}_t{tissue}"
+            readings[array] = ages[animal] + offset + float(rng.normal(0.0, 0.05))
+            animals[array] = animal
+    return readings, animals, ages, treated
+
+
+def test_the_in_vivo_entry_point_counts_animals_not_arrays() -> None:
+    """Thirty arrays from ten animals are ten units, and the verdict says so."""
+    readings, animals, ages, treated = _in_vivo_fixture()
+    result = assess_in_vivo_experiment(
+        readings,
+        animals=animals,
+        ages=ages,
+        treated=treated,
+        name="4F",
+        calibration_source="in-experiment slopes",
+    )
+    assert result.usable
+    assert result.arrays == 60
+    assert result.animals == 10
+    assert result.treated_animals == 5
+    assert abs(result.estimate) < 0.5
+    message = result.verdict()
+    assert "60 arrays" in message
+    assert "in-experiment slopes" in message
+    assert "nine times in ten" in message
+
+
+def test_an_age_imbalanced_comparator_is_restricted_not_used() -> None:
+    """Controls below the treated floor are cut, as matching took +0.440 y to +0.002."""
+    readings, animals, ages, treated = _in_vivo_fixture()
+    for index in (5, 6):  # two young controls with no treated counterpart
+        ages[f"m{index}"] = 0.3
+    result = assess_in_vivo_experiment(
+        readings, animals=animals, ages=ages, treated=treated, name="4F"
+    )
+    assert result.comparator_restricted
+    assert result.control_animals == 3
+    assert result.balance.balanced
+
+
+def test_too_few_matched_controls_blocks_rather_than_guesses() -> None:
+    """When matching leaves one control, the answer is a refusal, not an estimate."""
+    readings, animals, ages, treated = _in_vivo_fixture()
+    for index in (5, 6, 7, 8):
+        ages[f"m{index}"] = 0.3
+    result = assess_in_vivo_experiment(
+        readings, animals=animals, ages=ages, treated=treated, name="4F"
+    )
+    assert not result.usable
+    assert any("too few to compare" in reason for reason in result.blocked)
+    assert "blocked" in result.verdict()
+
+
+def test_the_detectable_effect_is_reported_so_a_null_is_not_absence() -> None:
+    """A null must come with the smallest effect the design could have caught."""
+    readings, animals, ages, treated = _in_vivo_fixture()
+    result = assess_in_vivo_experiment(
+        readings, animals=animals, ages=ages, treated=treated, name="4F"
+    )
+    assert result.excluded_above(0.9) > result.standard_error
+    assert result.excluded_above(0.99) > result.excluded_above(0.8)
+    with pytest.raises(ValueError, match="power must lie"):
+        result.excluded_above(0.4)
+
+
+def test_an_animal_without_an_age_cannot_be_balance_checked() -> None:
+    """Every animal needs an age, since the arms must be checked for balance."""
+    readings, animals, ages, treated = _in_vivo_fixture()
+    del ages["m7"]
+    with pytest.raises(ValueError, match="no age"):
+        assess_in_vivo_experiment(readings, animals=animals, ages=ages, treated=treated, name="4F")

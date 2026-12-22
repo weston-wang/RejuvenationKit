@@ -2,8 +2,10 @@
 
 from rejuvenatekit.assessment import (
     ArmBalance,
+    InVivoAssessment,
     ReprogrammingAssessment,
     assert_one_row_per_subject,
+    assess_in_vivo_experiment,
     assess_reprogramming_experiment,
     check_arm_balance,
 )
@@ -329,6 +331,7 @@ __all__ = [
     "HierarchicalFusionResult",
     "IdentityBlindClock",
     "IdentitySubspace",
+    "InVivoAssessment",
     "IndividualLevelAssociation",
     "InnovationChangePoint",
     "InnovationChangePointReport",
@@ -443,6 +446,7 @@ __all__ = [
     "assert_axis_excludes_scored_samples",
     "assert_one_row_per_subject",
     "assert_rank_was_adjudicated_for",
+    "assess_in_vivo_experiment",
     "assess_reprogramming_experiment",
     "balanced_factorial_allocation",
     "check_arm_balance",
