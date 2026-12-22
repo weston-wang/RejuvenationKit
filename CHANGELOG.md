@@ -25,6 +25,28 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **The protocol burden measured on 54 arrays instead of 13.** Every conditional statement
+  here about transient reprogramming turns on how much of the apparent effect is the delivery
+  protocol. It was measured once, on 13 arrays, as a point estimate of -3.35 y with no
+  interval, then propagated through the pooled estimate as though known. The series actually
+  carries 33 negative-control and 21 failed-to-reprogram arrays across three donors and four
+  exposure durations in two experiments, fully crossed; cells that took the protocol and failed
+  to reprogram ARE the comparator.
+  Two things needed handling. Day 10 exists only in experiment 2, so batch cannot be separated
+  from duration there: including it puts the burden at -0.60 y and dropping it puts it at
+  -3.16 y, a 2.6-year swing from one confounded cell, so it is dropped and the rest blocked on
+  experiment. And three donors give eighteen cells that are not independent, so the interval is
+  taken across donors.
+  Blocked and donor-clustered: burden -3.16 y (-10.06, +3.74) p = 0.19; apparent effect vs
+  untreated -7.81 y (-14.66, -0.96) p = 0.039; comparator-corrected -4.65 y (-18.39, +9.10)
+  p = 0.28. Per donor the burden runs -4.62, -4.91, +0.04: two donors carry a real protocol
+  cost and one carries none.
+  So the -3.35 figure was RIGHT IN MAGNITUDE -- on eighteen blocked cells it is -3.16, and the
+  conditional corrections applied here were not fabricated -- but it was OVER-STATED AS A FACT,
+  since its interval includes zero in both directions. Correcting for it costs more precision
+  than three donors can pay, which is why the corrected effect spans eighteen years either way.
+  The conditionality of the pooled estimate is genuine, and the direction of the correction is
+  now anchored near -3 y rather than open between zero and -10.
 - **The subspace rank adjudicated on 656 aged arrays, reinstating the estimate withdrawn
   above.** The entry below withdrew the conversion-protocol retained estimate on the grounds
   that the rank could not be adjudicated with available data, saying the cohort needed for it

@@ -1179,6 +1179,54 @@ This is the failure mode the whole package exists to catch, and it caught me. No
 grid above *does* age-match within 0.25 years, which is why its numbers differ from the raw
 ones here; the matching was doing essential work.
 
+## The protocol burden, measured properly
+
+Every conditional statement here about transient reprogramming turns on one number: how much
+of the apparent effect is the delivery protocol rather than reprogramming. It was measured
+once, on **13 arrays**, as a point estimate of **−3.35 years** with no interval, and then
+propagated through the pooled estimate as though known.
+
+The series carries far more than that bearing on it: **33 negative-control and 21
+failed-to-reprogram arrays**, across three donors and four exposure durations in two
+experiments, fully crossed. Cells that took the protocol and failed to reprogram *are* the
+comparator — they bear its cost with the reprogramming effect removed by construction.
+
+Two things had to be handled first.
+
+**A confounded cell.** Day 10 appears only in experiment 2, so batch cannot be separated from
+duration there. Including it puts the burden at **−0.60 y**; dropping it puts it at
+**−3.16 y**. One confounded cell moves the answer by 2.6 years — most of the quantity being
+measured — so it is dropped and the remaining days are blocked on experiment.
+
+**The clustering unit.** Three donors give eighteen donor × day × experiment cells, which are
+not independent observations of a donor's response. The interval is taken across donors, and
+three is what three buys.
+
+| Quantity | Estimate | 95% interval | p |
+| --- | ---: | --- | ---: |
+| Protocol burden | **−3.16 y** | (−10.06, +3.74) | 0.19 |
+| Apparent effect vs untreated | −7.81 y | (−14.66, −0.96) | 0.039 |
+| Comparator-corrected effect | −4.65 y | (−18.39, +9.10) | 0.28 |
+
+Per donor the burden runs **−4.62, −4.91 and +0.04** years: two donors carry a substantial
+protocol cost, one carries none.
+
+### What this settles
+
+- **The −3.35 figure was right in magnitude.** Measured on eighteen blocked cells it is
+  −3.16, so the conditional corrections this package applied were not fabricated.
+- **It was over-stated as a fact.** Its interval spans −10.06 to +3.74 and includes zero, so
+  it is a plausible magnitude rather than a known one.
+- **Correcting for it costs more precision than three donors can pay.** Subtracting two noisy
+  quantities compounds their errors, which is why the corrected effect spans eighteen years
+  either way.
+
+So the conditionality of the pooled estimate is genuine, and the direction of the correction
+is now anchored at roughly −3 years rather than left open anywhere between zero and −10.
+That is the useful half of an answer; the other half needs the experiment.
+
+`examples/protocol_burden.py` reproduces it.
+
 ## Identity change is not one direction
 
 Everything above removes a single dedifferentiation axis and calls the remainder retained.
