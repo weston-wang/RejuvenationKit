@@ -17,6 +17,25 @@ Keep a Changelog format.
   on the scale of years or attenuated towards zero by a named factor. A programme no longer
   has to assemble five functions correctly to get the checks that decide whether its result
   means anything.
+- **`retained_variance_components`, and the replication trap it exposes.** The dose-response
+  test above is blocked by an 11.18 y residual spread, and a spread only decides a budget
+  once it is broken apart: a technical part shrinks as 1/sqrt(r) under replication, a
+  biological part does not. Replicate pairs measure the technical part directly, since a
+  pair sharing donor, arm and duration holds everything biological fixed. On Gill's 13 pairs
+  it comes out at 12.96 y against a total of 11.18 -- within sampling error the whole spread
+  is clock noise, and single-array retained-year readings carry essentially no reproducible
+  information about the well.
+  That looks like a case for replication and is not. Averaging r arrays divides the spread by
+  sqrt(r) and costs exactly r arrays, so counted in arrays the budget is flat (200, 208, 208,
+  224, 256 per donor at r = 1, 2, 4, 8, 16) and then rises as the duration regression loses
+  degrees of freedom. Replication is a net loss even at a technical share of 100%, the best
+  case it can have. `VarianceComponents.arrays_per_donor` counts arrays rather than samples
+  for exactly this reason: a planner that counts samples recommends replication and is wrong.
+  Per-array clock precision is the only lever and it is quadratic -- 2x more precise takes
+  the budget from 200 arrays per donor to 52, 4x takes it to 16. So the money for a mechanism
+  study belongs in a clock resolved for the window in hand (`fit_clock`, `clock_resolution`),
+  not in more donors, animals or wells. This corrects the previous entry's suggestion that
+  technical replication could average the spread down.
 - **`dose_response`: separating an intervention from its delivery.** A treated-against-
   control mean difference cannot tell reprogramming from the protocol that delivers it --
   transfection, selection and culture stress are in the treated arm too. Induction duration

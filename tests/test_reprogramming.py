@@ -1749,3 +1749,110 @@ def test_dose_response_guards_its_inputs() -> None:
         single.samples_per_cell(0.0, durations=[10.0, 13.0, 15.0])
     with pytest.raises(ValueError, match="at least three durations"):
         single.samples_per_cell(1.0, durations=[10.0, 13.0])
+
+
+def test_variance_components_separate_clock_noise_from_biology() -> None:
+    """Replicate pairs must recover a planted technical spread and leave biology behind."""
+    from rejuvenatekit.reprogramming import ReprogrammingContrast, retained_variance_components
+
+    random = np.random.default_rng(515)
+    technical, biological = 3.0, 4.0
+    contrasts, pairs = [], []
+    for index in range(400):
+        # Both members of a pair share the biological draw and differ only in clock noise.
+        shared = random.normal(0, biological)
+        units = []
+        for replicate in range(2):
+            unit = f"sample{index}_run{replicate}"
+            retained = shared + random.normal(0, technical)
+            contrasts.append(
+                ReprogrammingContrast(
+                    label=unit,
+                    unit=unit,
+                    control_age=50.0,
+                    treated_age=50.0 + retained,
+                    total_years=retained,
+                    axis_progress=0.0,
+                    dedifferentiation_years=0.0,
+                    retained_years=retained,
+                    shared_cpgs=100,
+                )
+            )
+            units.append(unit)
+        pairs.append((units[0], units[1]))
+    total = float(np.sqrt(technical**2 + biological**2))
+    components = retained_variance_components(
+        contrasts, replicate_pairs=pairs, total_sd=total, name="planted"
+    )
+    assert components.pairs == 400
+    assert components.technical_sd == pytest.approx(technical, rel=0.1)
+    assert components.biological_sd == pytest.approx(biological, rel=0.2)
+    assert components.technical_share == pytest.approx(technical**2 / total**2, rel=0.2)
+    assert not components.dominated_by_clock_noise
+    # Averaging arrays shrinks only the technical half, towards the biological floor.
+    assert components.effective_sd(1) == pytest.approx(total, rel=0.05)
+    assert components.effective_sd(10_000) == pytest.approx(components.biological_sd, rel=0.05)
+    assert components.effective_sd(4) < components.effective_sd(2) < components.effective_sd(1)
+
+
+def test_variance_components_show_replication_does_not_pay_for_itself() -> None:
+    """Averaging r arrays costs r arrays, so the array budget must not fall with r."""
+    from rejuvenatekit.reprogramming import VarianceComponents
+
+    # A design whose spread is entirely the clock, which is the best case for replication.
+    components = VarianceComponents(name="all clock", pairs=20, total_sd=12.0, technical_sd=12.0)
+    assert components.dominated_by_clock_noise
+    assert components.biological_sd == pytest.approx(0.0, abs=1e-9)
+    days = [10.0, 13.0, 15.0, 17.0]
+    budgets = [components.arrays_per_donor(1.0, durations=days, replicates=r) for r in (1, 2, 4, 8)]
+    # The 1/sqrt(r) gain in spread is exactly cancelled by the r-fold price in arrays, and
+    # the regression loses degrees of freedom on top, so heavy replication is a net loss.
+    assert min(budgets) == budgets[0]
+    assert budgets[-1] > budgets[0]
+
+    # Per-array precision is the lever instead, and the requirement scales with its square.
+    halved = components.model_copy(update={"total_sd": 6.0, "technical_sd": 6.0})
+    assert (
+        halved.arrays_per_donor(1.0, durations=days)
+        < components.arrays_per_donor(1.0, durations=days) / 3
+    )
+
+
+def test_variance_components_guard_their_inputs() -> None:
+    from rejuvenatekit.reprogramming import ReprogrammingContrast, retained_variance_components
+
+    def contrast(unit: str, years: float) -> ReprogrammingContrast:
+        return ReprogrammingContrast(
+            label=unit,
+            unit=unit,
+            control_age=50.0,
+            treated_age=50.0 + years,
+            total_years=years,
+            axis_progress=0.0,
+            dedifferentiation_years=0.0,
+            retained_years=years,
+            shared_cpgs=100,
+        )
+
+    items = [contrast("a", 1.0), contrast("b", 2.0), contrast("c", 3.0), contrast("d", 5.0)]
+    with pytest.raises(ValueError, match="two replicate pairs"):
+        retained_variance_components(items, replicate_pairs=[("a", "b")], total_sd=4.0)
+    with pytest.raises(ValueError, match="must be positive"):
+        retained_variance_components(items, replicate_pairs=[("a", "b"), ("c", "d")], total_sd=0.0)
+    with pytest.raises(ValueError, match="no contrast for the replicate pair"):
+        retained_variance_components(
+            items, replicate_pairs=[("a", "b"), ("c", "missing")], total_sd=4.0
+        )
+    with pytest.raises(ValueError, match="two different contrasts"):
+        retained_variance_components(items, replicate_pairs=[("a", "b"), ("c", "c")], total_sd=4.0)
+    good = retained_variance_components(
+        items, replicate_pairs=[("a", "b"), ("c", "d")], total_sd=4.0
+    )
+    with pytest.raises(ValueError, match="at least one"):
+        good.effective_sd(0)
+    with pytest.raises(ValueError, match="slope of zero"):
+        good.arrays_per_donor(0.0, durations=[1.0, 2.0, 3.0])
+    with pytest.raises(ValueError, match="at least three durations"):
+        good.arrays_per_donor(1.0, durations=[1.0, 2.0])
+    with pytest.raises(ValueError, match="must not all be equal"):
+        good.arrays_per_donor(1.0, durations=[2.0, 2.0, 2.0])

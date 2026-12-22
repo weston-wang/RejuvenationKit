@@ -38,6 +38,7 @@ from rejuvenatekit.reprogramming import (
     dedifferentiation_axis,
     dose_response,
     identity_subspace,
+    retained_variance_components,
 )
 
 parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -381,4 +382,56 @@ print(
     "\nso this series cannot attribute the effect to reprogramming rather than to the"
     "\nprotocol by any analysis, not merely by an under-powered one. The design question a"
     "\nnull answer raises is answered above: it was never capable of seeing a dose-response."
+)
+
+
+# A residual spread only decides a budget once it is broken apart. The study's own replicate
+# pairs -- same donor, arm and duration, two independent runs -- hold everything biological
+# fixed, so their disagreement is clock noise and nothing else.
+replicate_units = []
+for (donor, arm, duration, experiment), _ in sorted(catalogue.items()):
+    if arm == "negative_control" or experiment != "exp1":
+        continue
+    first = f"{donor}_{duration}_exp1_{arm}"
+    second = f"{donor}_{duration}_exp2_{arm}"
+    if first in durations_by_unit and second in durations_by_unit:
+        replicate_units.append((first, second))
+
+components = retained_variance_components(
+    kept,
+    replicate_pairs=replicate_units,
+    total_sd=response.residual_sd,
+    name="retained-year residual",
+)
+print("\nwhere the residual spread comes from")
+print(
+    f"  {components.pairs} replicate pairs: technical {components.technical_sd:.2f} y, "
+    f"biological {components.biological_sd:.2f} y "
+    f"({components.technical_share:.0%} of the variance is the clock)"
+)
+print(f"  limited by clock noise rather than biology: {components.dominated_by_clock_noise}")
+print(f"\n  {'replicates':>10} {'effective SD':>13} {'arrays per donor':>17}")
+for count in (1, 2, 4, 8, 16):
+    print(
+        f"  {count:>10} {components.effective_sd(count):>11.2f} y "
+        f"{components.arrays_per_donor(1.0, durations=spread_days, replicates=count):>17}"
+    )
+print("\n  the same budget if the clock itself were more precise, one array per sample")
+for factor in (1, 2, 3, 4):
+    sharper = components.model_copy(
+        update={
+            "total_sd": components.total_sd / factor,
+            "technical_sd": components.technical_sd / factor,
+        }
+    )
+    print(
+        f"  {factor}x more precise -> {sharper.effective_sd(1):5.2f} y -> "
+        f"{sharper.arrays_per_donor(1.0, durations=spread_days):>5} arrays per donor"
+    )
+print(
+    "\nReplication buys nothing. Averaging r arrays divides the spread by sqrt(r) and costs"
+    "\nexactly r arrays, so the budget is flat and then rises as the duration regression loses"
+    "\ndegrees of freedom. Per-array clock precision is the only lever, and it is quadratic:"
+    "\nhalving the noise quarters the arrays. For this question the money goes into a clock"
+    "\nresolved for the window in hand -- fit_clock and clock_resolution -- not into a cohort."
 )

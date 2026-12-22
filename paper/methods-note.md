@@ -497,10 +497,39 @@ capable of the test: at the fitted residual SD of 11.18 y per array, resolving a
 at 80% power requires 38 samples per donor per duration, or 152 arrays per donor, and 0.5 y/day
 requires 592. Gill ran two to four samples per duration across all three donors.
 
-This reframes the bottleneck. Additional donors do not deliver a dose-response; the per-array
-residual spread does, and that spread is clock noise rather than biology (§2.15). The leverage is
-a better-resolved clock (§2.13) or technical replication, not a larger cohort -- a conclusion that
-follows from the measurement model rather than from the literature.
+That raises what would work instead, and the answer is not the obvious one. We decompose the
+residual spread with the study's own replicate pairs: within a pair sharing donor, arm and
+duration, every biological term is held fixed, so the squared difference estimates twice the
+technical variance, \(\hat\sigma^2_{\text{tech}} = \sum_p \Delta_p^2 / 2P\).
+``retained_variance_components`` returns this. On Gill's 13 pairs the technical SD is 12.96 y
+against a total residual of 11.18 y: within sampling error the entire spread is clock noise and
+the biological component is indistinguishable from zero, so a single-array retained-year reading
+carries essentially no reproducible information about the well it came from.
+
+That appears to argue for technical replication, and does not. Averaging \(r\) arrays reduces the
+spread by \(\sqrt{r}\) and costs exactly \(r\) arrays, so the two cancel in a budget counted in
+arrays rather than samples:
+
+**Table 11k. Arrays per donor to resolve 1 y/day, by how the budget is spent.**
+
+| Replicates averaged | Effective SD | Arrays per donor | | Clock precision | Effective SD | Arrays per donor |
+|---:|---:|---:|---|---|---:|---:|
+| 1 | 12.96 y | 200 | | as fitted | 12.96 y | 200 |
+| 2 | 9.16 y | 208 | | \(2\times\) | 6.48 y | 52 |
+| 4 | 6.48 y | 208 | | \(3\times\) | 4.32 y | 28 |
+| 8 | 4.58 y | 224 | | \(4\times\) | 3.24 y | 16 |
+| 16 | 3.24 y | 256 | | | | |
+
+The array budget is flat in \(r\) and then rises as the duration regression loses degrees of
+freedom, so replication is a net loss even at a technical share of 100%, which is the most
+favourable case it can have. ``VarianceComponents.arrays_per_donor`` counts arrays for this
+reason: a planner counting samples recommends replication and is wrong.
+
+Per-array precision is the only lever and it enters quadratically, since the requirement scales
+with the square of the spread. Halving a clock's noise quarters the experiment. For a study
+seeking mechanism rather than existence the budget therefore belongs in a clock resolved for the
+window in hand (§2.13), not in additional donors, animals or wells -- a conclusion from the
+measurement model, and the opposite of how such experiments are usually scaled.
 
 ### 2.20 In vivo partial reprogramming
 

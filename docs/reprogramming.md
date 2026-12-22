@@ -1016,12 +1016,62 @@ experiment ever capable of seeing a dose-response?
 | 0.5 y/day | 148 | 592 |
 
 Gill ran two to four samples per duration across all three donors combined, so the answer
-is no, by a factor of about forty. **That reframes the bottleneck.** More donors will not
-deliver a dose-response; the residual spread of 11.18 y per single array is what makes it
-unreachable, and that spread is the clock's noise, not biology. The lever is a
-better-resolved clock — which is what `fit_clock` and `clock_resolution` are for — or
-technical replication to average it down, not a bigger cohort. A study that wants to
-establish mechanism rather than existence should spend its budget there.
+is no, by a factor of about forty. That raises the obvious question of what *would* work,
+and the answer is not what it first appears.
+
+### Where the spread comes from, and the replication trap
+
+A residual spread decides a budget only once it is broken apart. A technical component —
+the clock reading the same material twice and disagreeing — shrinks as 1/√r when r arrays
+are averaged. A biological component, real well-to-well and donor-to-donor variation in the
+response, does not. The study's own replicate pairs separate them: in a pair sharing donor,
+arm and duration, everything biological is held fixed, so the disagreement is clock noise
+and nothing else.
+
+```python
+components = retained_variance_components(
+    contrasts, replicate_pairs=pairs, total_sd=response.residual_sd
+)
+components.technical_sd, components.biological_sd, components.technical_share
+```
+
+On Gill's 13 replicate pairs: **technical 12.96 y, biological 0.00 y.** The technical
+estimate slightly exceeds the whole residual spread, so within sampling error *all* of it is
+the clock and the biological component is indistinguishable from zero. Single-array
+retained-year readings in this experiment carry essentially no reproducible signal about the
+individual well.
+
+That looks like the case for replication. It is not, and this is the trap:
+
+| Replicates averaged | Effective SD | **Arrays per donor** |
+| ---: | ---: | ---: |
+| 1 | 12.96 y | **200** |
+| 2 | 9.16 y | 208 |
+| 4 | 6.48 y | 208 |
+| 8 | 4.58 y | 224 |
+| 16 | 3.24 y | 256 |
+
+Averaging r arrays divides the spread by √r and **costs exactly r arrays**. The gain and the
+price cancel, so the budget is flat, then rises as the duration regression loses degrees of
+freedom. Replication is a net loss even when the spread is 100% technical, which is the best
+case it can ever have. `arrays_per_donor` counts arrays rather than samples precisely so
+that this is visible; a planner that counts samples recommends replication and is wrong.
+
+Per-array clock precision is the only lever, and it is quadratic:
+
+| Clock precision | Effective SD | Arrays per donor |
+| --- | ---: | ---: |
+| as fitted | 12.96 y | 200 |
+| 2× | 6.48 y | **52** |
+| 3× | 4.32 y | 28 |
+| 4× | 3.24 y | 16 |
+
+**Halving the clock's per-array noise quarters the experiment.** No amount of replication or
+cohort growth is worth anything comparable. For a study that wants to establish mechanism
+rather than existence, the budget goes into a clock resolved for the window in hand —
+`fit_clock` and `clock_resolution` — and not into more animals, donors or wells. That is a
+conclusion from the measurement model, and it is the opposite of how these experiments are
+usually scaled.
 
 `examples/transient_reprogramming_verdict.py` produces this table from GEO.
 

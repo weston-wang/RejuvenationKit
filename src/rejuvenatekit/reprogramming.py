@@ -69,6 +69,7 @@ __all__ = [
     "RetainedRejuvenationReport",
     "SubspaceContrast",
     "SubspaceDirection",
+    "VarianceComponents",
     "axis_agreement",
     "borrowed_axis_bias",
     "clock_exposure",
@@ -87,6 +88,7 @@ __all__ = [
     "identity_subspace",
     "recommend_induction_window",
     "retained_noise_budget",
+    "retained_variance_components",
     "summarize_retained_rejuvenation",
     "summarize_subspace_contrasts",
 ]
@@ -1755,6 +1757,130 @@ def dose_response(
         treated_slope=duration_estimate,
         treated_slope_standard_error=duration_error,
         treated_contrasts=len(values),
+    )
+
+
+class VarianceComponents(BaseModel):
+    r"""The residual spread of a set of contrasts, split into clock noise and biology.
+
+    A residual spread decides an experiment's budget, but only once it is broken apart.
+    A technical component -- the clock reading the same material twice and disagreeing --
+    falls as :math:`1/\sqrt{r}` when ``r`` arrays are averaged. A biological component,
+    well-to-well and donor-to-donor variation in the response itself, does not.
+
+    Replicate pairs measure the technical part directly: in a pair that shares donor, arm
+    and duration, everything biological is held fixed, so the difference between the two
+    readings is twice the technical variance and nothing else.
+
+    The trap this exists to expose is that averaging ``r`` arrays *costs* ``r`` arrays. The
+    :math:`1/\sqrt{r}` gain in spread is exactly cancelled by the r-fold price, so
+    replication does not reduce the arrays a design needs -- ``arrays_per_donor`` shows it
+    flat or rising. Per-array precision does, and quadratically, because the requirement
+    scales with the square of the spread. Halving a clock's noise is worth four times as
+    many arrays; no amount of replication is worth any.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str
+    pairs: int = Field(ge=2)
+    total_sd: float = Field(gt=0.0)
+    technical_sd: float = Field(ge=0.0)
+
+    @property
+    def biological_sd(self) -> float:
+        """What is left once clock noise is removed, floored at zero."""
+        return float(np.sqrt(max(self.total_sd**2 - self.technical_sd**2, 0.0)))
+
+    @property
+    def technical_share(self) -> float:
+        """The fraction of the residual variance the clock itself contributes."""
+        return float(min(self.technical_sd**2 / self.total_sd**2, 1.0))
+
+    @property
+    def dominated_by_clock_noise(self) -> bool:
+        """Whether the clock, not the biology, is what limits this design."""
+        return self.technical_share >= 0.5
+
+    def effective_sd(self, replicates: int = 1) -> float:
+        """Return the spread of a mean of ``replicates`` arrays of one material."""
+        if replicates < 1:
+            raise ValueError("replicates must be at least one")
+        return float(np.sqrt(self.biological_sd**2 + self.technical_sd**2 / replicates))
+
+    def arrays_per_donor(
+        self,
+        slope: float,
+        *,
+        durations: Sequence[float],
+        replicates: int = 1,
+        power: float = 0.8,
+        alpha: float = 0.05,
+    ) -> int:
+        """Total arrays one donor must contribute to resolve ``slope`` per unit duration.
+
+        This counts arrays, not samples, so it charges replication its real price. Compare
+        it across ``replicates`` to see that the price cancels the benefit, and across
+        clocks of different precision to see that precision does not.
+        """
+        if slope == 0.0:
+            raise ValueError("a slope of zero cannot be detected")
+        values = np.asarray(durations, dtype=np.float64)
+        if values.size < 3:
+            raise ValueError("a dose-response needs at least three durations")
+        spread = float(((values - values.mean()) ** 2).sum())
+        if spread <= 0.0:
+            raise ValueError("the durations must not all be equal")
+        deviation = self.effective_sd(replicates)
+        if deviation <= 0.0:
+            raise ValueError("there is no residual spread left to power against")
+        for count in range(1, 100001):
+            degrees = count * values.size - values.size
+            if degrees < 1:
+                continue
+            error = deviation / np.sqrt(count * spread)
+            critical = float(student_t.ppf(1.0 - alpha / 2.0, degrees))
+            noncentrality = abs(slope) / error
+            attained = float(
+                1.0
+                - nct.cdf(critical, degrees, noncentrality)
+                + nct.cdf(-critical, degrees, noncentrality)
+            )
+            if attained >= power:
+                return int(count * replicates * values.size)
+        raise ValueError("no practical number of arrays reaches that power")
+
+
+def retained_variance_components(
+    contrasts: Sequence[ReprogrammingContrast] | Sequence[SubspaceContrast],
+    *,
+    replicate_pairs: Sequence[tuple[str, str]],
+    total_sd: float,
+    name: str = "residual spread",
+) -> VarianceComponents:
+    """Split a residual spread into clock noise and biology using replicate pairs.
+
+    ``replicate_pairs`` names pairs of contrast ``unit`` values that share donor, arm and
+    induction duration and differ only in which run measured them. ``total_sd`` is the
+    residual spread the design's own model reports -- :attr:`DoseResponse.residual_sd`, for
+    instance -- so that the two numbers refer to the same quantity.
+    """
+    if len(replicate_pairs) < 2:
+        raise ValueError("at least two replicate pairs are required")
+    if total_sd <= 0.0:
+        raise ValueError("the total spread must be positive")
+    retained = {contrast.unit: float(contrast.retained_years) for contrast in contrasts}
+    differences = []
+    for first, second in replicate_pairs:
+        if first not in retained or second not in retained:
+            raise ValueError(f"no contrast for the replicate pair ({first!r}, {second!r})")
+        if first == second:
+            raise ValueError("a replicate pair must name two different contrasts")
+        differences.append(retained[first] - retained[second])
+    values = np.asarray(differences, dtype=np.float64)
+    technical = float(np.sqrt(float((values**2).sum()) / (2.0 * values.size)))
+    return VarianceComponents(
+        name=name, pairs=values.size, total_sd=float(total_sd), technical_sd=technical
     )
 
 
