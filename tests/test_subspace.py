@@ -14,6 +14,7 @@ from rejuvenatekit.subspace import (
     IdentitySubspace,
     SubspaceRelevance,
     SubspaceUncertainty,
+    assert_axis_excludes_scored_samples,
     assert_rank_was_adjudicated_for,
     fit_identity_blind_clock,
     identity_subspace,
@@ -594,3 +595,26 @@ def test_an_impossible_energy_target_is_refused() -> None:
     flat = widened.model_copy(update={"spectrum": (0.0, 0.0)})
     with pytest.raises(ValueError, match="carries no energy"):
         width_for_energy(flat)
+
+
+def test_scoring_a_sample_on_an_axis_it_built_is_refused() -> None:
+    """The GSE156557 circularity: controls that define the axis cannot be scored on it."""
+    controls = ["old1", "old2", "old3", "old4", "old5"]
+    with pytest.raises(ValueError, match="circular"):
+        assert_axis_excludes_scored_samples(
+            ["young1", "young2", *controls], controls, name="age axis"
+        )
+    # Treated animals that took no part in building the axis are fine.
+    assert_axis_excludes_scored_samples(
+        ["young1", "young2", *controls], ["oskm1", "oskm2"], name="age axis"
+    )
+
+
+def test_the_refusal_names_the_overlapping_samples() -> None:
+    """A refusal that does not say which samples overlap is not actionable."""
+    with pytest.raises(ValueError, match="old3"):
+        assert_axis_excludes_scored_samples(["old3", "young1"], ["old3"])
+    with pytest.raises(ValueError, match=r"\.\.\."):
+        assert_axis_excludes_scored_samples(
+            [f"s{index}" for index in range(9)], [f"s{index}" for index in range(9)]
+        )

@@ -1347,6 +1347,54 @@ And the case that matters most for anyone reaching for this first:
 The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
 restriction breaks orthonormality and an un-normalised basis would misreport the share.
 
+### A circular age axis manufactures 81% of a lifespan
+
+"Define an aging signature from young versus old, then show the treatment moves toward young" is
+among the commonest analyses in the rejuvenation literature. It is **circular** whenever the
+controls that built the signature are also scored on it: they partly fit their own noise and are
+pushed outward along the axis, while an independent treatment group cannot be.
+
+GSE156557 shows the size of it — naturally aged mice **two weeks after one transient cycle of
+OSKM**, which is exactly the retained-rejuvenation question, with an age axis built from the
+dataset's own young (13w) vs old (54w) contrast so no cross-platform clock is needed. The RRBS
+CpGs cannot be read by an array clock, which is why this dataset was passed over before.
+
+| Tissue | OSKM − old control | p | Share of age gap |
+| --- | ---: | ---: | ---: |
+| **liver** | **−33.0 weeks** | **0.016** | **−81.2%** |
+| pancreas | −9.2 weeks | 0.299 | −22.7% |
+| spleen | −21.1 weeks | 0.189 | −52.0% |
+
+Liver alone would read as reprogramming reversing four fifths of a real age gap and holding it
+two weeks after the factors were switched off. Then rebuild the axis leaving each control out:
+
+| Tissue | Control in-sample | Leave-one-out | OSKM |
+| --- | ---: | ---: | ---: |
+| liver | +41.0 w | **+14.5 w** | +7.7 w |
+| pancreas | +41.0 w | **+8.8 w** | +31.7 w |
+| spleen | +41.0 w | **+29.9 w** | +19.7 w |
+
+!!! danger "Every control sits at exactly +41.0 weeks — the whole age gap — by construction"
+
+    The axis was built to put it there. Held out, the same animals fall to between +8.8 and
+    +29.9.
+
+| Tissue | Naive | Corrected | 95% interval | p |
+| --- | ---: | ---: | --- | ---: |
+| liver | −33.3 w | **−6.8 w** | (−30.1, +16.4) | 0.512 |
+| pancreas | −9.3 w | **+22.9 w** | (−0.6, +46.5) | 0.055 |
+| spleen | −21.3 w | **−10.2 w** | (−47.1, +26.6) | 0.540 |
+
+**Nothing survives, and the signs stop agreeing** — pancreas reverses to positive. The liver
+result at p = 0.016 was entirely an artefact of the fitting.
+
+So the dataset best suited to this question gives no evidence of retained rejuvenation once the
+circularity is removed, agreeing with the other three systems. That is the replication this page
+was looking for — just not the result the naive analysis promised.
+
+`assert_axis_excludes_scored_samples` refuses the construction outright;
+`examples/circular_age_axis.py` reproduces it.
+
 ### An independent replication, in a system this package had never touched
 
 Every result here rested on two datasets. GSE147436 — the in vitro arm of Lu et al. 2020 — is a

@@ -44,6 +44,32 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **A circular age axis manufactures 81 per cent of a lifespan, and the guard that refuses it.**
+  "Define an aging signature from young versus old, then show the treatment moves toward young" is
+  among the commonest analyses in the rejuvenation literature, and it is CIRCULAR whenever the
+  controls that built the signature are also scored on it: they partly fit their own noise and are
+  pushed outward along the axis, while an independent treatment group cannot be, so the treatment
+  group lands closer to young for no biological reason.
+  GSE156557 shows the size of it. Naturally aged mice two weeks after a single transient cycle of
+  OSKM -- exactly the retained-rejuvenation question -- with young controls at 13 weeks and old at
+  54, five animals per group across liver, pancreas and spleen, and an age axis built from the
+  dataset's own young-versus-old contrast so no cross-platform clock is needed. Its RRBS CpGs
+  cannot be read by an array clock, which is why the dataset had been passed over.
+  Read naively it looks strongly positive: liver -33.0 weeks at p=0.016, which is -81.2% of the
+  real age gap, pancreas -9.2 weeks at p=0.299 and spleen -21.1 at p=0.189, all three negative.
+  Liver alone would read as reprogramming reversing four fifths of a real age gap and holding it
+  two weeks after the factors were switched off.
+  Rebuilding the axis leaving each control out destroys it. The old controls sit at precisely
+  +41.0 weeks, the WHOLE age gap, in every tissue, because the axis was built to put them there;
+  held out, the same animals fall to +14.5 weeks in liver, +8.8 in pancreas and +29.9 in spleen.
+  The effects collapse with them: liver -33.3 becomes -6.8 (-30.1, +16.4) p=0.512, pancreas -9.3
+  becomes +22.9 (-0.6, +46.5) p=0.055 REVERSING SIGN, and spleen -21.3 becomes -10.2 (-47.1,
+  +26.6) p=0.540. Nothing survives and the signs stop agreeing with each other.
+  So the dataset best suited to this question gives no evidence of retained rejuvenation once the
+  circularity is removed, agreeing with the other three systems -- the replication this package was
+  looking for, just not the result the naive analysis promised.
+  New in the library: `assert_axis_excludes_scored_samples`, which refuses to score a sample on an
+  axis it helped define and names the overlapping samples.
 - **An independent replication in a third system: OSK in human neurons.** Every result here
   rested on two datasets. GSE147436, the in vitro arm of Lu et al. 2020, is a third and an
   unusually clean one: differentiated SH-SY5Y neurons with OSK against a tTA control in the SAME

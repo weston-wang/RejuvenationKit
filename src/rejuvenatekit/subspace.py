@@ -880,3 +880,44 @@ def width_for_energy(subspace: IdentitySubspace, *, energy: float = 0.95) -> int
         if running >= energy:
             return index
     return len(subspace.spectrum)
+
+
+def assert_axis_excludes_scored_samples(
+    axis_samples: Sequence[str],
+    scored_samples: Sequence[str],
+    *,
+    name: str = "age axis",
+) -> None:
+    """Refuse to score a sample on an axis it helped define.
+
+    "Define an aging signature from young versus old, then show the treatment moves toward
+    young" is among the commonest analyses in the rejuvenation literature, and it is circular
+    whenever the controls that built the signature are also scored on it. They partly fit their
+    own noise and are pushed outward along the axis; an independent treatment group cannot, so
+    it lands closer to young for no biological reason at all.
+
+    The size of that artefact is not small. On GSE156557 -- naturally aged mice two weeks after
+    a single transient cycle of OSKM, which is exactly the retained-rejuvenation question -- an
+    axis built as old mean minus young mean put the old controls at precisely +41.0 weeks in
+    every tissue, the entire real age gap, by construction. Rebuilt leaving each control out,
+    those same animals sat at +14.5 weeks in liver, +8.8 in pancreas and +29.9 in spleen.
+
+    The apparent effects collapsed with them. Liver went from -33.3 weeks at p = 0.016, which is
+    81 per cent of a real age gap and would have been reported as strong rejuvenation, to -6.8
+    weeks at p = 0.51. Pancreas went from -9.3 weeks to **+22.9** at p = 0.055, reversing sign.
+    Spleen went from -21.3 to -10.2 at p = 0.54. Nothing survived, and the signs stopped
+    agreeing with each other.
+
+    So pass the samples that built the axis and the samples being scored. Any overlap is
+    refused: score held-out samples, or rebuild the axis leaving each scored sample out.
+    """
+    shared = sorted(set(axis_samples) & set(scored_samples))
+    if shared:
+        raise ValueError(
+            f"{name}: {len(shared)} sample(s) helped define this axis and are also being scored "
+            f"on it ({', '.join(shared[:4])}{', ...' if len(shared) > 4 else ''}). That is "
+            f"circular: they partly fit their own noise and are pushed outward, while an "
+            f"independent group cannot be, so the independent group looks rejuvenated for no "
+            f"biological reason. Score held-out samples, or rebuild the axis leaving each "
+            f"scored sample out."
+        )
