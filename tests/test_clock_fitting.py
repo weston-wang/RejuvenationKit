@@ -4,7 +4,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from rejuvenatekit.clock_fitting import clock_resolution, fit_clock
+from rejuvenatekit.clock_fitting import (
+    clock_resolution,
+    fit_clock,
+    fit_shared_slope_clock,
+)
 
 CPGS = tuple(f"cg{index:08d}" for index in range(60))
 
@@ -300,3 +304,57 @@ def test_attenuation_correction_refuses_an_inverted_clock_either_way() -> None:
                 clock="inverted tissue clock",
                 refuse_below_minimum=refuse,
             )
+
+
+def _stratified_cohort(
+    samples: int = 90,
+) -> tuple[pd.DataFrame, dict[str, float], dict[str, str]]:
+    """Three strata sharing one age direction but sitting at different offsets."""
+    rng = np.random.default_rng(5)
+    probes = [f"cg{index:06d}" for index in range(40)]
+    direction = rng.normal(0.0, 1.0, len(probes))
+    direction /= np.linalg.norm(direction)
+    names = ["liver", "skin", "spleen"]
+    columns, ages, strata, values = [], {}, {}, []
+    for index in range(samples):
+        stratum = names[index % len(names)]
+        age = float(rng.uniform(0.1, 2.5))
+        offset = {"liver": 0.0, "skin": 0.12, "spleen": -0.08}[stratum]
+        column = f"s{index}"
+        values.append(0.5 + offset + direction * age * 0.05 + rng.normal(0, 0.004, len(probes)))
+        columns.append(column)
+        ages[column] = age
+        strata[column] = stratum
+    frame = pd.DataFrame(np.column_stack(values), index=probes, columns=columns)
+    return frame, ages, strata
+
+
+def test_a_shared_clock_recovers_age_across_strata() -> None:
+    """One weight vector plus per-stratum intercepts beats the offsets."""
+    frame, ages, strata = _stratified_cohort()
+    fitted = fit_shared_slope_clock(frame, ages=ages, strata=strata, penalty=0.01, name="shared")
+    assert fitted.size == 40
+    assert fitted.strata == ("liver", "skin", "spleen")
+    assert fitted.held_out_correlation > 0.9
+    assert fitted.held_out_error < 0.3
+    # The intercepts separate, since the strata really do sit at different offsets.
+    assert fitted.offset_for("skin") != fitted.offset_for("spleen")
+    assert "borrow the age signal" in fitted.verdict()
+
+
+def test_an_unknown_stratum_has_no_intercept() -> None:
+    """Asking for a stratum the clock never saw is an error, not a zero."""
+    frame, ages, strata = _stratified_cohort()
+    fitted = fit_shared_slope_clock(frame, ages=ages, strata=strata, penalty=0.01)
+    with pytest.raises(ValueError, match="not among the strata"):
+        fitted.offset_for("kidney")
+
+
+def test_a_shared_fit_needs_more_than_one_stratum() -> None:
+    """With one stratum there is nothing to share, so an ordinary clock is the answer."""
+    frame, ages, strata = _stratified_cohort()
+    single = dict.fromkeys(strata, "liver")
+    with pytest.raises(ValueError, match="at least two strata"):
+        fit_shared_slope_clock(frame, ages=ages, strata=single, penalty=0.01)
+    with pytest.raises(ValueError, match="at least two folds"):
+        fit_shared_slope_clock(frame, ages=ages, strata=strata, penalty=0.01, folds=1)

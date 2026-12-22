@@ -44,6 +44,35 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **Sharing one clock across tissues doubles the in vivo bound's resolution.** The in vivo
+  analysis used only liver and muscle, because three of six tissue clocks did not resolve and
+  lung had none at all. That is a training-data problem rather than biology: liver had 1119
+  reference arrays, spleen 80, skin 49, lung 22. Fitting ONE weight vector across every tissue at
+  once, with an unpenalised intercept per tissue to absorb the offset, lets the small tissues
+  borrow the age signal from the large ones.
+  Every tissue then resolves: kidney +0.894 +/- 0.017 against 0.678 +/- 0.192 failing, liver
+  +0.959 +/- 0.006 against 0.790 +/- 0.029, lung +0.733 +/- 0.051 against no clock at all, muscle
+  +0.890 +/- 0.015 against 0.652 +/- 0.066, skin +0.917 +/- 0.037 against 0.445 +/- 0.260 failing,
+  and spleen +0.909 +/- 0.027 against -0.307 +/- 0.493 INVERTED -- its separate clock ran
+  backwards, which would have reversed the sign of any contrast read with it. Slope standard
+  errors fall roughly tenfold and the slopes sit closer to one, so less de-attenuation is needed.
+  Reading the 4F contrast with all six tissues, animal as the unit: all controls give +0.440 y
+  (+0.002, +0.878) at p=0.049, and age-matched controls give +0.002 y (-0.154, +0.158) p=0.983 at
+  SE 0.076, against the two-tissue version's -0.039 y (-0.290, +0.212) at SE 0.121 -- a 1.6x
+  tightening. The unmatched reading being nominally significant toward FASTER aging shows the age
+  confound does not merely add noise, it manufactures a publishable result.
+  What the design now excludes: 26.2% power at 0.10 y, 50.9% at 0.15, 91.1% at 0.25 and 100% at
+  0.50. SO THIS EXPERIMENT EXCLUDES RETAINED REJUVENATION ABOVE ABOUT A QUARTER-YEAR, A TENTH OF
+  MOUSE LIFESPAN, AT 91% POWER, where the two-tissue analysis reached only half a year. The point
+  estimate is +0.002 y, about as close to zero as an estimate can land.
+  Caveats: the shared clock's held-out error of 0.107 y may be optimistic, since the mouse
+  reference carries no animal identifier and cross-validation could not be clustered by animal --
+  the very error `assert_one_row_per_subject` exists to refuse. Calibration slopes are far less
+  sensitive to that than the error figure, and the slopes are what the de-attenuation uses. The
+  penalty is light at 1.0 over 12,518 probes and 1,621 arrays, and this remains one experiment,
+  one strain, one seven-month protocol.
+  New in the library: `fit_shared_slope_clock` and `SharedSlopeClock`, which expose the shared
+  probe weights, each stratum's intercept, held-out error and correlation, and a verdict.
 - **The two in vivo mistakes are now library guards.** Both errors corrected below are ones a
   lab running an in vivo OSK experiment would make, and neither was caught by the library:
   `assess_reprogramming_experiment` clustered donors for the in vitro layout but had nothing for

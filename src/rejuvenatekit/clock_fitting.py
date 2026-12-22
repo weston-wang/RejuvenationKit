@@ -431,3 +431,134 @@ def fit_clock(
             for sample, true, predicted in zip(samples, target, predictions, strict=True)
         ),
     )
+
+
+class SharedSlopeClock(BaseModel):
+    """One weight vector fitted across every stratum, with a per-stratum intercept.
+
+    Fitting a clock per tissue wastes the tissues that have few arrays. In the mouse
+    methylation reference, liver had 1119 arrays and a calibration slope of 0.790 +/- 0.029,
+    while skin had 49 and 0.445 +/- 0.260, and spleen had 80 and *-0.307* +/- 0.493 -- inverted,
+    so a contrast read with it would have come back with its sign reversed. Three of six tissues
+    were unusable and lung had no clock at all.
+
+    Age-related methylation is partly shared across tissues, which is why pan-tissue clocks work
+    at all, so one set of weights fitted on every stratum at once -- with an unpenalised
+    intercept per stratum to absorb the offset -- lets the small strata borrow strength. Doing
+    that put every tissue in range: kidney +0.894 +/- 0.017, liver +0.959 +/- 0.006, lung +0.733
+    +/- 0.051, muscle +0.890 +/- 0.015, skin +0.917 +/- 0.037 and spleen +0.909 +/- 0.027, with
+    slope standard errors roughly ten times smaller and slopes much closer to one, so less
+    de-attenuation is needed in the first place.
+
+    On the 4F in vivo contrast this tripled the usable tissues and tightened the standard error
+    from 0.121 to 0.076 years, taking the excluded effect from about half a year to a quarter.
+    """
+
+    name: str
+    probes: tuple[str, ...]
+    weights: tuple[float, ...]
+    strata: tuple[str, ...]
+    intercepts: tuple[float, ...]
+    penalty: float = Field(gt=0.0)
+    held_out_error: float = Field(ge=0.0)
+    held_out_correlation: float
+
+    @property
+    def size(self) -> int:
+        """How many probes carry the age signal."""
+        return len(self.probes)
+
+    def offset_for(self, stratum: str) -> float:
+        """Give the intercept fitted for one stratum."""
+        if stratum not in self.strata:
+            raise ValueError(
+                f"{stratum!r} was not among the strata this clock was fitted on: "
+                f"{', '.join(self.strata)}"
+            )
+        return self.intercepts[self.strata.index(stratum)]
+
+    def verdict(self) -> str:
+        """Say what the shared fit achieved and on how many strata."""
+        return (
+            f"{self.name}: one weight vector over {self.size} probes shared across "
+            f"{len(self.strata)} strata, held-out error {self.held_out_error:.3f} "
+            f"(r {self.held_out_correlation:+.3f}). Per-stratum intercepts absorb the offsets, "
+            f"so strata with few samples borrow the age signal from those with many."
+        )
+
+
+def fit_shared_slope_clock(
+    profiles: pd.DataFrame,
+    *,
+    ages: Mapping[str, float],
+    strata: Mapping[str, str],
+    penalty: float,
+    name: str = "shared-slope clock",
+    folds: int = 5,
+    seed: int = 0,
+) -> SharedSlopeClock:
+    """Fit one weight vector across strata, with an unpenalised intercept for each.
+
+    ``strata`` maps each column to its stratum (a tissue, a cohort, a platform). The intercepts
+    ride free of the penalty because an offset is not an age signal and should not be shrunk
+    toward zero; only the probe weights are penalised.
+
+    Held-out error comes from a ``folds``-way split over columns. Where several columns come
+    from one subject -- the mouse reference gives no subject identifier, so this cannot be
+    checked there -- that split is optimistic, for the reason
+    :func:`rejuvenatekit.assessment.assert_one_row_per_subject` refuses: repeated measurements
+    are not independent. Per-stratum calibration slopes are far less sensitive to it than the
+    error figure, and the slopes are what a de-attenuated contrast actually uses.
+    """
+    if folds < 2:
+        raise ValueError(f"cross-validation needs at least two folds, not {folds}")
+
+    columns = [c for c in profiles.columns if c in ages and c in strata]
+    if len(columns) < 2 * folds:
+        raise ValueError(
+            f"only {len(columns)} columns carry both an age and a stratum, too few for "
+            f"{folds} folds"
+        )
+    names = sorted({strata[c] for c in columns})
+    if len(names) < 2:
+        raise ValueError(
+            "a shared-slope fit needs at least two strata; with one, fit an ordinary clock"
+        )
+
+    frame = profiles[columns].dropna(axis=0, how="any")
+    if frame.shape[0] < 2:
+        raise ValueError("fewer than two probes survive without missing values")
+
+    design = frame.to_numpy(dtype=float).T
+    response = np.asarray([float(ages[c]) for c in columns], dtype=float)
+    dummies = np.column_stack(
+        [(np.asarray([strata[c] for c in columns]) == s).astype(float) for s in names]
+    )
+    probe_count = design.shape[1]
+
+    def solve(rows: npt.NDArray[np.intp]) -> tuple[npt.NDArray[np.float64], ...]:
+        block = np.column_stack([design[rows], dummies[rows]])
+        regular = np.eye(block.shape[1]) * penalty
+        regular[probe_count:, probe_count:] = 0.0
+        coefficients = np.linalg.solve(block.T @ block + regular, block.T @ response[rows])
+        return coefficients[:probe_count], coefficients[probe_count:]
+
+    order = np.random.default_rng(seed).permutation(len(columns))
+    predicted = np.empty(len(columns))
+    for fold in range(folds):
+        test = order[fold::folds]
+        train = np.setdiff1d(order, test)
+        weights, offsets = solve(train)
+        predicted[test] = design[test] @ weights + dummies[test] @ offsets
+
+    weights, offsets = solve(order)
+    return SharedSlopeClock(
+        name=name,
+        probes=tuple(frame.index.astype(str)),
+        weights=tuple(float(value) for value in weights),
+        strata=tuple(names),
+        intercepts=tuple(float(value) for value in offsets),
+        penalty=float(penalty),
+        held_out_error=float(np.mean(np.abs(predicted - response))),
+        held_out_correlation=float(np.corrcoef(predicted, response)[0, 1]),
+    )

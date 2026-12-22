@@ -36,8 +36,10 @@ from rejuvenatekit.calibration import (
 from rejuvenatekit.clock_fitting import (
     ClockResolution,
     FittedClock,
+    SharedSlopeClock,
     clock_resolution,
     fit_clock,
+    fit_shared_slope_clock,
 )
 from rejuvenatekit.clocks import (
     AgeAcceleration,
@@ -393,6 +395,7 @@ __all__ = [
     "SequentialDetectionReport",
     "SequentialTreatmentResponseDetector",
     "SharedControlAllocation",
+    "SharedSlopeClock",
     "StateChannel",
     "StateChannelCoverage",
     "StateCoverage",
@@ -456,6 +459,7 @@ __all__ = [
     "extract_visit_aligned_values",
     "fit_clock",
     "fit_identity_blind_clock",
+    "fit_shared_slope_clock",
     "fit_trial_level",
     "identity_subspace",
     "individual_level_association",
