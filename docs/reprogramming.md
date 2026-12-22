@@ -1075,6 +1075,52 @@ usually scaled.
 
 `examples/transient_reprogramming_verdict.py` produces this table from GEO.
 
+## The pooled transient estimate, and the bound that outweighs it
+
+Neither published transient study settles the question alone. Gill has the comparator that
+matters — a failed-to-reprogram arm — but five donors, and ends unresolved. Sarkar has eight
+donors paired within cell type and resolves, but compares against untreated cells. Pooled at
+donor level they cross the ten-donor threshold:
+
+| | Estimate | 95% CI | p | n |
+| --- | ---: | --- | ---: | ---: |
+| Gill (matched comparator) | −4.06 y | (−8.96, +0.85) | 0.083 | 5 |
+| Sarkar (untreated comparator) | −2.52 y | (−4.42, −0.62) | 0.016 | 8 |
+| **Pooled** | **−3.11 y** | **(−4.91, −1.32)** | **0.0026** | **13** |
+
+The between-study difference is −1.54 y (SE 1.94, Welch p = 0.46). No detectable
+heterogeneity — which at five and eight donors is weak evidence of similarity rather than
+strong evidence. It permits pooling; it does not justify it.
+
+**Attenuation.** Thirteen samples cannot pin a slope, so Horvath's gain measured on 656
+independent arrays is used instead (0.797). Correction divides by a slope below one, so it
+moves the estimate *away* from zero: **bracket (−3.11, −3.90) y**. That slope is measured on
+blood and applied to fibroblasts and endothelial cells, so both ends are carried rather than
+one being called the answer.
+
+**And then the comparator, which dominates both.** Sixty-two per cent of the pooled donors
+compare against untreated rather than protocol-matched cells, and Gill measured that choice
+as worth −3.35 y on its own arrays. If that carries across, the pooled estimate falls to
+**−1.05 y**.
+
+So the honest range is **(−1.05, −3.90) y**, and its lower end does not exclude zero.
+
+The resolved pooled estimate is real but **conditional**: it holds if the untreated comparator
+is not inflating those eight donors, and the one measurement available says such comparators
+do inflate.
+
+### The constraint has moved
+
+Thirteen donors was enough to resolve the effect and is not enough to characterise it. The
+binding constraint is no longer sample size — it is design. A transient-reprogramming study
+with a failed-to-reprogram or vehicle arm **and** ten or more donors would settle in one
+experiment what neither published study settles together.
+
+That study does not exist, and per [the design page](what-would-settle-it.md) it is not an
+expensive one. It is the single most valuable experiment this analysis identifies.
+
+`examples/pooled_transient_estimate.py` reproduces the table.
+
 ## Transient reprogramming: the retained component, resolved
 
 The Gill analysis above ends unresolved at five donors. GSE142439 clears the bar at eight,

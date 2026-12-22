@@ -25,6 +25,28 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **The two transient studies pooled, gain-bracketed, and comparator-bounded.** Neither
+  published study settles the question alone: Gill carries the failed-to-reprogram comparator
+  but five donors and does not resolve, Sarkar has eight paired donors and resolves but
+  compares against untreated cells. Pooled at donor level, thirteen donors cross the
+  threshold: -3.11 y, 95% CI (-4.91, -1.32), p = 0.0026. Between-study difference -1.54 y
+  (SE 1.94, Welch p = 0.46), so no detectable heterogeneity -- weak evidence of similarity at
+  these sample sizes, which permits pooling rather than justifying it.
+  Attenuation is corrected with Horvath's gain measured on 656 INDEPENDENT arrays (0.797),
+  since thirteen samples cannot pin a slope; dividing by a slope below one moves the estimate
+  away from zero, giving a bracket of (-3.11, -3.90) y. That slope is measured on blood and
+  applied to fibroblasts and endothelial cells, so both ends are carried.
+  Then the finding that outweighs both: 62 per cent of the pooled donors use an untreated
+  comparator, and Gill measured that choice as worth -3.35 y on its own arrays. If it carries
+  across, the pooled estimate falls to -1.05 y. The honest range is therefore (-1.05, -3.90) y
+  and its lower end does not exclude zero, so the resolved pooled estimate is real but
+  conditional on the comparator not inflating those eight donors -- and the one measurement
+  available says such comparators do inflate.
+  The practical conclusion, which is the point of the whole exercise: thirteen donors was
+  enough to resolve the effect and is not enough to characterise it. The binding constraint
+  has moved from sample size to design. A transient study with a failed-to-reprogram or
+  vehicle arm AND ten or more donors would settle in one experiment what neither published
+  study settles together, it does not exist, and it is not expensive.
 - **The retained component of TRANSIENT reprogramming, resolved on eight donors.** The
   previous entry resolved a split for neural-stem-cell conversion, which is not transient OSK
   and does not answer the question the Gill analysis asks. Searching systematically for
