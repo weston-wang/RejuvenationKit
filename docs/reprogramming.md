@@ -1347,6 +1347,62 @@ And the case that matters most for anyone reaching for this first:
 The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
 restriction breaks orthonormality and an un-normalised basis would misreport the share.
 
+### What the nulls are actually worth
+
+Three instruments agreeing on zero is worthless unless the pipeline can detect an effect that
+is really there, and none of the subspace machinery had been calibrated against a known
+answer. Injecting a known retained effect into the real CD13 baselines and recovering it with
+the identity-blind clock:
+
+| True effect | Recovered | Power (4 donors) |
+| ---: | ---: | ---: |
+| 0 | +0.01 | 6.8% (false positive) |
+| −1 y | −0.98 | 10.0% |
+| −2 y | −1.94 | 24.0% |
+| **−3 y** | −3.00 | **47.8%** |
+| −5 y | −5.04 | 89.0% |
+| −8 y | −8.05 | 99.5% |
+
+The estimator is **unbiased** — recovered tracks true to two decimals at every size — and the
+false-positive rate is right for four donors.
+
+!!! warning "At four donors a three-year effect is missed more often than not"
+
+    The nulls on this page rule out **large** effects — five years and up, at 89% power — and
+    say very little about two or three. They bound the effect loosely. **Nothing here shows
+    that reprogramming does nothing.**
+
+A first version of this table was far more flattering: 80% power at one year, SD 0.24 y. It
+injected one identical delta per donor with only per-CpG array noise, omitting between-donor
+biological variation, which is the dominant term. Matching the simulated spread to the
+observed spread moved power at three years from 100% to 48%.
+
+That table still omits **basis uncertainty** (SE 1.20 y with three experiments). Including it:
+
+| Donors | Donor SE | Total SE | Power at −3 y | at −5 y |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 (today) | 1.12 | 1.56 | ~44% | 85% |
+| **8** | 0.75 | 1.42 | **55%** | 94% |
+| 20 | 0.48 | 1.29 | 64% | 97% |
+| 50 | 0.30 | 1.24 | 68% | 98% |
+
+!!! danger "This corrects two earlier design statements on this page"
+
+    Power at three years **saturates near 70% however many donors are added**, because basis
+    error floors the total SE at 1.20. The
+    [culture-count table](#what-the-decisive-experiment-actually-costs) priced donors while
+    ignoring the subspace; the
+    [trajectory-count table](#the-basis-was-never-known-and-that-is-most-of-the-error) priced
+    trajectories while ignoring donor sampling. **Neither arm alone reaches the question.**
+
+The decisive experiment needs both — more donors for the contrast and more independent
+trajectories for the subspace — and only the trajectory arm can be paid for with public data.
+About **eight donors with sorted fractions**, against a subspace pinned by public
+differentiation data, detects a three-year retained effect roughly two times in three. That is
+a modest experiment, and it is the one worth running.
+
+`examples/pipeline_power.py` reproduces it.
+
 ### A clock that cannot see identity change at all
 
 Everything above removes identity change *after* reading a clock that was never designed to

@@ -44,6 +44,32 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **What the nulls are actually worth, and it is less than it looked.** Three instruments
+  agreeing on zero is worthless unless the pipeline can detect an effect that is really there,
+  and none of the subspace machinery had been calibrated against a known answer. Injecting a
+  known retained effect into the real CD13 baselines and recovering it with the identity-blind
+  clock: the estimator is UNBIASED, recovering +0.01, -0.98, -1.94, -3.00, -5.04 and -8.05
+  against true values of 0, -1, -2, -3, -5 and -8, with a false-positive rate of 6.8% at the
+  null on four donors.
+  The power is sobering: 10.0% at one year, 24.0% at two, 47.8% at three, 89.0% at five and
+  99.5% at eight. AT FOUR DONORS A REAL THREE-YEAR RETAINED EFFECT IS MISSED MORE OFTEN THAN
+  NOT, so the nulls reported here rule out LARGE effects of five years and up while saying very
+  little about two or three. They bound the effect loosely; nothing here shows that
+  reprogramming does nothing.
+  A first version of this calibration was far more flattering, giving 80% power at one year and
+  an SD of 0.24 y. It injected one identical delta per donor with only per-CpG array noise,
+  omitting between-donor biological variation, which is the dominant term. Matching the
+  simulated donor spread to the observed spread moved power at three years from 100% to 48%.
+  Including basis uncertainty at its measured SE of 1.20 y: four donors give a total SE of 1.56
+  and about 44% power at three years, eight give 1.42 and 55%, twenty give 1.29 and 64%, fifty
+  give 1.24 and 68%. POWER AT THREE YEARS SATURATES NEAR 70% HOWEVER MANY DONORS ARE ADDED,
+  because basis error floors the total SE at 1.20.
+  This corrects two earlier design statements here, each of which priced one arm in isolation:
+  the culture-count table priced donors while ignoring the subspace, and the trajectory-count
+  table priced trajectories while ignoring donor sampling. Neither arm alone reaches the
+  question. The decisive experiment needs both, and only the trajectory arm can be paid for
+  with public data: about eight donors with sorted fractions, against a subspace pinned by
+  public differentiation data, detects a three-year effect roughly two times in three.
 - **A clock constrained to have no response to identity change at all.** Everything else here
   removes identity change AFTER reading a clock never designed to ignore it. The
   array-processing treatment is the reverse: give the filter a null in the interference
