@@ -92,9 +92,10 @@ class GroupBalance(BaseModel):
 
     ``explained`` is that product: the clock-year difference the age gap alone predicts.
     ``residual`` is what is left of the observed difference once it is removed, which is the
-    most that could be an effect. ``confounded`` is true when the age gap explains at least
-    half of what was observed, which means the comparison cannot carry a causal reading
-    whatever its p-value.
+    most that could be an effect. ``confounded`` is true when ``explained`` is at least half
+    of ``observed`` IN MAGNITUDE, which means the comparison cannot carry a causal reading
+    whatever its p-value. Magnitude rather than a signed ratio: a gap predicting a change
+    larger than, or opposite to, the one observed is the worst case, not an exempt one.
     """
 
     model_config = ConfigDict(frozen=True, allow_inf_nan=False)
@@ -125,8 +126,16 @@ class GroupBalance(BaseModel):
 
     @property
     def confounded(self) -> bool:
-        """Whether the age gap accounts for at least half of what was observed."""
-        return self.explained_share >= 0.5
+        """Whether the age gap is large enough to account for what was observed.
+
+        Compared on MAGNITUDE, not as a signed ratio. A gap predicting +26 years against an
+        observed -1.2 gives a share of -21.7, which passes any ``>= 0.5`` test while being
+        the most corrupted case there is: the gap does not merely explain the observation,
+        it swamps and reverses it. Sign agreement is not required for a confound.
+        """
+        if self.observed == 0.0:
+            return self.explained != 0.0
+        return abs(self.explained) >= 0.5 * abs(self.observed)
 
 
 def compare_group_balance(

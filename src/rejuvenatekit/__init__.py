@@ -1,5 +1,9 @@
 """Uncertainty-aware analysis primitives for longitudinal rejuvenation studies."""
 
+from rejuvenatekit.assessment import (
+    ReprogrammingAssessment,
+    assess_reprogramming_experiment,
+)
 from rejuvenatekit.audit import (
     ChangeDetectionAuditPlan,
     LongitudinalExclusionCount,
@@ -356,6 +360,7 @@ __all__ = [
     "RejuvenationWorkflowReport",
     "RejuvenationWorkflowRequest",
     "RejuvenationWorkflowRunner",
+    "ReprogrammingAssessment",
     "RestrictedMeanSurvivalReport",
     "SequentialDetectionAuditPlan",
     "SequentialDetectionConfig",
@@ -403,6 +408,7 @@ __all__ = [
     "WorkflowPhase",
     "WorkflowQCGate",
     "age_acceleration",
+    "assess_reprogramming_experiment",
     "balanced_factorial_allocation",
     "clock_calibration_spread",
     "clock_gain",

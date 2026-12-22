@@ -25,6 +25,29 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **`assess_reprogramming_experiment`: one guarded call instead of sixteen composed ones.**
+  A reprogramming verdict took sixteen calls in the right order out of 222 exported names,
+  which is a research artifact rather than a tool. The reason it matters: EVERY error made
+  while building these analyses was an error of composition, not of mathematics -- global
+  scaling of a non-linear clock, an axis built from the samples it judges, groups differing
+  in age rather than treatment, a clock running backwards. Each produced a confident,
+  well-formed, wrong number, and none was caught by a p-value because none makes a p-value
+  look unusual. A lab assembling the same chain will make the same mistakes.
+  The new entry point composes the chain once, in the correct order, and returns NO estimate
+  when a precondition fails rather than one with a caveat a reader may not reach. On the
+  published transient series it reproduces the sixteen-call analysis exactly: -3.57 y
+  (-6.36, -0.78) p = 0.0192, with the conditions attached to the result object.
+  Guard 0 exists because the module failed its own first test. Handed a matrix that was not
+  beta values it returned -7.95 y across eight donors, (-13.41, -2.48), p = 0.0109: resolved,
+  well formed, from readings whose implied ages were around eight hundred years. Every other
+  guard passed because every other guard assumed the input was methylation. Profiles are now
+  checked to be beta values and clock readings to be plausible ages before anything else.
+  Writing it also surfaced a bug in `compare_group_balance` from one commit earlier: it
+  compared explained against observed as a SIGNED RATIO, so an age gap predicting +26 y
+  against an observed -1.2 scored -21.7 and read as unconfounded, exempting the worst case
+  there is. It now compares magnitudes, and the in vivo cases it was built for still hold.
+  A paired design's age-balance check is declared structural rather than run and presented as
+  if it had bite, since comparing a person's age against their own proves nothing.
 - **End-to-end calibration of the whole pipeline, and a quantitative comparator argument.**
   Every link in this package was tested on its own, which is not the same as knowing the
   chain is sound: a pipeline of correct parts can still report confident nonsense.

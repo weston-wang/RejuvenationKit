@@ -452,3 +452,26 @@ def test_group_balance_guards_its_inputs() -> None:
     )
     assert zero.explained_share == 0.0
     assert zero.residual == pytest.approx(1.0)
+
+
+def test_group_balance_treats_an_overwhelming_age_gap_as_confounded() -> None:
+    """A signed ratio exempts the worst case; magnitude does not."""
+    from rejuvenatekit.calibration import compare_group_balance
+
+    # An age gap predicting +26 years against an observed -1.2 gives a share of -21.7,
+    # which passes any `>= 0.5` test while being the most corrupted case there is.
+    swamped = compare_group_balance(
+        -1.196,
+        treated_ages=[50.0, 51.0, 52.0],
+        control_ages=[18.0, 19.0, 20.0],
+        slope=0.8,
+        name="age gap swamping the observation",
+    )
+    assert swamped.explained_share < 0  # the signed ratio is misleading here
+    assert swamped.confounded  # but the magnitude test catches it
+    # A gap predicting the opposite sign is confounded too, not exempt.
+    opposed = compare_group_balance(
+        -2.0, treated_ages=[60.0], control_ages=[50.0], slope=0.8, name="opposed"
+    )
+    assert opposed.explained > 0 > opposed.observed
+    assert opposed.confounded

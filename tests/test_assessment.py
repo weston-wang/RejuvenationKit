@@ -1,0 +1,215 @@
+"""The guarded entry point must reproduce the long chain and refuse where it should."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from rejuvenatekit.assessment import assess_reprogramming_experiment
+from rejuvenatekit.clock_fitting import ClockResolution
+from rejuvenatekit.reprogramming import LinearClock
+
+CPGS = [f"cg{index:08d}" for index in range(40)]
+
+
+def clock(transform: str = "horvath_anti_log") -> LinearClock:
+    """A small clock whose weights sum to something a beta matrix can move."""
+    rng = np.random.default_rng(7)
+    weights = rng.normal(0.0, 0.05, len(CPGS))
+    return LinearClock(
+        name="test clock",
+        coefficients=tuple(zip(CPGS, weights.tolist(), strict=True)),
+        intercept=0.3,
+        transform=transform,  # type: ignore[arg-type]
+    )
+
+
+def resolution(slope: float = 0.8, *, spread: float = 20.0) -> ClockResolution:
+    """A resolution record with a settable slope, for the guards that read it."""
+    return ClockResolution(
+        name="test clock",
+        samples=20,
+        age_window=(40.0, 70.0),
+        slope=slope,
+        slope_standard_error=0.1,
+        held_out_error=4.0,
+        bias=0.0,
+        acceleration_sd=5.0,
+        chronological_spread=spread,
+    )
+
+
+def profiles(columns: list[str], *, scale: float = 1.0) -> pd.DataFrame:
+    """A beta matrix, optionally scaled out of the unit interval to break guard zero."""
+    rng = np.random.default_rng(11)
+    values = rng.uniform(0.1, 0.9, (len(CPGS), len(columns))) * scale
+    return pd.DataFrame(values, index=CPGS, columns=columns)
+
+
+def design(donors: int = 6) -> dict[str, list[str] | list[float]]:
+    """A paired within-donor design of the shape the entry point expects."""
+    treated = [f"t{index}" for index in range(donors)]
+    control = [f"c{index}" for index in range(donors)]
+    return {
+        "treated_columns": treated,
+        "control_columns": control,
+        "donors": [f"donor{index}" for index in range(donors)],
+        "ages": [50.0 + index for index in range(donors)],
+    }
+
+
+def test_an_inverted_clock_blocks_rather_than_returning_a_reversed_estimate() -> None:
+    """A negative slope reverses the sign of the contrast, so there is no estimate to give."""
+    spec = design()
+    frame = profiles([*spec["treated_columns"], *spec["control_columns"]])  # type: ignore[list-item]
+    result = assess_reprogramming_experiment(
+        frame,
+        clock=clock(),
+        resolution=resolution(slope=-0.3),
+        name="inverted",
+        comparator_is_protocol_matched=True,
+        **spec,  # type: ignore[arg-type]
+    )
+    assert not result.usable
+    assert result.estimate is None
+    assert any("reads backwards" in reason for reason in result.blocked_by)
+    assert "no estimate" in result.verdict()
+
+
+def test_profiles_that_are_not_beta_values_block() -> None:
+    """The failure this module shipped with: confident numbers from non-methylation input."""
+    spec = design()
+    frame = profiles(
+        [*spec["treated_columns"], *spec["control_columns"]],
+        scale=1000.0,  # type: ignore[list-item]
+    )
+    result = assess_reprogramming_experiment(
+        frame,
+        clock=clock(),
+        resolution=resolution(),
+        name="intensities",
+        comparator_is_protocol_matched=True,
+        **spec,  # type: ignore[arg-type]
+    )
+    assert not result.usable
+    assert any("not beta values" in reason for reason in result.blocked_by)
+
+
+def test_too_few_donors_blocks_because_arrays_are_not_people() -> None:
+    """Two donors is two donors however many arrays they contributed."""
+    spec = design(donors=2)
+    frame = profiles([*spec["treated_columns"], *spec["control_columns"]])  # type: ignore[list-item]
+    result = assess_reprogramming_experiment(
+        frame,
+        clock=clock(),
+        resolution=resolution(),
+        name="two donors",
+        comparator_is_protocol_matched=True,
+        **spec,  # type: ignore[arg-type]
+    )
+    assert not result.usable
+    assert any("arrays are not people" in reason for reason in result.blocked_by)
+
+
+def test_an_unpaired_design_with_an_age_gap_blocks() -> None:
+    """The in vivo failure: a comparison of ages wearing the signature of an effect."""
+    spec = design()
+    frame = profiles([*spec["treated_columns"], *spec["control_columns"]])  # type: ignore[list-item]
+    result = assess_reprogramming_experiment(
+        frame,
+        clock=clock(),
+        resolution=resolution(),
+        name="unpaired",
+        comparator_is_protocol_matched=True,
+        control_ages=[20.0] * len(spec["ages"]),
+        **spec,  # type: ignore[arg-type]
+    )
+    assert not result.usable
+    assert any("comparison is of ages" in reason for reason in result.blocked_by)
+
+
+def test_a_paired_design_declares_its_balance_guard_as_structural() -> None:
+    """Checking age balance between the same person and themselves proves nothing."""
+    spec = design()
+    frame = profiles([*spec["treated_columns"], *spec["control_columns"]])  # type: ignore[list-item]
+    result = assess_reprogramming_experiment(
+        frame,
+        clock=clock(),
+        resolution=resolution(),
+        name="paired",
+        comparator_is_protocol_matched=True,
+        **spec,  # type: ignore[arg-type]
+    )
+    assert result.balance is None
+    assert any("by construction" in note for note in result.declared)
+
+
+def test_an_untreated_comparator_is_declared_with_its_false_positive_rate() -> None:
+    """The condition that makes an estimate conditional must travel with the estimate."""
+    spec = design()
+    frame = profiles([*spec["treated_columns"], *spec["control_columns"]])  # type: ignore[list-item]
+    result = assess_reprogramming_experiment(
+        frame,
+        clock=clock(),
+        resolution=resolution(),
+        name="untreated comparator",
+        comparator_is_protocol_matched=False,
+        **spec,  # type: ignore[arg-type]
+    )
+    assert result.usable
+    assert any("untreated comparator" in note for note in result.declared)
+    assert "Conditional on" in result.verdict()
+
+
+def test_a_clock_that_does_not_resolve_its_window_is_declared_not_blocked() -> None:
+    """An unresolving forward clock still carries information; a backwards one does not."""
+    spec = design()
+    frame = profiles([*spec["treated_columns"], *spec["control_columns"]])  # type: ignore[list-item]
+    result = assess_reprogramming_experiment(
+        frame,
+        clock=clock(),
+        resolution=resolution(spread=1.0),
+        name="coarse",
+        comparator_is_protocol_matched=True,
+        **spec,  # type: ignore[arg-type]
+    )
+    assert result.usable
+    assert any("does not resolve" in note for note in result.declared)
+
+
+def test_the_estimate_carries_an_attenuation_bracket_and_donor_clustering() -> None:
+    """One donor's several arrays are one observation, and the gain is not ignored."""
+    spec = design()
+    frame = profiles([*spec["treated_columns"], *spec["control_columns"]])  # type: ignore[list-item]
+    result = assess_reprogramming_experiment(
+        frame,
+        clock=clock(),
+        resolution=resolution(slope=0.5),
+        name="bracketed",
+        comparator_is_protocol_matched=True,
+        **spec,  # type: ignore[arg-type]
+    )
+    assert result.usable
+    assert result.bracket is not None
+    assert result.donors == 6
+    # The far end is the over-corrected one, so it is further from zero.
+    assert abs(result.bracket[1]) > abs(result.bracket[0])
+
+
+def test_mismatched_input_lengths_are_refused_outright() -> None:
+    """A misaligned design is a programming error, not a finding."""
+    spec = design()
+    frame = profiles([*spec["treated_columns"], *spec["control_columns"]])  # type: ignore[list-item]
+    with pytest.raises(ValueError, match="same length"):
+        assess_reprogramming_experiment(
+            frame,
+            treated_columns=spec["treated_columns"],  # type: ignore[arg-type]
+            control_columns=spec["control_columns"][:-1],  # type: ignore[index]
+            donors=spec["donors"],
+            ages=spec["ages"],  # type: ignore[arg-type]
+            clock=clock(),
+            resolution=resolution(),
+            name="bad",
+            comparator_is_protocol_matched=True,
+        )

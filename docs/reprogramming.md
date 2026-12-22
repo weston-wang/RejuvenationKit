@@ -1179,6 +1179,70 @@ This is the failure mode the whole package exists to catch, and it caught me. No
 grid above *does* age-match within 0.25 years, which is why its numbers differ from the raw
 ones here; the matching was doing essential work.
 
+## One call instead of sixteen
+
+A reprogramming verdict in this package took sixteen composed calls in the right order, out
+of 222 exported names. That is a research artifact, not a tool, and it matters for a
+specific reason: **every error made while building these analyses was an error of
+composition, not of mathematics.**
+
+Scaling a projection into years globally when the clock is non-linear. Building a
+dedifferentiation axis from samples it then judges. Comparing two groups that differed in
+age rather than treatment. Trusting a clock whose slope against age was negative. Each
+produced a confident, well-formed, entirely wrong number, and none was caught by a p-value,
+because none of them makes a p-value look unusual. A laboratory assembling the same chain
+will make the same mistakes.
+
+So `assess_reprogramming_experiment` composes the chain once, in the order that is correct,
+and **returns no estimate when a precondition fails** rather than one with a caveat a reader
+may not reach:
+
+```python
+from rejuvenatekit import assess_reprogramming_experiment
+
+result = assess_reprogramming_experiment(
+    profiles,
+    treated_columns=...,
+    control_columns=...,
+    donors=...,
+    ages=...,
+    clock=clock,
+    resolution=resolution,
+    name="transient mRNA reprogramming",
+    comparator_is_protocol_matched=False,
+)
+print(result.verdict())
+```
+
+On the published transient series this reproduces the sixteen-call analysis exactly —
+−3.57 years (−6.36, −0.78), p = 0.0192 — and attaches the conditions to the result itself.
+
+The guards, in the order applied:
+
+0. The profiles must **be beta values**, and the clock's readings must be plausible ages.
+1. The clock must not **read backwards** against age.
+2. The arms must be **matched on age** — a real test for unpaired designs; declared as
+   structural for paired ones rather than run and presented as if it had bite.
+3. The axis must **exclude the donor** it judges, at both endpoints.
+4. Years must be converted **anchored at each donor's** own linear predictor.
+5. The contrast must be **clustered at the donor**.
+6. The interval must carry the **attenuation bracket**.
+7. An **untreated comparator** must be declared, with the false-positive rate it implies.
+
+### Guard 0 exists because this module failed its own first test
+
+Handed a matrix that was not beta values, the first version returned **−7.95 years across
+eight donors, 95% interval (−13.41, −2.48), p = 0.0109**: resolved, well formed, and drawn
+from readings whose implied ages were around eight hundred years. Every other guard passed,
+because every other guard assumed the input was methylation.
+
+A lab feeding in unnormalised intensities, M-values, or a transposed matrix would have
+received that same confident number. Writing the guard also surfaced a bug in
+`compare_group_balance` shipped one commit earlier: it compared explained against observed
+as a *signed ratio*, so an age gap predicting +26 years against an observed −1.2 scored
+−21.7 and read as unconfounded — exempting the worst case there is. It now compares
+magnitudes.
+
 ## Arrays are not people: a census of what the field actually has
 
 Three times while building this package I asserted that some dataset did not exist, and twice
