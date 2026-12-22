@@ -17,6 +17,30 @@ Keep a Changelog format.
   on the scale of years or attenuated towards zero by a named factor. A programme no longer
   has to assemble five functions correctly to get the checks that decide whether its result
   means anything.
+- **In vivo OSK reported as a corrected grid of brackets, not as a refusal.** The package
+  previously published no in vivo estimate from GSE190665 because six tissue clocks fail the
+  resolution check. That is the right default and the wrong final answer: resolution licenses
+  reading a contrast in years, and is not needed to ask whether one differs from zero, which
+  is what `AttenuationCorrection.bracket` exists for. The mouse series is also the one place
+  where the human corpus's donor limit does not bind, since it carries many animals.
+  It also has a comparator that had been under-used: WT Treated (+Dox) animals get the drug
+  and carry no transgene, which is the in vivo analogue of a failed-to-reprogram arm. Both
+  protocol-matched comparators are now carried, giving twelve cells across six tissues with
+  Holm and Benjamini-Hochberg over the grid.
+  Nothing survives either correction (0 of 12; best raw p = 0.021 for skin, Holm 0.247), and
+  only two of twelve clocks resolve their window. Four cells rest on clocks whose slope
+  against age is NEGATIVE -- the Liver and Spleen clocks run backwards -- so nothing read
+  through them is interpretable at any sample size, and the bracket withholds a number rather
+  than inventing one. That is a third of the grid gone before power is discussed, and it is a
+  statement about the clocks, not about reprogramming.
+  What the per-cell tests miss: every point estimate but one is negative, and against the
+  transgene-matched comparator all six tissues are (sign test p = 0.031, or 0.125 restricted
+  to the four forward-running clocks). Tissues share animals, so these are anti-conservative
+  and are reported as a pattern rather than a result.
+  The binding constraint is identifiable and, unlike the human corpus's, fixable: the
+  dox-matched arm has two animals per tissue against five to seven for the transgene-matched
+  one, where both smallest p-values sit. This design wants more WT+Dox animals, not a better
+  clock.
 - **The two Gill arms are not independent studies, and the pooled estimate is corrected.**
   Donors O1 and O2 appear in both arms at the same donor age -- a check that should have
   preceded the pooling below and did not. A random-effects meta-analysis over the arms

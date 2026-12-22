@@ -626,7 +626,56 @@ years lie outside it; and no published human arm, alone or pooled, resolves such
 donor level. Five donors at four distinct ages, all from one laboratory, is the whole of the
 public human evidence, and §2.20 shows that no instrument repairs it.
 
-### 2.22 In vivo partial reprogramming
+### 2.22 In vivo OSK reported as a corrected grid
+
+Section 2.21's companion analysis of GSE190665 reports no in vivo estimate, on the grounds that
+six tissue clocks fail the resolution check of §2.13. That is the correct default and an
+incomplete final answer: resolution licenses reading a contrast in years, but is not required to
+ask whether a contrast differs from zero, and where the slope cannot safely be divided out the
+observed and over-corrected estimates bracket the truth (§2.14). The series is also the one place
+where the donor limitation of §2.21 does not bind, since it carries many animals per tissue.
+
+Two protocol-matched comparators are available and isolate different things: 4F Control animals
+carry the transgene and were never dosed, isolating drug plus induction; WT Treated (+Dox)
+animals received doxycycline and carry no transgene, isolating induction given the drug and
+serving as the in vivo analogue of a failed-to-reprogram arm. Twelve cells are tested across six
+tissues, so \(p\)-values are corrected by Holm and Benjamini-Hochberg over the grid.
+
+**Table 11o. In vivo OSK, both comparators, ranked by raw \(p\).**
+
+| Tissue | Comparator | Treated | Control | Observed | \(p\) | Holm | BH | Slope | Bracket |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Skin | transgene, no dox | 10 | 7 | −0.356 y | 0.021 | 0.247 | 0.247 | 0.278 | −1.28 to −0.36 |
+| Muscle | transgene, no dox | 11 | 5 | −0.237 y | 0.045 | 0.500 | 0.273 | 0.737 | −0.32 to −0.24 |
+| Liver | transgene, no dox | 11 | 5 | −0.160 y | 0.180 | 1.000 | 0.475 | −0.766 | -- |
+| Lung | dox, no transgene | 6 | 2 | −0.123 y | 0.208 | 1.000 | 0.475 | 0.678 | −0.18 to −0.12 |
+| Lung | transgene, no dox | 10 | 6 | −0.141 y | 0.235 | 1.000 | 0.475 | 0.678 | −0.21 to −0.14 |
+| Muscle | dox, no transgene | 6 | 2 | −0.236 y | 0.237 | 1.000 | 0.475 | 0.737 | −0.32 to −0.24 |
+| Spleen | transgene, no dox | 8 | 2 | −0.149 y | 0.288 | 1.000 | 0.494 | −0.499 | -- |
+| Kidney | transgene, no dox | 11 | 6 | −0.071 y | 0.427 | 1.000 | 0.571 | 0.206 | −0.35 to −0.07 |
+| Skin | dox, no transgene | 5 | 2 | −0.185 y | 0.428 | 1.000 | 0.571 | 0.278 | −0.67 to −0.19 |
+| Liver | dox, no transgene | 6 | 2 | +0.083 y | 0.538 | 1.000 | 0.645 | −0.766 | -- |
+| Kidney | dox, no transgene | 6 | 2 | −0.081 y | 0.644 | 1.000 | 0.703 | 0.206 | −0.39 to −0.08 |
+| Spleen | dox, no transgene | 4 | 2 | −0.051 y | 0.830 | 1.000 | 0.830 | −0.499 | -- |
+
+No cell survives either correction, and only two of the twelve clocks resolve their window. Four
+cells rest on clocks whose slope against age is negative -- the Liver and Spleen clocks run
+backwards -- so no contrast read through them is interpretable at any sample size, and the
+bracket withholds a number rather than supplying one. That is a third of the grid lost before
+power is discussed, and it is a statement about the clocks rather than about reprogramming.
+
+The per-cell tests miss the one visible pattern: every point estimate but one is negative, and
+against the transgene-matched comparator all six tissues are (sign test \(p = 0.031\), or
+\(p = 0.125\) restricted to the four forward-running clocks). Tissues share animals and the two
+comparators share the treated arm, so these are anti-conservative and we report them as a
+pattern rather than a result.
+
+The binding constraint here is identifiable and, unlike §2.21's, fixable: the dox-matched arm
+carries two animals per tissue, against five to seven for the transgene-matched comparator, where
+both of the smallest \(p\)-values sit. What this design wants is more WT+Dox animals, not a
+better clock.
+
+### 2.23 In vivo partial reprogramming
 
 Browder et al. (2022) induced OSK in 4F mice for 1, 7 and 10 months (GEO GSE190665; 168
 mammalian-array profiles, six tissues, 95 untreated and 73 induced arrays). A clock was fitted per
@@ -636,7 +685,7 @@ subspace built by §2.10's composition route. Age matching is load-bearing: the 
 0.25 y and 1.75-2.25 y, so a contrast against its mean reads chronological age rather than
 treatment.
 
-### 2.23 Independent verification
+### 2.24 Independent verification
 
 Random-effects fusion, Welch degrees of freedom, Holm and Benjamini–Hochberg adjustment, OLS with
 classical and HC3 covariance, the Kalman filter and RTS smoother, and the stratified log-rank test

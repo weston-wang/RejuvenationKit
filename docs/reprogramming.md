@@ -1075,6 +1075,65 @@ usually scaled.
 
 `examples/transient_reprogramming_verdict.py` produces this table from GEO.
 
+## In vivo OSK: a grid of brackets instead of a refusal
+
+Earlier this page reports that no in vivo estimate is published from GSE190665, because six
+tissue clocks fail the resolution check. That is the right default and the wrong final
+answer. Resolution is what licenses reading a contrast *in years*; it is not needed to ask
+whether a contrast differs from zero, and where the slope is too small to divide out the
+observed and over-corrected estimates bracket the truth.
+
+The mouse series is also the one place where the donor constraint that blocks the human
+corpus is not binding — it carries many animals per tissue. And it has a comparator worth
+more than the one used before: **WT Treated (+Dox)** are wild-type animals given
+doxycycline, so they receive the drug and express no transgene. That is the in vivo analogue
+of a failed-to-reprogram arm. Both protocol-matched comparators are now carried:
+
+| Comparator | Isolates |
+| --- | --- |
+| 4F Control — transgene, never dosed | the drug plus induction |
+| WT Treated (+Dox) — dosed, no transgene | induction, given the drug |
+
+Twelve cells, ranked by raw p, with Holm and Benjamini–Hochberg across the grid:
+
+| Tissue | Comparator | Treated | Control | Observed | p | Holm | BH | Slope | Bracket |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Skin | transgene, no dox | 10 | 7 | −0.356 y | 0.021 | 0.247 | 0.247 | 0.278 | −1.28 to −0.36 |
+| Muscle | transgene, no dox | 11 | 5 | −0.237 y | 0.045 | 0.500 | 0.273 | 0.737 | −0.32 to −0.24 |
+| Liver | transgene, no dox | 11 | 5 | −0.160 y | 0.180 | 1.000 | 0.475 | **−0.766** | — |
+| Lung | dox, no transgene | 6 | 2 | −0.123 y | 0.208 | 1.000 | 0.475 | 0.678 | −0.18 to −0.12 |
+| Lung | transgene, no dox | 10 | 6 | −0.141 y | 0.235 | 1.000 | 0.475 | 0.678 | −0.21 to −0.14 |
+| Muscle | dox, no transgene | 6 | 2 | −0.236 y | 0.237 | 1.000 | 0.475 | 0.737 | −0.32 to −0.24 |
+| Spleen | transgene, no dox | 8 | 2 | −0.149 y | 0.288 | 1.000 | 0.494 | **−0.499** | — |
+| Kidney | transgene, no dox | 11 | 6 | −0.071 y | 0.427 | 1.000 | 0.571 | 0.206 | −0.35 to −0.07 |
+| Skin | dox, no transgene | 5 | 2 | −0.185 y | 0.428 | 1.000 | 0.571 | 0.278 | −0.67 to −0.19 |
+| Liver | dox, no transgene | 6 | 2 | **+0.083 y** | 0.538 | 1.000 | 0.645 | **−0.766** | — |
+| Kidney | dox, no transgene | 6 | 2 | −0.081 y | 0.644 | 1.000 | 0.703 | 0.206 | −0.39 to −0.08 |
+| Spleen | dox, no transgene | 4 | 2 | −0.051 y | 0.830 | 1.000 | 0.830 | **−0.499** | — |
+
+**Nothing survives either correction.** Zero of twelve at 0.05. Only two of the twelve clocks
+resolve their window.
+
+**A third of the grid is uninterpretable at any sample size.** Liver and Spleen clocks have
+*negative* slope against age — they run backwards — so no contrast read through them means
+anything, and the bracket correctly refuses rather than returning a number. That is four
+cells gone before power is even discussed, and it is not a finding about reprogramming.
+
+**What the per-cell tests miss.** Every point estimate but one is negative. Against the
+transgene-matched comparator all six tissues are negative (sign test p = 0.031; p = 0.125
+restricted to the four forward-running clocks). Tissues share animals and the two comparators
+share the treated arm, so these are anti-conservative and belong in the "pattern, not result"
+column — but a reader deserves to see them rather than twelve independent nulls.
+
+**The binding constraint is identifiable:** the dox-matched arm has two animals per tissue.
+The transgene-matched comparator has five to seven, and that is where both of the smallest
+p-values sit. Unlike the human corpus, this is a fixable constraint — it wants more
+WT+Dox animals, not a better clock.
+
+The honest summary: effects of hundredths to a third of a year against a two-year lifespan,
+consistently negative in direction, none established, and a third of the readout resting on
+clocks that run backwards. `examples/in_vivo_osk_grid.py` reproduces the table.
+
 ## The clock that predicts age best is not the clock that measures interventions best
 
 The section above concludes that per-array clock precision is the lever. That invites the
