@@ -1179,6 +1179,60 @@ This is the failure mode the whole package exists to catch, and it caught me. No
 grid above *does* age-match within 0.25 years, which is why its numbers differ from the raw
 ones here; the matching was doing essential work.
 
+## The corrected pooled estimate
+
+This package reported a pooled retained effect of **−3.11 years** across thirteen donors and
+said every time that it was conditional on the comparator: all thirteen used an *untreated*
+control arm, which omits the delivery protocol's cost. That caveat was unquantified, so the
+estimate carried a range rather than a correction.
+
+[The burden is now measured](#the-protocol-burden-measured-properly) at **−3.16 years**.
+Applying it, propagating both uncertainties rather than treating the correction as known:
+
+| | Estimate | 95% interval | p | n |
+| --- | ---: | --- | ---: | ---: |
+| Pooled retained | −3.11 y | (−4.91, −1.32) | 0.0026 | 13 donors |
+| Measured burden | −3.16 y | (SE 1.60) | 0.19 | 3 donors |
+| **Corrected** | **+0.05 y** | **(−5.53, +5.63)** | **0.979** | — |
+
+**The entire published transient effect is accounted for by the protocol burden, with no
+residual.** That does not demonstrate the effect is zero — the interval is far too wide to
+demonstrate anything — but it inverts where the burden of proof sits. The apparent
+rejuvenation is fully consistent with being the delivery protocol rather than the
+reprogramming.
+
+### Where the uncertainty lives, and what to buy
+
+- the pooled effect contributes SE 0.82 — **21%** of the variance
+- the burden contributes SE 1.60 — **79%**
+
+The quantity being subtracted is measured **twice as badly** as the quantity it is subtracted
+from. A lab settling this should not add treated donors; it should add failed-to-reprogram
+comparator donors, which is the cheaper arm.
+
+| Comparator donors | Corrected to within | Smallest detectable effect |
+| ---: | ---: | ---: |
+| **3 (today)** | ±5.58 y | 7.10 y |
+| 6 | ±3.10 y | 4.28 y |
+| **10** | **±2.51 y** | **3.52 y** |
+| 20 | ±2.13 y | 2.99 y |
+| 40 | ±1.95 y | 2.74 y |
+| 80 | ±1.87 y | 2.61 y |
+
+Returns flatten past about twenty, where the pooled effect's own SE of 0.82 starts to
+dominate and the treated arm becomes the constraint instead.
+
+!!! important "Why this has never been settled"
+
+    The published transient effect of roughly three years sits **exactly at the detection
+    boundary for ten comparator donors**. Every study to date has had three comparator donors
+    or none at all, and three cannot distinguish a three-year effect from nothing.
+
+    This is the single most actionable number in the package: ten failed-to-reprogram donors
+    decides a question the field has left open for five years.
+
+`examples/corrected_pooled_estimate.py` reproduces it.
+
 ## The protocol burden, measured properly
 
 Every conditional statement here about transient reprogramming turns on one number: how much

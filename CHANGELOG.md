@@ -25,6 +25,27 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **The pooled transient estimate corrected, and it comes out at zero.** This package
+  reported a pooled retained effect of -3.11 y across thirteen donors, always conditional on
+  the comparator: all thirteen used an UNTREATED control arm omitting the delivery protocol's
+  cost. With that cost now measured at -3.16 y, applying it and propagating both uncertainties
+  rather than treating the correction as known gives a corrected estimate of +0.05 y
+  (-5.53, +5.63), p = 0.979.
+  THE ENTIRE PUBLISHED TRANSIENT EFFECT IS ACCOUNTED FOR BY THE PROTOCOL BURDEN, WITH NO
+  RESIDUAL. That does not demonstrate the effect is zero, since the interval is far too wide
+  to demonstrate anything, but it inverts where the burden of proof sits: the apparent
+  rejuvenation is fully consistent with being the delivery protocol rather than the
+  reprogramming.
+  Where the uncertainty lives is the actionable part. The pooled effect contributes SE 0.82,
+  21% of the variance; the burden contributes SE 1.60, 79%. The quantity being subtracted is
+  measured twice as badly as the quantity it is subtracted from, so a lab should add
+  failed-to-reprogram comparator donors rather than treated ones. Ten comparator donors pin
+  the corrected effect to +/-2.51 y and detect an effect of 3.52 y or larger; twenty give
+  +/-2.13 y and 2.99 y; returns flatten past twenty as the treated arm becomes the constraint.
+  The published transient effect of roughly three years sits EXACTLY at the detection boundary
+  for ten comparator donors, which is why it has never been settled: every study to date has
+  had three comparator donors or none, and three cannot tell a three-year effect from nothing.
+  Ten failed-to-reprogram donors decides it.
 - **The protocol burden measured on 54 arrays instead of 13.** Every conditional statement
   here about transient reprogramming turns on how much of the apparent effect is the delivery
   protocol. It was measured once, on 13 arrays, as a point estimate of -3.35 y with no
