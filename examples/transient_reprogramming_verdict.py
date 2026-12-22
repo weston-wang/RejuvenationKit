@@ -36,6 +36,7 @@ from rejuvenatekit.reprogramming import (
     confounder_sensitivity,
     decompose_contrast,
     dedifferentiation_axis,
+    dose_response,
     identity_subspace,
 )
 
@@ -310,4 +311,74 @@ print(
     "\nand cells that went through the protocol and failed to reprogram carry a third of the"
     "\neffect, so the untreated control is the wrong comparator. A handful more donors would"
     "\nsettle the first question; separating reprogrammed from failed needs more than that."
+)
+
+
+# The question the mean comparison cannot answer: reprogramming, or the protocol?
+# Induction duration separates them, because the protocol's burden is roughly constant
+# across durations while reprogramming accumulates. Donor is absorbed, so the slope comes
+# from within-donor variation across durations rather than from three donor means.
+kept, durations_by_unit, donors_by_unit, arms_by_unit = [], {}, {}, {}
+for (donor, arm, duration, experiment), column in sorted(catalogue.items()):
+    if arm == "negative_control":
+        continue
+    control_key = (donor, "negative_control", duration, experiment)
+    if control_key not in catalogue:
+        continue
+    unit = f"{donor}_{duration}_{experiment}_{arm}"
+    kept.append(
+        decompose_contrast(
+            clock,
+            axis,
+            control=transient[catalogue[control_key]],
+            treated=transient[column],
+            label=unit,
+            unit=unit,
+        )
+    )
+    durations_by_unit[unit] = float(str(duration).replace("days", ""))
+    donors_by_unit[unit] = donor
+    arms_by_unit[unit] = "reprogrammed" if arm == "transiently_reprogrammed" else "failed"
+
+response = dose_response(
+    kept,
+    durations=durations_by_unit,
+    donors=donors_by_unit,
+    arms=arms_by_unit,
+    treated_arm="reprogrammed",
+    name="retained years against induction duration",
+)
+print("\nreprogramming or the protocol? the dose-response test")
+print(
+    f"  {response.contrasts} contrasts, donor absorbed, "
+    f"{response.residual_degrees_of_freedom} residual degrees of freedom, "
+    f"residual SD {response.residual_sd:.2f} y"
+)
+print(
+    f"  reprogrammed arm: {response.treated_slope:+.3f} y per day "
+    f"(SE {response.treated_slope_standard_error:.3f}, "
+    f"p = {response.treated_slope_p_value:.3f})"
+)
+print(
+    f"  failed arm:       {response.comparator_slope:+.3f} y per day "
+    f"(SE {response.comparator_slope_standard_error:.3f})"
+)
+print(
+    f"  interaction:      {response.interaction:+.3f} y per day "
+    f"(p = {response.interaction_p_value:.3f}); "
+    f"offset {response.offset:+.2f} y"
+)
+print(f"  shows a dose-response: {response.shows_a_dose_response}")
+spread_days = sorted(set(durations_by_unit.values()))
+for target in (1.0, 0.5):
+    needed = response.samples_per_cell(target, durations=spread_days)
+    print(
+        f"  to resolve {target:.1f} y per day at this residual spread: "
+        f"{needed} samples per donor per duration ({needed * len(spread_days)} per donor)"
+    )
+print(
+    "\nThe slope is not resolved in either arm and the interaction is not resolved either,"
+    "\nso this series cannot attribute the effect to reprogramming rather than to the"
+    "\nprotocol by any analysis, not merely by an under-powered one. The design question a"
+    "\nnull answer raises is answered above: it was never capable of seeing a dose-response."
 )

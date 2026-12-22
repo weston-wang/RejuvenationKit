@@ -965,6 +965,64 @@ Gill used three donors. Two more would have carried the first question, which is
 and specific recommendation. The second question is the harder one, and it is the one that
 decides whether the mechanism is reprogramming or the protocol — nobody has run it.
 
+### Reprogramming, or the protocol? The test nobody runs
+
+Comparing the reprogrammed mean against the failed mean throws the design away, and it
+cannot separate the intervention from its delivery: transfection, selection and culture
+stress land in the treated arm too. Induction **duration** can separate them, because the
+protocol's burden is roughly constant across durations while reprogramming accumulates. If
+the effect is reprogramming, retained years grow with duration where reprogramming
+succeeded and not where it failed — an arm-by-duration interaction. If it is the protocol,
+both arms carry the same flat offset.
+
+`dose_response` asks that question with donor absorbed as a fixed effect, so the slope comes
+from within-donor variation across durations rather than from three donor means:
+
+```python
+from rejuvenatekit.reprogramming import dose_response
+
+response = dose_response(
+    contrasts,
+    durations=days_by_unit,
+    donors=donor_by_unit,
+    arms=arm_by_unit,
+    treated_arm="reprogrammed",
+)
+response.treated_slope, response.interaction_p_value, response.shows_a_dose_response
+```
+
+On Gill's data, 34 contrasts and 28 residual degrees of freedom:
+
+| Term | Estimate | SE | p |
+| --- | ---: | ---: | ---: |
+| reprogrammed arm, per day | +1.353 y | 1.189 | 0.265 |
+| failed arm, per day | −0.578 y | 1.055 | — |
+| interaction | +1.931 y | 1.590 | 0.235 |
+| offset, reprogrammed vs failed | −6.28 y | 4.08 | 0.135 |
+
+**Nothing is resolved, and the slope in the reprogrammed arm points the wrong way.** So the
+effect cannot be attributed to reprogramming rather than to the protocol by *any* analysis
+of this series — not merely by an under-powered comparison of means. The flat-offset
+pattern, a shift with no gradient, is the signature of the delivery rather than the
+intervention; it is not evidence *for* that reading either, because nothing here is
+resolved.
+
+`samples_per_cell` then answers the design question a null result raises — was the
+experiment ever capable of seeing a dose-response?
+
+| Slope to resolve | Samples per donor per duration | Arrays per donor |
+| ---: | ---: | ---: |
+| 1.0 y/day | 38 | 152 |
+| 0.5 y/day | 148 | 592 |
+
+Gill ran two to four samples per duration across all three donors combined, so the answer
+is no, by a factor of about forty. **That reframes the bottleneck.** More donors will not
+deliver a dose-response; the residual spread of 11.18 y per single array is what makes it
+unreachable, and that spread is the clock's noise, not biology. The lever is a
+better-resolved clock — which is what `fit_clock` and `clock_resolution` are for — or
+technical replication to average it down, not a bigger cohort. A study that wants to
+establish mechanism rather than existence should spend its budget there.
+
 `examples/transient_reprogramming_verdict.py` produces this table from GEO.
 
 ## Usage

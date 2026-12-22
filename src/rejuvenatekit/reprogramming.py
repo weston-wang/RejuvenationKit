@@ -60,6 +60,7 @@ __all__ = [
     "ConfounderSensitivity",
     "ControlSubspaceFit",
     "DedifferentiationAxis",
+    "DoseResponse",
     "IdentitySubspace",
     "InductionWindow",
     "LinearClock",
@@ -82,6 +83,7 @@ __all__ = [
     "decompose_contrasts_held_out_controls",
     "dedifferentiation_axis",
     "donors_needed_for_retained_rejuvenation",
+    "dose_response",
     "identity_subspace",
     "recommend_induction_window",
     "retained_noise_budget",
@@ -1559,6 +1561,201 @@ class ConfounderSensitivity(BaseModel):
     def absorbed_by_the_subspace(self) -> bool:
         """Whether the subspace would hide most of this direction's effect."""
         return self.identity_share > 0.5
+
+
+class DoseResponse(BaseModel):
+    """Whether a retained effect grows with induction, and whether only where it worked.
+
+    A treated-against-control mean difference cannot tell reprogramming apart from the
+    protocol that delivers it -- transfection, selection, culture stress all land in the
+    treated arm too. Induction *duration* can, because the protocol's burden is roughly
+    constant across durations while reprogramming accumulates. If the effect is
+    reprogramming, retained years grow with duration where reprogramming succeeded and not
+    where it failed, which is an arm-by-duration interaction.
+
+    Donor enters as a fixed effect, so the slope is estimated from within-donor variation
+    across durations rather than from a handful of donor means. That is both better powered
+    and a different question: a dose-response holds within a donor.
+
+    ``interaction`` is the difference in slope between the arms, in units per unit of
+    duration. A flat slope in both arms with a non-zero offset is the signature of the
+    protocol rather than the intervention.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str
+    contrasts: int = Field(ge=4)
+    residual_degrees_of_freedom: int = Field(ge=1)
+    residual_sd: float = Field(gt=0.0)
+    treated_slope: float
+    treated_slope_standard_error: float = Field(gt=0.0)
+    treated_contrasts: int = Field(ge=2)
+    comparator_slope: float | None = None
+    comparator_slope_standard_error: float | None = None
+    comparator_contrasts: int | None = None
+    interaction: float | None = None
+    interaction_standard_error: float | None = None
+    offset: float | None = None
+    offset_standard_error: float | None = None
+
+    def _probability(self, estimate: float, error: float) -> float:
+        return float(2.0 * student_t.sf(abs(estimate / error), self.residual_degrees_of_freedom))
+
+    @property
+    def treated_slope_p_value(self) -> float:
+        """Two-sided p-value for the treated arm's slope being zero."""
+        return self._probability(self.treated_slope, self.treated_slope_standard_error)
+
+    @property
+    def interaction_p_value(self) -> float | None:
+        """Two-sided p-value for the two arms sharing one slope."""
+        if self.interaction is None or self.interaction_standard_error is None:
+            return None
+        return self._probability(self.interaction, self.interaction_standard_error)
+
+    @property
+    def shows_a_dose_response(self) -> bool:
+        """Whether the treated slope is resolved and points the way the effect does."""
+        return (
+            self.treated_slope_p_value < 0.05
+            and abs(self.treated_slope) > self.treated_slope_standard_error
+        )
+
+    def samples_per_cell(
+        self, slope: float, *, durations: Sequence[float], power: float = 0.8, alpha: float = 0.05
+    ) -> int:
+        """Return the samples per donor per duration needed to resolve ``slope``.
+
+        Uses this study's own residual spread, so it answers the design question a null
+        result raises: was the experiment capable of seeing a dose-response at all?
+        """
+        if slope == 0.0:
+            raise ValueError("a slope of zero cannot be detected")
+        values = np.asarray(durations, dtype=np.float64)
+        if values.size < 3:
+            raise ValueError("a dose-response needs at least three durations")
+        spread = float(((values - values.mean()) ** 2).sum())
+        if spread <= 0.0:
+            raise ValueError("the durations must not all be equal")
+        for count in range(1, 10001):
+            error = self.residual_sd / np.sqrt(count * spread)
+            degrees = count * values.size - values.size
+            if degrees < 1:
+                continue
+            critical = float(student_t.ppf(1.0 - alpha / 2.0, degrees))
+            noncentrality = abs(slope) / error
+            attained = float(
+                1.0
+                - nct.cdf(critical, degrees, noncentrality)
+                + nct.cdf(-critical, degrees, noncentrality)
+            )
+            if attained >= power:
+                return count
+        raise ValueError("no practical sample size reaches that power")
+
+
+def dose_response(
+    contrasts: Sequence[ReprogrammingContrast] | Sequence[SubspaceContrast],
+    *,
+    durations: Mapping[str, float],
+    donors: Mapping[str, str],
+    arms: Mapping[str, str] | None = None,
+    treated_arm: str = "treated",
+    name: str = "dose-response",
+) -> DoseResponse:
+    """Regress retained years on induction duration, within donor, by arm.
+
+    ``durations``, ``donors`` and ``arms`` map each contrast's ``unit`` to its induction
+    duration, its donor, and which arm it belongs to. With ``arms`` omitted every contrast
+    is treated as the treated arm and only its slope is returned.
+
+    The comparator arm should be samples that received the same protocol without the
+    intervention taking hold -- cells that failed to reprogram, vector-only controls -- not
+    untreated cells, which differ by the protocol as well as by the intervention.
+    """
+    if len(contrasts) < 4:
+        raise ValueError("a dose-response needs at least four contrasts")
+    units = [contrast.unit for contrast in contrasts]
+    missing = sorted({unit for unit in units if unit not in durations or unit not in donors})
+    if missing:
+        raise ValueError(f"no duration or donor for {missing[:3]}")
+    labels = [arms.get(unit, treated_arm) if arms else treated_arm for unit in units]
+    if treated_arm not in labels:
+        raise ValueError(f"no contrast belongs to the treated arm {treated_arm!r}")
+    values = np.array([float(contrast.retained_years) for contrast in contrasts])
+    day = np.array([float(durations[unit]) for unit in units])
+    if float(((day - day.mean()) ** 2).sum()) <= 0.0:
+        raise ValueError("the induction durations must not all be equal")
+    centred = day - day.mean()
+    treated = np.array([1.0 if label == treated_arm else 0.0 for label in labels], dtype=np.float64)
+    blocks: list[npt.NDArray[np.float64]] = [np.ones(len(values), dtype=np.float64)]
+    names = ["intercept"]
+    for donor in sorted({donors[unit] for unit in units})[1:]:
+        blocks.append(
+            np.array([1.0 if donors[unit] == donor else 0.0 for unit in units], dtype=np.float64)
+        )
+        names.append(f"donor[{donor}]")
+    two_arms = bool(arms) and len(set(labels)) > 1
+    blocks.append(centred)
+    names.append("duration")
+    if two_arms:
+        blocks += [treated, centred * treated]
+        names += ["treated", "duration x treated"]
+    matrix = np.column_stack(blocks)
+    coefficients, _, rank, _ = np.linalg.lstsq(matrix, values, rcond=None)
+    degrees = len(values) - rank
+    if degrees < 1:
+        raise ValueError("too few contrasts for the donors and arms given")
+    residual = values - matrix @ coefficients
+    variance = float((residual**2).sum()) / degrees
+    if variance <= 0.0:
+        raise ValueError("the contrasts are fitted exactly: nothing is left to test against")
+    covariance = variance * np.linalg.pinv(matrix.T @ matrix)
+
+    def term(label: str) -> tuple[float, float]:
+        index = names.index(label)
+        return float(coefficients[index]), float(np.sqrt(covariance[index, index]))
+
+    duration_estimate, duration_error = term("duration")
+    if two_arms:
+        interaction, interaction_error = term("duration x treated")
+        offset, offset_error = term("treated")
+        treated_slope = duration_estimate + interaction
+        # Variance of a sum of two coefficients, covariance included.
+        first, second = names.index("duration"), names.index("duration x treated")
+        treated_error = float(
+            np.sqrt(
+                covariance[first, first]
+                + covariance[second, second]
+                + 2.0 * covariance[first, second]
+            )
+        )
+        return DoseResponse(
+            name=name,
+            contrasts=len(values),
+            residual_degrees_of_freedom=degrees,
+            residual_sd=float(np.sqrt(variance)),
+            treated_slope=treated_slope,
+            treated_slope_standard_error=treated_error,
+            treated_contrasts=int(treated.sum()),
+            comparator_slope=duration_estimate,
+            comparator_slope_standard_error=duration_error,
+            comparator_contrasts=int(len(values) - treated.sum()),
+            interaction=interaction,
+            interaction_standard_error=interaction_error,
+            offset=offset,
+            offset_standard_error=offset_error,
+        )
+    return DoseResponse(
+        name=name,
+        contrasts=len(values),
+        residual_degrees_of_freedom=degrees,
+        residual_sd=float(np.sqrt(variance)),
+        treated_slope=duration_estimate,
+        treated_slope_standard_error=duration_error,
+        treated_contrasts=len(values),
+    )
 
 
 def confounder_sensitivity(

@@ -1640,3 +1640,112 @@ def test_confounder_sensitivity_passes_an_orthogonal_direction_straight_through(
         )
     with pytest.raises(ValueError, match="shares must sum to one"):
         sensitivity.model_copy(update={"identity_share": 0.4}).validate_shares()
+
+
+def dose_contrasts(
+    slope: float, *, offset: float = 0.0, comparator_slope: float = 0.0, seed: int = 404
+) -> tuple[list[object], dict[str, float], dict[str, str], dict[str, str]]:
+    """Contrasts whose retained years follow a known slope per day of induction."""
+    from rejuvenatekit.reprogramming import ReprogrammingContrast
+
+    random = np.random.default_rng(seed)
+    contrasts, durations, donors, arms = [], {}, {}, {}
+    for donor_index, donor in enumerate(("D1", "D2", "D3")):
+        for day in (10.0, 13.0, 15.0, 17.0):
+            for arm, arm_slope in (("treated", slope), ("failed", comparator_slope)):
+                for replicate in range(2):
+                    unit = f"{donor}_{day:.0f}_{arm}_{replicate}"
+                    retained = (
+                        arm_slope * (day - 13.75)
+                        + (offset if arm == "treated" else 0.0)
+                        + 2.0 * donor_index
+                        + random.normal(0, 0.4)
+                    )
+                    contrasts.append(
+                        ReprogrammingContrast(
+                            label=unit,
+                            unit=unit,
+                            control_age=50.0,
+                            treated_age=50.0 + retained,
+                            total_years=retained,
+                            axis_progress=0.0,
+                            dedifferentiation_years=0.0,
+                            retained_years=retained,
+                            shared_cpgs=100,
+                        )
+                    )
+                    durations[unit] = day
+                    donors[unit] = donor
+                    arms[unit] = arm
+    return contrasts, durations, donors, arms
+
+
+def test_dose_response_recovers_a_planted_slope_within_donors() -> None:
+    """Donor offsets must not leak into the slope, and the interaction must be found."""
+    from rejuvenatekit.reprogramming import dose_response
+
+    contrasts, durations, donors, arms = dose_contrasts(-1.2, offset=-5.0)
+    result = dose_response(contrasts, durations=durations, donors=donors, arms=arms, name="planted")
+    assert result.contrasts == 48
+    assert result.treated_slope == pytest.approx(-1.2, abs=0.15)
+    assert result.comparator_slope == pytest.approx(0.0, abs=0.15)
+    assert result.interaction == pytest.approx(-1.2, abs=0.2)
+    assert result.offset == pytest.approx(-5.0, abs=0.3)
+    assert result.shows_a_dose_response
+    assert result.treated_slope_p_value < 0.001
+    interaction_p = result.interaction_p_value
+    assert interaction_p is not None and interaction_p < 0.001
+
+
+def test_dose_response_reports_a_protocol_offset_as_no_dose_response() -> None:
+    """A flat shift in both arms is the protocol, not the intervention, and must read so."""
+    from rejuvenatekit.reprogramming import dose_response
+
+    # Both arms carry the same offset and neither has a slope: the signature of a burden
+    # the protocol imposes regardless of whether the intervention took hold.
+    contrasts, durations, donors, arms = dose_contrasts(0.0, offset=-6.0, seed=77)
+    result = dose_response(contrasts, durations=durations, donors=donors, arms=arms)
+    assert not result.shows_a_dose_response
+    assert result.treated_slope == pytest.approx(0.0, abs=0.2)
+    assert result.offset == pytest.approx(-6.0, abs=0.3)
+
+    # The design question a null answer raises: could it have seen a real slope?
+    days = [10.0, 13.0, 15.0, 17.0]
+    needed = result.samples_per_cell(1.0, durations=days)
+    assert needed >= 1
+    # A study with twenty times the residual spread needs more samples for the same slope;
+    # the requirement grows with the square of the spread, so this is a wide margin.
+    noisier = result.model_copy(update={"residual_sd": result.residual_sd * 20.0})
+    assert noisier.samples_per_cell(1.0, durations=days) > needed
+    # A slope ten times larger is cheaper to resolve than one ten times smaller.
+    assert noisier.samples_per_cell(10.0, durations=days) < noisier.samples_per_cell(
+        0.1, durations=days
+    )
+    # Spreading the durations wider resolves the same slope with fewer samples.
+    assert noisier.samples_per_cell(1.0, durations=[5.0, 13.0, 21.0]) < noisier.samples_per_cell(
+        1.0, durations=[12.0, 13.0, 14.0]
+    )
+
+
+def test_dose_response_guards_its_inputs() -> None:
+    from rejuvenatekit.reprogramming import dose_response
+
+    contrasts, durations, donors, arms = dose_contrasts(-1.0)
+    with pytest.raises(ValueError, match="at least four contrasts"):
+        dose_response(contrasts[:3], durations=durations, donors=donors, arms=arms)
+    with pytest.raises(ValueError, match="no duration or donor"):
+        dose_response(contrasts, durations={}, donors=donors, arms=arms)
+    flat = dict.fromkeys(durations, 12.0)
+    with pytest.raises(ValueError, match="must not all be equal"):
+        dose_response(contrasts, durations=flat, donors=donors, arms=arms)
+    with pytest.raises(ValueError, match="no contrast belongs"):
+        dose_response(
+            contrasts, durations=durations, donors=donors, arms=arms, treated_arm="absent"
+        )
+    single = dose_response(contrasts, durations=durations, donors=donors)
+    assert single.comparator_slope is None
+    assert single.interaction_p_value is None
+    with pytest.raises(ValueError, match="slope of zero"):
+        single.samples_per_cell(0.0, durations=[10.0, 13.0, 15.0])
+    with pytest.raises(ValueError, match="at least three durations"):
+        single.samples_per_cell(1.0, durations=[10.0, 13.0])

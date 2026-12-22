@@ -17,6 +17,27 @@ Keep a Changelog format.
   on the scale of years or attenuated towards zero by a named factor. A programme no longer
   has to assemble five functions correctly to get the checks that decide whether its result
   means anything.
+- **`dose_response`: separating an intervention from its delivery.** A treated-against-
+  control mean difference cannot tell reprogramming from the protocol that delivers it --
+  transfection, selection and culture stress are in the treated arm too. Induction duration
+  can, because the protocol's burden is roughly constant across durations while
+  reprogramming accumulates: the effect belongs to reprogramming if retained years grow with
+  duration where it succeeded and not where it failed. `dose_response` fits that with donor
+  as a fixed effect, so the slope comes from within-donor variation rather than from a few
+  donor means, and reports the arm-by-duration interaction. A flat offset in both arms with
+  no gradient is the signature of the delivery.
+  Run on Gill's data (34 contrasts, 28 residual df) nothing is resolved and the reprogrammed
+  arm's slope points the wrong way: +1.353 y/day (SE 1.189), failed arm -0.578 (SE 1.055),
+  interaction +1.931 (p = 0.235), offset -6.28 y (p = 0.135). The effect cannot be
+  attributed to reprogramming rather than the protocol by any analysis of that series, not
+  just by an under-powered one.
+  `DoseResponse.samples_per_cell` then answers whether the experiment could ever have seen
+  one: at the fitted residual spread of 11.18 y per array it would take 38 samples per donor
+  per duration (152 arrays per donor) to resolve 1 y/day, and 148 to resolve 0.5. Gill ran
+  two to four per duration across all three donors. That reframes the bottleneck -- more
+  donors do not buy a dose-response, and the residual spread that blocks it is clock noise
+  rather than biology, so the lever is a better-resolved clock or technical replication, not
+  a bigger cohort.
 - **A verdict on a real OSK result, and the experiment that would settle it.** Every other
   entry here builds or validates an instrument; `examples/transient_reprogramming_verdict.py`
   points all of them at Gill et al.'s transient reprogramming of human fibroblasts. The

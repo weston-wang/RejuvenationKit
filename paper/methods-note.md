@@ -461,7 +461,48 @@ reprogramming. Two replicate controls of one population differ with an SD of 5.5
 Gill used three donors; two more would have carried the first question. The second decides
 whether the mechanism is reprogramming or the protocol, and to our knowledge has not been run.
 
-### 2.19 In vivo partial reprogramming
+### 2.19 Separating the intervention from its delivery
+
+A treated-against-control mean difference cannot distinguish reprogramming from the protocol
+that delivers it, since transfection, selection and culture stress are present in the treated arm
+as well. Induction duration can, because the protocol's burden is approximately constant across
+durations while reprogramming accumulates. We therefore model retained years as
+
+\[
+  r_{ijk} = \mu + \delta_i + \beta (d_k - \bar d) + \gamma T_j + \lambda (d_k - \bar d) T_j
+  + \varepsilon_{ijk},
+\]
+
+with \(\delta_i\) a donor fixed effect, \(d_k\) the induction duration and \(T_j\) an indicator for
+the arm in which reprogramming took hold. The slope is then identified from within-donor variation
+across durations rather than from a handful of donor means, and \(\lambda\) is the quantity of
+interest: a non-zero interaction attributes the effect to reprogramming, while \(\gamma \neq 0\)
+with \(\lambda = 0\) is the signature of the delivery. ``dose_response`` fits it.
+
+**Table 11j. Gill transient arm: retained years against induction duration (34 contrasts, 28 df).**
+
+| Term | Estimate | SE | \(p\) |
+|---|---:|---:|---:|
+| slope, reprogrammed arm | \(+1.353\) y/day | 1.189 | 0.265 |
+| slope, failed arm | \(-0.578\) y/day | 1.055 | -- |
+| interaction \(\lambda\) | \(+1.931\) y/day | 1.590 | 0.235 |
+| offset \(\gamma\) | \(-6.28\) y | 4.08 | 0.135 |
+
+Nothing is resolved, and the point slope in the reprogrammed arm has the wrong sign. The effect
+therefore cannot be attributed to reprogramming rather than to the protocol by any analysis of
+this series, not only by an under-powered comparison of means.
+
+``DoseResponse.samples_per_cell`` inverts the same model to answer whether the experiment was ever
+capable of the test: at the fitted residual SD of 11.18 y per array, resolving a slope of 1 y/day
+at 80% power requires 38 samples per donor per duration, or 152 arrays per donor, and 0.5 y/day
+requires 592. Gill ran two to four samples per duration across all three donors.
+
+This reframes the bottleneck. Additional donors do not deliver a dose-response; the per-array
+residual spread does, and that spread is clock noise rather than biology (§2.15). The leverage is
+a better-resolved clock (§2.13) or technical replication, not a larger cohort -- a conclusion that
+follows from the measurement model rather than from the literature.
+
+### 2.20 In vivo partial reprogramming
 
 Browder et al. (2022) induced OSK in 4F mice for 1, 7 and 10 months (GEO GSE190665; 168
 mammalian-array profiles, six tissues, 95 untreated and 73 induced arrays). A clock was fitted per
@@ -471,7 +512,7 @@ subspace built by §2.10's composition route. Age matching is load-bearing: the 
 0.25 y and 1.75-2.25 y, so a contrast against its mean reads chronological age rather than
 treatment.
 
-### 2.20 Independent verification
+### 2.21 Independent verification
 
 Random-effects fusion, Welch degrees of freedom, Holm and Benjamini–Hochberg adjustment, OLS with
 classical and HC3 covariance, the Kalman filter and RTS smoother, and the stratified log-rank test
