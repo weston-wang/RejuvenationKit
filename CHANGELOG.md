@@ -17,6 +17,29 @@ Keep a Changelog format.
   on the scale of years or attenuated towards zero by a named factor. A programme no longer
   has to assemble five functions correctly to get the checks that decide whether its result
   means anything.
+- **What the published human corpus can establish, taken together.** Each other entry
+  analyses one arm; `examples/published_corpus_assessment.py` asks what the public data as a
+  whole supports when analysed as the rest of this package says it must be -- against
+  protocol-matched comparators, on axes rebuilt with the donor under test excluded, and
+  clustered on donor with t intervals. The continuous arm turns out to hold the corpus's
+  cleanest design: its SSEA4+ and CD13+ fractions come from the same donor, day and culture
+  and differ only in whether the cell entered the trajectory, so the protocol is identical
+  on both sides.
+  Continuous arm: -1.96 y, 95% CI (-4.36, +0.45), p = 0.081, 4 donors. Transient arm against
+  the failed-to-reprogram comparator: -5.13 y, 95% CI (-17.63, +7.37), p = 0.220, 3 donors.
+  Decomposing the same 13 treated arrays against both comparators puts -10.27 y against
+  untreated controls and -6.91 y against protocol-matched cells, a paired difference of
+  -3.35 y (95% CI -6.82 to +0.11): a third of the published effect is the protocol rather
+  than reprogramming.
+  Pooled, the point estimate is -2.30 y, and the choice of method decides the answer:
+  DerSimonian-Laird with normal quantiles gives (-4.23, -0.37) and resolves, while
+  Hartung-Knapp on 1 df gives (-14.80, +10.20) and does not. With two studies the latter is
+  defensible, so a conventional meta-analysis of this corpus reports an effect that is not
+  established. The example prints both.
+  Two statements survive: every estimate against a protocol-matched comparator is negative
+  and modest -- single-digit years, not the tens usually quoted -- and no published human
+  arm, alone or pooled, resolves one at donor level. The direction of the field's claim
+  survives correct analysis; its magnitude does not.
 - **`retained_variance_components`, and the replication trap it exposes.** The dose-response
   test above is blocked by an 11.18 y residual spread, and a spread only decides a budget
   once it is broken apart: a technical part shrinks as 1/sqrt(r) under replication, a

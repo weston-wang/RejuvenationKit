@@ -1075,6 +1075,57 @@ usually scaled.
 
 `examples/transient_reprogramming_verdict.py` produces this table from GEO.
 
+## What the published corpus can establish, taken together
+
+The preceding sections analyse one arm each. The question a funder or a reviewer asks is
+different: across the public human data, analysed as the sections above say it must be,
+what retained rejuvenation can be established at all? Three changes from the published
+analyses: comparators that received the same protocol, axes rebuilt with the donor under
+test excluded, and donor-level clustering with t intervals.
+
+The continuous arm turns out to carry the cleanest design in the corpus. Its SSEA4+ and
+CD13+ fractions come from the same donor, the same day and the same culture, differing only
+in whether the cell entered the reprogramming trajectory — so the protocol is identical on
+both sides of the contrast, which is exactly what an untreated control cannot offer.
+
+| Arm | Comparator | Donors | Estimate | 95% CI | p |
+| --- | --- | ---: | ---: | --- | ---: |
+| continuous | CD13+, same culture | 4 | −1.96 y | (−4.36, +0.45) | 0.081 |
+| transient | failed to reprogram, same run | 3 | −5.13 y | (−17.63, +7.37) | 0.220 |
+
+**The comparator is worth most of the published effect.** Decomposing the same 13 treated
+arrays twice: −10.27 y against untreated controls, −6.91 y against protocol-matched cells.
+The paired difference is −3.35 y (95% CI −6.82 to +0.11, p = 0.057 across arrays; −3.36 y,
+p = 0.125 clustered on donor). Because this is paired *within* the treated samples it is
+the best-powered quantity in the corpus, and it still does not quite resolve — but the point
+estimate says a third of the reported effect is the protocol, not reprogramming.
+
+**And a trap worth naming.** Pooling the two arms gives a point estimate of −2.30 y with
+Q = 1.11 on 1 df:
+
+| Method | 95% CI | Resolves? |
+| --- | --- | --- |
+| DerSimonian–Laird, normal quantiles | (−4.23, −0.37) | yes |
+| Hartung–Knapp, t on 1 df | (−14.80, +10.20) | no |
+
+With two studies the Hartung–Knapp correction is the defensible one. A conventional
+random-effects meta-analysis of this corpus reports a resolved effect that is not there,
+and I nearly published that interval before applying the correction.
+`examples/published_corpus_assessment.py` prints both for that reason.
+
+### The two statements the corpus supports
+
+1. Every point estimate taken against a protocol-matched comparator is negative and modest —
+   low single-digit to single-digit years, **not the tens of years usually quoted**. The
+   large figures come from comparing against untreated cells and from not clustering on
+   donor.
+2. **No published human arm, alone or pooled, resolves such an effect at donor level.**
+
+Those two together are the actionable result. They say the direction of the field's claim
+survives correct analysis while its magnitude does not, and they say the deciding experiment
+has not been run. The section above sizes it: ~200 arrays per donor at this clock's
+precision, or 52 at twice the precision.
+
 ## Usage
 
 ```python

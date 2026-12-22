@@ -531,7 +531,46 @@ seeking mechanism rather than existence the budget therefore belongs in a clock 
 window in hand (§2.13), not in additional donors, animals or wells -- a conclusion from the
 measurement model, and the opposite of how such experiments are usually scaled.
 
-### 2.20 In vivo partial reprogramming
+### 2.20 What the published human corpus establishes
+
+Sections 2.18 and 2.19 analyse one arm. We finally ask what the public human data supports
+taken together, analysed as the preceding sections require: against comparators that received
+the same protocol, on axes rebuilt with the donor under test excluded (§2.17), and clustered on
+donor with \(t\) intervals.
+
+The continuous arm holds the corpus's cleanest design. Its SSEA4\(^+\) and CD13\(^+\) fractions
+are sorted from the same donor, day and culture and differ only in whether the cell entered the
+reprogramming trajectory, so transduction, selection and culture stress are identical on both
+sides of the contrast -- the confound an untreated control cannot remove. Axis progress there
+averages 0.407, high enough that §2.17's artefact matters, so the axis excludes the donor.
+
+**Table 11l. Retained rejuvenation against protocol-matched comparators.**
+
+| Arm | Comparator | Donors | Estimate | 95% CI | \(p\) |
+|---|---|---:|---:|---|---:|
+| continuous | CD13\(^+\), same culture | 4 | −1.96 y | (−4.36, +0.45) | 0.081 |
+| transient | failed to reprogram, same run | 3 | −5.13 y | (−17.63, +7.37) | 0.220 |
+
+Decomposing the same 13 treated arrays against both comparators gives −10.27 y against untreated
+controls and −6.91 y against protocol-matched cells; the paired difference is −3.35 y (95% CI
+−6.82 to +0.11, \(p = 0.057\) across arrays; −3.36 y, \(p = 0.125\) clustered on donor). Being
+paired within the treated samples, this is the best-powered quantity in the corpus, and its point
+estimate assigns a third of the published effect to the protocol rather than to reprogramming.
+
+Pooling the two arms yields a point estimate of −2.30 y with \(Q = 1.11\) on 1 df. The method
+decides the conclusion: DerSimonian-Laird with normal quantiles gives (−4.23, −0.37) and excludes
+zero, while the Hartung-Knapp correction on 1 df gives (−14.80, +10.20) and does not. With two
+studies the latter is the defensible choice, so a conventional random-effects meta-analysis of
+this corpus would report an effect it cannot establish. We print both.
+
+Two statements survive. Every estimate taken against a protocol-matched comparator is negative
+and modest, in single-digit years rather than the tens commonly quoted; and no published human
+arm, alone or pooled, resolves such an effect at donor level. The direction of the field's claim
+survives correct analysis while its magnitude does not, and the deciding experiment -- sized in
+§2.19 at roughly 200 arrays per donor at this clock's precision, or 52 at twice that -- has not
+been run.
+
+### 2.21 In vivo partial reprogramming
 
 Browder et al. (2022) induced OSK in 4F mice for 1, 7 and 10 months (GEO GSE190665; 168
 mammalian-array profiles, six tissues, 95 untreated and 73 induced arrays). A clock was fitted per
@@ -541,7 +580,7 @@ subspace built by §2.10's composition route. Age matching is load-bearing: the 
 0.25 y and 1.75-2.25 y, so a contrast against its mean reads chronological age rather than
 treatment.
 
-### 2.21 Independent verification
+### 2.22 Independent verification
 
 Random-effects fusion, Welch degrees of freedom, Holm and Benjamini–Hochberg adjustment, OLS with
 classical and HC3 covariance, the Kalman filter and RTS smoother, and the stratified log-rank test
@@ -939,7 +978,7 @@ the one to report, and the gap between it and the in-sample estimate should be r
   - `rejuvenatekit.reprogramming` and `rejuvenatekit.datasets.reprogramming` (§2.10, §2.11, §2.12).
 - Reproduction: `paper/reproduce.py`;
   `examples/reprogramming_identity_adjusted.py` for §2.11, which streams both GEO matrices and
-  verifies their checksums; `examples/reprogramming_axis_transfer.py` for §2.12; and `examples/fitted_clock_resolution.py` for §2.13 and `examples/clock_calibration_error.py` for §2.15 and `examples/attenuation_correction.py` for §2.14; and `examples/age_shift_positive_control.py` for §2.16 and `examples/known_split_recovery.py` for §2.17 and `examples/transient_reprogramming_verdict.py` for §2.18, which stream their series from GEO and verify their checksums.
+  verifies their checksums; `examples/reprogramming_axis_transfer.py` for §2.12; and `examples/fitted_clock_resolution.py` for §2.13 and `examples/clock_calibration_error.py` for §2.15 and `examples/attenuation_correction.py` for §2.14; and `examples/age_shift_positive_control.py` for §2.16 and `examples/known_split_recovery.py` for §2.17, `examples/transient_reprogramming_verdict.py` for §§2.18-2.19 and `examples/published_corpus_assessment.py` for §2.20, which stream their series from GEO and verify their checksums.
 - Public data: GEO GSE165178 and GSE165179 (Gill et al. 2022) and GSE54848 (Ohnuki et al. 2014),
   each pinned by SHA-256 in the adapters.
 
