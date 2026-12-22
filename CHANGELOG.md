@@ -44,6 +44,24 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **A synthesis page, so the evidence is usable by someone who was not here.** The reprogramming
+  documentation had grown to 2,835 lines with this session's findings stacked newest-first, so a
+  reader met each correction before the thing it corrected, and nowhere stated what the four
+  datasets collectively show. `docs/osk-evidence.md` is that statement: the four systems and their
+  estimates side by side, the four ways to manufacture a positive result and the guard that
+  refuses each, what the methods contribute, what would settle the rest, and which script
+  reproduces which claim.
+  The headline it carries: four systems across two species, two factor sets, in vivo and in vitro,
+  and three estimators show no retained rejuvenation, with point estimates straddling zero and
+  most of them positive. The strongest single statement available is that seven months of
+  doxycycline in 4F mice produces no retained epigenetic rejuvenation detectable at the
+  tenth-of-lifespan scale.
+  It also states plainly what the evidence is NOT: not that reprogramming does nothing. Clock
+  readings do drop, and functional benefits reported elsewhere are not addressed at all. The claim
+  is narrow -- the methylation-clock component surviving identity correction is small or absent at
+  the resolutions these experiments reach.
+  The README gains a row for the circular-axis error and points its reprogramming row at the
+  synthesis.
 - **A circular age axis manufactures 81 per cent of a lifespan, and the guard that refuses it.**
   "Define an aging signature from young versus old, then show the treatment moves toward young" is
   among the commonest analyses in the rejuvenation literature, and it is CIRCULAR whenever the
