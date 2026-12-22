@@ -183,7 +183,9 @@ from rejuvenatekit.state import (
 )
 from rejuvenatekit.subspace import (
     IdentitySubspace,
+    RankAdjudication,
     SubspaceIdentifiability,
+    adjudicate_subspace_rank,
     identity_subspace,
     subspace_identifiability,
 )
@@ -362,6 +364,7 @@ __all__ = [
     "RandomEffectsInterval",
     "RandomizedInferenceProvenance",
     "RandomizedTreatmentEffectEvaluator",
+    "RankAdjudication",
     "RejuvenationWorkflowConfig",
     "RejuvenationWorkflowInputs",
     "RejuvenationWorkflowReport",
@@ -415,6 +418,7 @@ __all__ = [
     "WorkflowManifestArtifact",
     "WorkflowPhase",
     "WorkflowQCGate",
+    "adjudicate_subspace_rank",
     "age_acceleration",
     "assess_reprogramming_experiment",
     "balanced_factorial_allocation",

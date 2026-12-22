@@ -47,7 +47,9 @@ from rejuvenatekit.reprogramming import LinearClock
 
 __all__ = [
     "IdentitySubspace",
+    "RankAdjudication",
     "SubspaceIdentifiability",
+    "adjudicate_subspace_rank",
     "identity_subspace",
     "subspace_identifiability",
 ]
@@ -233,4 +235,128 @@ def subspace_identifiability(
         surviving_fraction=min(1.0, max(0.0, surviving)),
         component_cosines=cosines,
         minimum_surviving_fraction=minimum_surviving_fraction,
+    )
+
+
+class RankAdjudication(BaseModel):
+    """Which rank captures identity change without absorbing chronological age.
+
+    The rank of an identity subspace is not a free parameter, but nothing in a reprogramming
+    experiment alone constrains it: more directions always absorb more of the contrast, so
+    the retained component shrinks monotonically and every rank looks defensible.
+
+    An independent cohort of untreated people with known ages settles it. A subspace of
+    *identity* directions must leave chronological age alone, so projecting it out of such a
+    cohort should barely change how well the clock tracks age. The largest rank that still
+    preserves the age signal is the largest rank that is honestly identity.
+
+    ``rows`` records, per rank, the fraction of the age correlation that survives and the
+    fraction of trajectory variance captured. The surviving fraction is signed and floored at
+    zero: a rank that leaves the clock reading age *backwards* has not preserved the signal,
+    so it scores zero rather than the magnitude of its reversal. ``chosen`` is the largest
+    rank whose age retention stays at or above ``age_retention_floor``.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    subspace: str = Field(min_length=1)
+    cohort_samples: int = Field(ge=3)
+    baseline_correlation: float = Field(ge=-1, le=1)
+    age_retention_floor: float = Field(gt=0, le=1)
+    rows: tuple[tuple[int, float, float], ...]
+
+    @property
+    def chosen(self) -> int:
+        """The largest rank that preserves the age signal, or 1 if none does."""
+        passing = [rank for rank, retained, _ in self.rows if retained >= self.age_retention_floor]
+        return max(passing) if passing else 1
+
+    @property
+    def captured(self) -> float:
+        """The trajectory variance the chosen rank captures."""
+        for rank, _, variance in self.rows:
+            if rank == self.chosen:
+                return variance
+        return 0.0
+
+    def verdict(self) -> str:
+        """One sentence naming the rank and what it rests on."""
+        retained = next(value for rank, value, _ in self.rows if rank == self.chosen)
+        return (
+            f"{self.subspace}: rank {self.chosen} captures {self.captured:.1%} of the "
+            f"trajectory variance while preserving {retained:.1%} of the clock's correlation "
+            f"with chronological age across {self.cohort_samples} independent aged arrays "
+            f"(baseline r = {self.baseline_correlation:+.3f}). Higher ranks absorb the age "
+            f"signal itself and so are not identity."
+        )
+
+
+def adjudicate_subspace_rank(
+    profiles: pd.DataFrame,
+    *,
+    trajectories: Sequence[tuple[Sequence[str], Sequence[str]]],
+    cpgs: Sequence[str],
+    clock: LinearClock,
+    cohort: pd.DataFrame,
+    cohort_ages: Sequence[float],
+    ranks: Sequence[int] = (1, 2, 3, 4, 5),
+    age_retention_floor: float = 0.9,
+    name: str = "identity subspace",
+) -> RankAdjudication:
+    """Choose the subspace rank using an independent cohort of untreated aged people.
+
+    ``cohort`` is a beta matrix of untreated individuals whose ``cohort_ages`` are known, and
+    which took no part in estimating the trajectories. For each candidate rank the subspace is
+    projected out of that cohort and the clock's correlation with age is recomputed; a rank
+    that damages it is absorbing age rather than identity.
+
+    This is the step that turns a monotonically shrinking retained estimate into a single
+    defensible one, and it needs no treated samples beyond the cohort itself.
+    """
+    shared = [cpg for cpg in cpgs if cpg in profiles.index and cpg in cohort.index]
+    if len(shared) < 2:
+        raise ValueError("need at least two CpGs shared between the profiles and the cohort")
+    ages = np.asarray(cohort_ages, dtype=np.float64)
+    if len(ages) < 3:
+        raise ValueError("an adjudicating cohort needs at least three aged samples")
+    if cohort.shape[1] != len(ages):
+        raise ValueError("cohort_ages must give one age per cohort column")
+
+    coefficients = dict(clock.coefficients)
+    missing = [cpg for cpg in shared if cpg not in coefficients]
+    if missing:
+        shared = [cpg for cpg in shared if cpg in coefficients]
+        if len(shared) < 2:
+            raise ValueError("the clock covers fewer than two of the shared CpGs")
+    weights = np.array([coefficients[cpg] for cpg in shared], dtype=np.float64)
+    block = cohort.loc[shared].to_numpy(dtype=np.float64)
+
+    baseline = float(np.corrcoef(ages, block.T @ weights)[0, 1])
+    if baseline == 0.0:
+        raise ValueError("the clock has no correlation with age in this cohort to preserve")
+
+    rows: list[tuple[int, float, float]] = []
+    for rank in sorted(set(int(value) for value in ranks)):
+        if rank < 1 or rank > len(trajectories):
+            continue
+        subspace = identity_subspace(
+            profiles, trajectories=trajectories, cpgs=shared, rank=rank, name=f"{name} rank {rank}"
+        )
+        rows_for_clock = [subspace.cpgs.index(cpg) for cpg in shared]
+        basis, _ = np.linalg.qr(subspace.matrix()[rows_for_clock, :])
+        residual = block - basis @ (basis.T @ block)
+        correlation = float(np.corrcoef(ages, residual.T @ weights)[0, 1])
+        # Signed, floored at zero. Taking the magnitude would score a REVERSED age
+        # correlation as preservation, when a clock that has started reading age backwards
+        # has not preserved the signal at all -- it has done something worse than lose it.
+        retained = max(0.0, correlation / baseline)
+        rows.append((rank, retained, subspace.explained))
+    if not rows:
+        raise ValueError("no candidate rank is supportable by the trajectories supplied")
+    return RankAdjudication(
+        subspace=name,
+        cohort_samples=len(ages),
+        baseline_correlation=baseline,
+        age_retention_floor=age_retention_floor,
+        rows=tuple(rows),
     )

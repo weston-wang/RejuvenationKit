@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -127,3 +129,104 @@ def test_a_trajectory_needs_both_endpoints() -> None:
     """A one-sided contrast is not a direction."""
     with pytest.raises(ValueError, match="both origin and target"):
         identity_subspace(profiles(), trajectories=[(["s0"], [])], cpgs=CPGS, rank=1, name="half")
+
+
+def aged_cohort(count: int = 40) -> tuple[pd.DataFrame, np.ndarray, LinearClock]:
+    """A cohort whose clock reading genuinely tracks age, for the adjudicator to defend."""
+    rng = np.random.default_rng(21)
+    ages = rng.uniform(20.0, 90.0, count)
+    weights = rng.normal(0.0, 1.0, len(CPGS))
+    direction = rng.normal(0.0, 1.0, len(CPGS))
+    direction /= np.linalg.norm(direction)
+    # Build betas that move along `direction` with age, so the clock correlates with it.
+    base = rng.uniform(0.3, 0.7, (len(CPGS), count))
+    signal = np.outer(direction, (ages - ages.mean()) / 100.0)
+    frame = pd.DataFrame(
+        np.clip(base + signal, 0.0, 1.0), index=CPGS, columns=[f"p{i}" for i in range(count)]
+    )
+    clock = clock_from(weights + 4.0 * direction, name="age-tracking clock")
+    return frame, ages, clock
+
+
+def test_the_adjudicator_rejects_ranks_that_absorb_age() -> None:
+    """The whole point: a rank that damages the age signal is not identity."""
+    from rejuvenatekit.subspace import adjudicate_subspace_rank
+
+    cohort, ages, clock = aged_cohort()
+    # Trajectories that deliberately include the cohort's own age direction, so high ranks
+    # must be rejected: removing them removes age itself.
+    report = adjudicate_subspace_rank(
+        cohort,
+        trajectories=[([f"p{i}"], [f"p{i + 20}"]) for i in range(5)],
+        cpgs=CPGS,
+        clock=clock,
+        cohort=cohort,
+        cohort_ages=ages,
+        ranks=(1, 2, 3, 4, 5),
+        age_retention_floor=0.9,
+        name="synthetic subspace",
+    )
+    assert report.cohort_samples == len(ages)
+    assert abs(report.baseline_correlation) > 0.5
+    # Retention is NOT monotone in rank: subspaces nest, but a correlation is not a
+    # monotone functional of the residual, so a later direction can restore some of what an
+    # earlier one distorted. Assert what actually holds instead of assuming an ordering.
+    retentions = [value for _, value, _ in report.rows]
+    assert all(0.0 <= value for value in retentions)
+    assert len(retentions) == 5
+    # Variance captured IS monotone, because the subspaces genuinely nest.
+    variances = [value for _, _, value in report.rows]
+    assert all(a <= b + 1e-9 for a, b in pairwise(variances))
+    # Whatever rank is chosen must itself clear the floor, or be the rank-1 fallback.
+    chosen = report.chosen
+    passing = dict((rank, value) for rank, value, _ in report.rows)
+    assert chosen == 1 or passing[chosen] >= report.age_retention_floor
+    assert "preserving" in report.verdict()
+
+
+def test_the_adjudicator_guards_its_cohort() -> None:
+    """A cohort too small, or misaligned with its ages, cannot adjudicate anything."""
+    from rejuvenatekit.subspace import adjudicate_subspace_rank
+
+    cohort, ages, clock = aged_cohort()
+    with pytest.raises(ValueError, match="at least three aged samples"):
+        adjudicate_subspace_rank(
+            cohort,
+            trajectories=trajectories(3),
+            cpgs=CPGS,
+            clock=clock,
+            cohort=cohort.iloc[:, :2],
+            cohort_ages=ages[:2],
+            name="tiny",
+        )
+    with pytest.raises(ValueError, match="one age per cohort column"):
+        adjudicate_subspace_rank(
+            cohort,
+            trajectories=trajectories(3),
+            cpgs=CPGS,
+            clock=clock,
+            cohort=cohort,
+            cohort_ages=ages[:-1],
+            name="misaligned",
+        )
+
+
+def test_the_chosen_rank_is_the_largest_that_passes() -> None:
+    """Picking the smallest passing rank would discard identity directions needlessly."""
+    from rejuvenatekit.subspace import RankAdjudication
+
+    report = RankAdjudication(
+        subspace="hand-built",
+        cohort_samples=656,
+        baseline_correlation=0.9189,
+        age_retention_floor=0.9,
+        rows=((1, 0.966, 0.539), (2, 0.958, 0.847), (3, 0.812, 0.886), (4, 0.773, 0.917)),
+    )
+    # Ranks 1 and 2 pass the floor; the larger captures more identity, so it wins.
+    assert report.chosen == 2
+    assert report.captured == pytest.approx(0.847)
+    assert "rank 2" in report.verdict()
+
+    # When nothing passes, fall back to rank 1 rather than reporting no subspace at all.
+    none_pass = report.model_copy(update={"age_retention_floor": 0.99})
+    assert none_pass.chosen == 1

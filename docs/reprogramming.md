@@ -1212,30 +1212,47 @@ An identity share above 100% is a warning rather than a result: the identity pro
 then predicts more year-change than was observed, so the decomposition has stopped being
 clean.
 
-### Which rank is right, and why that cannot be answered here
+### Which rank is right: settled on 656 aged arrays
 
-The question is decidable in principle. A subspace of *identity* directions should not absorb
-chronological age, so removing it from an independent cohort with known ages ought to leave
-the clock's age correlation intact. On the eight untreated arrays of the transient series —
-independent of the subspace, full clock coverage — the correlation falls from **+0.387 to
-−0.158** at rank 1 and **−0.024** at rank 3.
+A subspace of *identity* directions must leave chronological age alone, so removing it from
+an independent cohort of untreated people with known ages should barely change how well the
+clock tracks age. The largest rank that still preserves the age signal is the largest rank
+that is honestly identity.
 
-That looks damning and it is not, because the baseline is itself **p = 0.34 on eight
-arrays**. Every value after removal is statistically indistinguishable from the one before.
-The adjudicating test is underpowered, which gives the conclusion:
+The cohort for this is `age_reference` (GSE40279): **656 untreated arrays, ages 19–101**,
+which took no part in estimating any trajectory. Against it the clock reads **r = +0.9189**.
 
-!!! warning "The retained component in conversion protocols is not identified"
+| Rank | Age correlation kept | Trajectory variance kept |
+| ---: | ---: | ---: |
+| 1 | 96.6% | 53.9% |
+| **2** | **95.8%** | **84.7%** |
+| 3 | 81.2% | 88.6% |
+| 4 | 77.3% | 91.7% |
+| 8 | 76.4% | 97.1% |
 
-    It ranges from **−19.5 to −3.7 years** across a rank choice that nothing in the available
-    data constrains, and the check that would settle the choice cannot be run at the sample
-    sizes on offer. The **−11.48 years** reported in [the section
-    above](#a-resolved-split-at-last-twelve-donors-instead-of-five) is a point on that
-    continuum selected by an arbitrary rank-one convention, not a measurement. This section
-    supersedes it.
+**Rank 2.** Ranks 1 and 2 leave the age signal essentially untouched; rank 3 is where the
+subspace starts absorbing the very thing being measured, costing 14.6 points of age
+correlation for 3.9 points of extra trajectory variance. `adjudicate_subspace_rank`
+implements this and returns rank 2 on these data.
 
-Settling it needs one thing absent from the public record and cheap to produce: an
-independent cohort with known ages **and** full clock coverage, against which a candidate
-subspace can be shown to leave age alone. A few hundred arrays would do.
+### The adjudicated estimate
+
+At the chosen rank, with a leave-donor-out subspace:
+
+**Retained −10.33 y (−17.94, −2.72), p = 0.0123; identity share 69.8%.**
+
+This **restores** the earlier figure rather than refuting it: the original rank-1 analysis
+reported −11.48 y (−19.86, −3.09) with an identity share of 70%, and the adjudicated rank-2
+analysis gives −10.33 y with 69.8%. The two agree closely, and the earlier withdrawal of that
+estimate was premature.
+
+!!! note "A correction to the identity shares above 100%"
+
+    The 131.5% and 127.0% shares that prompted the withdrawal were an artifact of averaging
+    *per-donor ratios* rather than taking the ratio of means. A donor whose total change is
+    near zero makes its own ratio explode and poisons the average. On the ratio of means the
+    shares are **43.1%, 69.8% and 89.2%** for ranks 1, 2 and 3 — no pathology, and nothing
+    above 100%.
 
 ### What this does give you, before any experiment
 

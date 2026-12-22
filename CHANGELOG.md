@@ -25,6 +25,29 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **The subspace rank adjudicated on 656 aged arrays, reinstating the estimate withdrawn
+  above.** The entry below withdrew the conversion-protocol retained estimate on the grounds
+  that the rank could not be adjudicated with available data, saying the cohort needed for it
+  was absent from the public record. That was wrong. GSE40279 is already pinned in this
+  package's registry as `age_reference`: 656 untreated human arrays, ages 19-101. The cached
+  copy here happened to be a 20,000-probe subset carrying 8 Horvath CpGs, so the clock could
+  not be read on it; fetching the clock's own CpGs gives 353 of them across all 656 arrays.
+  A subspace of IDENTITY directions must leave chronological age alone, so the largest rank
+  that preserves the age signal is the largest rank that is honestly identity. Against that
+  cohort the clock reads r = +0.9189, and after cancelling the subspace: rank 1 keeps 96.6% of
+  the age correlation for 53.9% of trajectory variance, rank 2 keeps 95.8% for 84.7%, rank 3
+  keeps only 81.2% for 88.6%. Rank 3 costs 14.6 points of age signal to buy 3.9 points of
+  variance, so it is absorbing the thing being measured.
+  RANK 2. `adjudicate_subspace_rank` implements the procedure and returns 2 on these data; its
+  age retention is signed and floored at zero, since a rank that leaves the clock reading age
+  BACKWARDS has not preserved the signal but done something worse than lose it.
+  At the adjudicated rank, leave-donor-out: retained -10.33 y (-17.94, -2.72) p = 0.0123,
+  identity share 69.8%. That RESTORES the earlier -11.48 y (-19.86, -3.09) with its 70% share
+  rather than refuting it, and the withdrawal below was premature.
+  The 131.5% and 127.0% identity shares that prompted that withdrawal were my own averaging
+  error: a mean of per-donor RATIOS rather than the ratio of means, which a donor whose total
+  change is near zero poisons. On the ratio of means the shares are 43.1%, 69.8% and 89.2% for
+  ranks 1 to 3. No pathology, and nothing above 100%.
 - **Identity change treated as an interference subspace, and a headline estimate withdrawn.**
   Everything in this package removed ONE dedifferentiation axis and called the remainder
   retained. That is rank-one interference cancellation, and the interference is not rank one.

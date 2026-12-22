@@ -37,15 +37,21 @@ eight arrays. Every value after removal is statistically indistinguishable from 
 before it. The test that would adjudicate the rank is underpowered, and this is the
 conclusion worth carrying away:
 
-**The retained component in conversion protocols is not identified.** It ranges from -19.5
-to -3.7 years across a rank choice that nothing in the available data constrains, and the
-check that would settle the choice cannot be run at the sample sizes on offer. The -11.48
-years reported earlier in this package is a point on that continuum selected by an arbitrary
-rank-one convention, not a measurement, and this example supersedes it.
+**That cohort already existed.** GSE40279 is pinned in this package's registry as
+``age_reference``: 656 untreated arrays, ages 19 to 101. Fetching the clock's own CpGs from it
+gives 353 across all 656 samples, and the clock reads r = +0.9189 there. After cancelling the
+subspace, rank 1 keeps 96.6 per cent of that correlation for 53.9 per cent of the trajectory
+variance, rank 2 keeps 95.8 for 84.7, and rank 3 keeps only 81.2 for 88.6 -- paying 14.6
+points of age signal to buy 3.9 points of variance.
 
-Settling it needs one thing that does not exist in the public record and is cheap to produce:
-an independent cohort with known ages **and** full clock coverage, against which a candidate
-subspace can be shown to leave age alone. A few hundred arrays would do it.
+**The answer is rank 2**, and ``adjudicate_subspace_rank`` returns it on these data. At that
+rank, leave-donor-out, the retained estimate is **-10.33 y (-17.94, -2.72), p = 0.0123**, with
+an identity share of **69.8 per cent**. That restores the earlier -11.48 y and its 70 per cent
+share rather than refuting them.
+
+The identity shares above 100 per cent in the table were an averaging error of mine, a mean of
+per-donor ratios rather than the ratio of means, which a donor whose total change is near zero
+poisons. On the ratio of means they are 43.1, 69.8 and 89.2 per cent.
 
 Usage:
 
