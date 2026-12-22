@@ -363,3 +363,101 @@ def assess_reprogramming_experiment(
         relevance=relevance,
         declared=tuple(declared),
     )
+
+
+class ArmBalance(BaseModel):
+    """Whether two arms are comparable on age before any clock is read.
+
+    An imbalance here produced a false positive in this package's own in vivo analysis: the 4F
+    treated animals averaged 1.94 years and started at 1.75, while controls averaged 1.54 and
+    reached down to 0.25. Read unmatched, that contrast gave +0.522 years at p = 0.072, which
+    would have been reported as reprogramming making animals age *faster*. Matched to both arms
+    at or above 1.75 years, the same data gave -0.039 years at p = 0.75. The whole apparent
+    effect was the age difference.
+
+    A clock reads age, so arms that differ in age differ in clock reading whatever the
+    treatment did. Matching is therefore not a refinement but a precondition.
+    """
+
+    name: str
+    treated_mean: float
+    control_mean: float
+    treated_floor: float
+    control_floor: float
+    unmatched_fraction: float = Field(ge=0.0, le=1.0)
+    tolerance: float = Field(gt=0.0)
+
+    @property
+    def gap(self) -> float:
+        """How far apart the arms sit in mean age."""
+        return abs(self.treated_mean - self.control_mean)
+
+    @property
+    def balanced(self) -> bool:
+        """True when the arms are close enough in age to be compared directly."""
+        return self.gap <= self.tolerance and self.unmatched_fraction <= 0.1
+
+    def verdict(self) -> str:
+        """Name the imbalance and what it would do to the estimate."""
+        if self.balanced:
+            return (
+                f"{self.name}: arms are age-matched (gap {self.gap:.2f}, "
+                f"{self.unmatched_fraction:.0%} of controls outside the treated range)."
+            )
+        return (
+            f"{self.name}: arms differ in age by {self.gap:.2f} (treated "
+            f"{self.treated_mean:.2f}, control {self.control_mean:.2f}) and "
+            f"{self.unmatched_fraction:.0%} of controls fall below the treated floor of "
+            f"{self.treated_floor:.2f}. A clock reads age, so this difference enters the "
+            f"estimate whatever the treatment did; restrict the comparator to the overlapping "
+            f"range before reading any clock."
+        )
+
+
+def check_arm_balance(
+    treated_ages: Sequence[float],
+    control_ages: Sequence[float],
+    *,
+    tolerance: float = 0.25,
+    name: str = "arm balance",
+) -> ArmBalance:
+    """Measure the age gap between two arms, and how much of the comparator has no match."""
+    if len(treated_ages) < 2 or len(control_ages) < 2:
+        raise ValueError("each arm needs at least two ages for a balance check")
+    treated = np.asarray(treated_ages, dtype=float)
+    control = np.asarray(control_ages, dtype=float)
+    if not (np.isfinite(treated).all() and np.isfinite(control).all()):
+        raise ValueError("ages must all be finite for a balance check")
+
+    floor = float(treated.min())
+    outside = float(np.mean(control < floor))
+    return ArmBalance(
+        name=name,
+        treated_mean=float(treated.mean()),
+        control_mean=float(control.mean()),
+        treated_floor=floor,
+        control_floor=float(control.min()),
+        unmatched_fraction=outside,
+        tolerance=tolerance,
+    )
+
+
+def assert_one_row_per_subject(
+    subjects: Sequence[str], *, measurements: int, name: str = "unit of analysis"
+) -> None:
+    """Refuse an analysis that counts measurements where it should count subjects.
+
+    The in vivo 4F experiment has 168 arrays from 30 animals, because each mouse contributes six
+    tissues. Pooling those as independent put the estimator's false-positive rate at 18.3 per
+    cent against a nominal 5, and halved a standard error this package went on to publish. Arrays
+    are not people, and they are not animals either.
+    """
+    distinct = len(set(subjects))
+    if measurements > distinct:
+        raise ValueError(
+            f"{name}: {measurements} measurements come from only {distinct} subjects, so they "
+            f"are not independent. Reduce to one value per subject before pooling; counting "
+            f"measurements as subjects inflates precision by roughly "
+            f"{(measurements / distinct) ** 0.5:.1f}x and raises the false-positive rate well "
+            f"above its nominal level."
+        )

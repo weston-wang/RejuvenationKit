@@ -1347,6 +1347,21 @@ And the case that matters most for anyone reaching for this first:
 The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
 restriction breaks orthonormality and an un-normalised basis would misreport the share.
 
+### The two in vivo mistakes are now guards
+
+Both errors corrected below are ones a lab running an in vivo OSK experiment would make, and
+neither was caught by the library — `assess_reprogramming_experiment` clustered donors for the
+in vitro layout and had nothing for tissues nested in animals, nor any check on age balance.
+
+`check_arm_balance` measures the age gap between arms and how much of the comparator has no
+match at all. On the 4F ages it reports a gap of 0.40 with 60% of controls below the treated
+floor of 1.75, and says why that matters: *a clock reads age, so this difference enters the
+estimate whatever the treatment did.* Matching is a precondition, not a refinement.
+
+`assert_one_row_per_subject` refuses an analysis that counts measurements where it should count
+subjects, and names the damage: 168 measurements from 30 subjects overstate precision by about
+2.4×. Arrays are not people, and they are not animals either.
+
 ### Arrays are not animals either
 
 This package was built around the rule that arrays are not people. The in vivo analysis broke

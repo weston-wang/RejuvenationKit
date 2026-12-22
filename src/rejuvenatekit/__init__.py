@@ -1,8 +1,11 @@
 """Uncertainty-aware analysis primitives for longitudinal rejuvenation studies."""
 
 from rejuvenatekit.assessment import (
+    ArmBalance,
     ReprogrammingAssessment,
+    assert_one_row_per_subject,
     assess_reprogramming_experiment,
+    check_arm_balance,
 )
 from rejuvenatekit.audit import (
     ChangeDetectionAuditPlan,
@@ -262,6 +265,7 @@ from rejuvenatekit.workflow import (
 __all__ = [
     "AgeAcceleration",
     "AggregationPolicy",
+    "ArmBalance",
     "ArmComparison",
     "ArmSurvival",
     "ArtifactIdentity",
@@ -432,9 +436,11 @@ __all__ = [
     "WorkflowQCGate",
     "adjudicate_subspace_rank",
     "age_acceleration",
+    "assert_one_row_per_subject",
     "assert_rank_was_adjudicated_for",
     "assess_reprogramming_experiment",
     "balanced_factorial_allocation",
+    "check_arm_balance",
     "clock_calibration_spread",
     "clock_gain",
     "clock_observations",

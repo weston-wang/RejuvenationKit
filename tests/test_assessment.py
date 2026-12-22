@@ -6,7 +6,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from rejuvenatekit.assessment import assess_reprogramming_experiment
+from rejuvenatekit.assessment import (
+    assert_one_row_per_subject,
+    assess_reprogramming_experiment,
+    check_arm_balance,
+)
 from rejuvenatekit.clock_fitting import ClockResolution
 from rejuvenatekit.reprogramming import LinearClock
 from rejuvenatekit.subspace import IdentitySubspace, identity_subspace
@@ -338,3 +342,45 @@ def test_a_relevant_subspace_is_carried_on_the_result() -> None:
     assert result.relevance is not None
     assert result.relevance.identity_share > 0.5
     assert result.relevance.relevant
+
+
+def test_an_age_gap_between_arms_is_reported() -> None:
+    """The 4F imbalance: treated start at 1.75, controls reach down to 0.25."""
+    treated = [1.75, 1.94, 2.10, 2.24, 1.80]
+    control = [0.25, 0.50, 1.54, 1.90, 2.20]
+    balance = check_arm_balance(treated, control, name="4F")
+    assert not balance.balanced
+    assert balance.treated_floor == pytest.approx(1.75)
+    assert balance.unmatched_fraction == pytest.approx(0.6)
+    message = balance.verdict()
+    assert "A clock reads age" in message
+    assert "overlapping" in message
+
+    # Restricting the comparator to the overlapping range fixes it.
+    matched = check_arm_balance(treated, [1.90, 2.20, 1.80, 2.05, 1.95], name="4F")
+    assert matched.balanced
+    assert "age-matched" in matched.verdict()
+
+
+def test_a_balance_check_needs_finite_ages_in_both_arms() -> None:
+    """Two ages per arm, all finite, or there is nothing to compare."""
+    with pytest.raises(ValueError, match="at least two ages"):
+        check_arm_balance([1.0], [1.0, 2.0])
+    with pytest.raises(ValueError, match="must all be finite"):
+        check_arm_balance([1.0, float("nan")], [1.0, 2.0])
+
+
+def test_measurements_are_not_counted_as_subjects() -> None:
+    """168 arrays from 30 animals are not 168 independent units."""
+    animals = [f"mouse{index}" for index in range(30)]
+    with pytest.raises(ValueError, match="only 30 subjects"):
+        assert_one_row_per_subject(animals, measurements=168, name="4F in vivo")
+    # One value per animal is fine.
+    assert_one_row_per_subject(animals, measurements=30)
+
+
+def test_the_inflation_factor_is_named_in_the_refusal() -> None:
+    """The refusal says how far precision was overstated, not merely that it was."""
+    animals = [f"m{index}" for index in range(4)]
+    with pytest.raises(ValueError, match=r"4\.0x"):
+        assert_one_row_per_subject(animals, measurements=64)
