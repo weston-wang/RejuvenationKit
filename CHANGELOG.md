@@ -25,6 +25,39 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **Identity change treated as an interference subspace, and a headline estimate withdrawn.**
+  Everything in this package removed ONE dedifferentiation axis and called the remainder
+  retained. That is rank-one interference cancellation, and the interference is not rank one.
+  Estimated from fifteen independent trajectories -- three fibroblast-to-iPSC contrasts and
+  twelve endothelial-progenitor-to-iNSC contrasts, different protocols with different
+  destinations -- direction 1 carries 53.9% of the trajectory variance and direction 2 carries
+  30.8%. A single axis captures barely half of where reprogramming moves cells; the rest stays
+  in the residual and is reported as retained rejuvenation.
+  With a leave-donor-out subspace the iNSC retained estimate collapses with rank: -19.47 y
+  (-29.46, -9.49) at rank 1, -10.33 y (-17.94, -2.72) at rank 2, -3.68 y (-7.20, -0.17) at
+  rank 3. An identity share above 100% at ranks 2 and 3 (131.5%, 127.0%) is a warning rather
+  than a result: the identity projection alone then predicts more year-change than observed.
+  Which rank is right is decidable in principle -- an identity subspace should not absorb
+  chronological age -- but the check is underpowered. On the eight untreated arrays of the
+  transient series the age correlation falls from +0.387 to -0.158 at rank 1, yet the baseline
+  is itself p = 0.34 at n = 8, so every post-removal value is statistically indistinguishable
+  from it.
+  THE WITHDRAWAL: the retained component in conversion protocols is NOT IDENTIFIED. It ranges
+  from -19.5 to -3.7 years across a rank choice nothing in the available data constrains, and
+  the adjudicating test cannot be run at the sample sizes on offer. The -11.48 y reported
+  earlier in this changelog is a point on that continuum chosen by an arbitrary rank-one
+  convention, not a measurement, and the docs now mark it superseded. Settling it needs an
+  independent cohort with known ages AND full clock coverage -- absent from the public record,
+  and a few hundred arrays would do.
+  What the module does give, needing NO treated samples: `subspace_identifiability` reports how
+  much of a clock survives cancelling the identity subspace out of it, w_eff = (I - UU^T)w, and
+  flags when too little is left to separate the two effects at any sample size. For Horvath
+  against these trajectories 98.3% survives at rank 1 and 95.5% at rank 8, so the decomposition
+  is well posed even though the rank is not pinned down. This does NOT contradict identity
+  change dominating the measured effect: the clock's overlap is ~1.9% by norm while a full
+  conversion moves a cell 83% of its displacement along the subspace, and small overlap times
+  enormous displacement is a large apparent effect. Surviving fraction measures
+  IDENTIFIABILITY, not MAGNITUDE; reading either as the other is a mistake in both directions.
 - **`assess_reprogramming_experiment`: one guarded call instead of sixteen composed ones.**
   A reprogramming verdict took sixteen calls in the right order out of 222 exported names,
   which is a research artifact rather than a tool. The reason it matters: EVERY error made

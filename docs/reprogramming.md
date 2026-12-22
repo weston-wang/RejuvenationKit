@@ -1179,6 +1179,89 @@ This is the failure mode the whole package exists to catch, and it caught me. No
 grid above *does* age-match within 0.25 years, which is why its numbers differ from the raw
 ones here; the matching was doing essential work.
 
+## Identity change is not one direction
+
+Everything above removes a single dedifferentiation axis and calls the remainder retained.
+That is rank-one interference cancellation, and the interference is not rank one.
+
+Estimating the subspace from **fifteen independent trajectories** — three
+fibroblast-to-iPSC contrasts and twelve endothelial-progenitor-to-iNSC contrasts, different
+protocols with different destinations — the directions carry:
+
+| Direction | Variance carried | Cumulative |
+| ---: | ---: | ---: |
+| 1 | **53.9%** | 53.9% |
+| 2 | **30.8%** | 84.7% |
+| 3 | 3.9% | 88.6% |
+| 4 | 3.1% | 91.7% |
+
+A single axis captures barely half of where reprogramming moves cells. Whatever identity
+change is orthogonal to it stays in the residual and is reported as retained rejuvenation.
+
+### The retained estimate collapses with rank
+
+With a leave-donor-out subspace, on the iNSC conversion:
+
+| Rank | Retained | Identity share | Variance kept |
+| ---: | --- | ---: | ---: |
+| 1 | −19.47 y (−29.46, −9.49) | 79.7% | 55.0% |
+| 2 | −10.33 y (−17.94, −2.72) | 131.5% | 85.3% |
+| 3 | **−3.68 y (−7.20, −0.17)** | 127.0% | 89.2% |
+
+An identity share above 100% is a warning rather than a result: the identity projection alone
+then predicts more year-change than was observed, so the decomposition has stopped being
+clean.
+
+### Which rank is right, and why that cannot be answered here
+
+The question is decidable in principle. A subspace of *identity* directions should not absorb
+chronological age, so removing it from an independent cohort with known ages ought to leave
+the clock's age correlation intact. On the eight untreated arrays of the transient series —
+independent of the subspace, full clock coverage — the correlation falls from **+0.387 to
+−0.158** at rank 1 and **−0.024** at rank 3.
+
+That looks damning and it is not, because the baseline is itself **p = 0.34 on eight
+arrays**. Every value after removal is statistically indistinguishable from the one before.
+The adjudicating test is underpowered, which gives the conclusion:
+
+!!! warning "The retained component in conversion protocols is not identified"
+
+    It ranges from **−19.5 to −3.7 years** across a rank choice that nothing in the available
+    data constrains, and the check that would settle the choice cannot be run at the sample
+    sizes on offer. The **−11.48 years** reported in [the section
+    above](#a-resolved-split-at-last-twelve-donors-instead-of-five) is a point on that
+    continuum selected by an arbitrary rank-one convention, not a measurement. This section
+    supersedes it.
+
+Settling it needs one thing absent from the public record and cheap to produce: an
+independent cohort with known ages **and** full clock coverage, against which a candidate
+subspace can be shown to leave age alone. A few hundred arrays would do.
+
+### What this does give you, before any experiment
+
+`subspace_identifiability` needs **no treated samples**. Given a clock and a protocol's
+trajectory it reports how much of the clock survives cancelling the identity subspace out of
+it — \(w_{\text{eff}} = (I - UU^\top)w\) — and flags when too little is left:
+
+```python
+from rejuvenatekit import identity_subspace, subspace_identifiability
+
+subspace = identity_subspace(profiles, trajectories=..., cpgs=..., rank=2)
+report = subspace_identifiability(clock, subspace)
+report.identifiable  # False when the clock cannot separate the two effects
+print(report.verdict())
+```
+
+For Horvath against these trajectories, **98.3% of the weight survives at rank 1 and 95.5% at
+rank 8** — the clock is nearly orthogonal to the identity subspace, so the decomposition is
+well posed even though the rank is not pinned down.
+
+This does **not** contradict identity change dominating the measured effect. The clock's
+overlap with the subspace is ~1.9% by norm, while a full conversion moves a cell **83% of its
+total displacement** along that subspace. A small overlap times an enormous displacement is a
+large apparent effect. Surviving fraction measures *identifiability*; it does not measure
+*magnitude*, and reading either as the other is a mistake in both directions.
+
 ## One call instead of sixteen
 
 A reprogramming verdict in this package took sixteen composed calls in the right order, out

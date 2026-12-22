@@ -181,6 +181,12 @@ from rejuvenatekit.state import (
     StateTrajectory,
     SubjectStateExclusion,
 )
+from rejuvenatekit.subspace import (
+    IdentitySubspace,
+    SubspaceIdentifiability,
+    identity_subspace,
+    subspace_identifiability,
+)
 from rejuvenatekit.surrogates import (
     HeldOutUnitPrediction,
     IndividualLevelAssociation,
@@ -303,6 +309,7 @@ __all__ = [
     "HeldOutUnitPrediction",
     "HierarchicalEvidenceFusion",
     "HierarchicalFusionResult",
+    "IdentitySubspace",
     "IndividualLevelAssociation",
     "InnovationChangePoint",
     "InnovationChangePointReport",
@@ -385,6 +392,7 @@ __all__ = [
     "SubjectEndpointBatch",
     "SubjectSequentialDetection",
     "SubjectStateExclusion",
+    "SubspaceIdentifiability",
     "SurrogatePrediction",
     "SurrogateUnitEffect",
     "SurrogateValidationReport",
@@ -425,6 +433,7 @@ __all__ = [
     "extract_visit_aligned_values",
     "fit_clock",
     "fit_trial_level",
+    "identity_subspace",
     "individual_level_association",
     "interaction_contrast",
     "load_rejuvenation_workflow_report",
@@ -441,6 +450,7 @@ __all__ = [
     "state_report_to_endpoints",
     "study_artifact_hash",
     "study_feature_endpoints",
+    "subspace_identifiability",
     "unit_effects_from_subjects",
     "validate_surrogate",
 ]
