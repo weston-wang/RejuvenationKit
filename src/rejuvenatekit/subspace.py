@@ -908,8 +908,18 @@ def assert_axis_excludes_scored_samples(
     Spleen went from -21.3 to -10.2 at p = 0.54. Nothing survived, and the signs stopped
     agreeing with each other.
 
-    So pass the samples that built the axis and the samples being scored. Any overlap is
-    refused: score held-out samples, or rebuild the axis leaving each scored sample out.
+    **Leave-one-out is not a sufficient fix**, which simulation with a known-zero ground truth
+    makes plain. Over 400 replicates with no treatment effect at all, the naive circular analysis
+    carried a bias of -0.392 and called an effect significant in *every single run*. Rebuilding
+    the axis leaving each control out removed the bias, to 0.053, but still produced a false
+    positive 67.2 per cent of the time: each leave-one-out axis shares all but one of the same
+    animals, so the scores are mutually correlated and their variance is understated. Only a
+    control group **disjoint** from the axis reached nominal, at a bias of -0.000 and a rate of
+    5.8 per cent.
+
+    So pass the samples that built the axis and the samples being scored. Any overlap is refused.
+    Score a control group that took no part in building the axis; if leave-one-out is the only
+    option, treat its intervals as optimistic rather than correct.
     """
     shared = sorted(set(axis_samples) & set(scored_samples))
     if shared:

@@ -24,6 +24,7 @@ def test_methods_note_tables_regenerate_in_quick_mode(tmp_path: Path) -> None:
     assert completed.returncode == 0, completed.stderr
     produced = sorted(item.name for item in tmp_path.glob("*.csv"))
     assert produced == [
+        "table12_reprogramming_artifacts.csv",
         "table1_detector_calibration.csv",
         "table2_fusion_coverage.csv",
         "table3_small_sample_intervals.csv",

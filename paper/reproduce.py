@@ -558,6 +558,177 @@ def itp_design_prediction(cache: Path) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def reprogramming_artifacts(replicates: int) -> pd.DataFrame:
+    """Three ways a reprogramming analysis manufactures an effect from a true null.
+
+    Each row simulates data with **no treatment effect whatsoever** and reports what the naive
+    analysis concludes. These are the errors this package was built to catch, and all three were
+    committed in its own analyses before being caught, so the point is not that they are exotic.
+
+    The circular axis is the one worth knowing: defining an aging signature from young versus old
+    and then scoring the controls that defined it on it pushes those controls outward along the
+    axis, because they partly fit their own noise. An independent treatment group cannot, so it
+    lands closer to young for no biological reason. On real mouse OSKM liver this produced 81 per
+    cent of a real age gap at p = 0.016; here, with a known-zero ground truth, it produces a large
+    apparent rejuvenation at a false-positive rate far above nominal.
+    """
+    generator = np.random.default_rng(17)
+    probes, rows = 2_000, []
+
+    circular_hits = circular_effect = held_out_hits = held_out_effect = 0.0
+    disjoint_hits = disjoint_effect = disjoint_runs = 0.0
+    for _ in range(replicates):
+        drift = generator.normal(0.0, 1.0, probes)
+
+        def arm(age: float, pattern: np.ndarray = drift, count: int = 5) -> np.ndarray:
+            return np.column_stack(
+                [
+                    0.5 + pattern * age * 0.01 + generator.normal(0.0, 0.03, probes)
+                    for _ in range(count)
+                ]
+            )
+
+        young, old, treated = arm(0.0), arm(1.0), arm(1.0)  # treated == old: no effect at all
+        base = young.mean(axis=1)
+        axis = old.mean(axis=1) - base
+        scale = float(axis @ axis)
+        if scale <= 0:
+            continue
+
+        def score(
+            block: np.ndarray, ref: np.ndarray, direction: np.ndarray, size: float
+        ) -> np.ndarray:
+            return np.array(
+                [
+                    float(((block[:, index] - ref) @ direction) / size)
+                    for index in range(block.shape[1])
+                ]
+            )
+
+        naive_control = score(old, base, axis, scale)
+        naive_treated = score(treated, base, axis, scale)
+        # Leave-one-out: each control scored on an axis built without it.
+        honest_control = []
+        for index in range(old.shape[1]):
+            rest = np.delete(old, index, axis=1).mean(axis=1) - base
+            honest_control.append(float(((old[:, index] - base) @ rest) / float(rest @ rest)))
+        honest_control = np.array(honest_control)
+        # Disjoint: a separate control group that took no part in building the axis.
+        split_axis = old[:, :2].mean(axis=1) - base
+        split_scale = float(split_axis @ split_axis)
+        disjoint_control = (
+            score(old[:, 2:], base, split_axis, split_scale) if split_scale > 0 else None
+        )
+        disjoint_treated = (
+            score(treated, base, split_axis, split_scale) if split_scale > 0 else None
+        )
+        if disjoint_control is not None and disjoint_treated is not None:
+            spread = float(
+                np.sqrt(
+                    disjoint_treated.var(ddof=1) / len(disjoint_treated)
+                    + disjoint_control.var(ddof=1) / len(disjoint_control)
+                )
+            )
+            gap = float(disjoint_treated.mean() - disjoint_control.mean())
+            disjoint_effect += gap
+            disjoint_hits += spread > 0 and abs(gap / spread) > 2.3
+            disjoint_runs += 1
+        for label, control in (("circular", naive_control), ("held_out", honest_control)):
+            difference = float(naive_treated.mean() - control.mean())
+            error = float(
+                np.sqrt(
+                    naive_treated.var(ddof=1) / len(naive_treated)
+                    + control.var(ddof=1) / len(control)
+                )
+            )
+            significant = error > 0 and abs(difference / error) > 2.3
+            if label == "circular":
+                circular_effect += difference
+                circular_hits += significant
+            else:
+                held_out_effect += difference
+                held_out_hits += significant
+    rows.append(
+        {
+            "error": "age axis scored on its own controls",
+            "true effect": 0.0,
+            "apparent effect": circular_effect / replicates,
+            "false positive rate": circular_hits / replicates,
+            "after the guard": held_out_effect / replicates,
+            "rate after": held_out_hits / replicates,
+        }
+    )
+    rows.append(
+        {
+            "error": "  the same, leave-one-out only",
+            "true effect": 0.0,
+            "apparent effect": held_out_effect / replicates,
+            "false positive rate": held_out_hits / replicates,
+            "after the guard": disjoint_effect / max(disjoint_runs, 1.0),
+            "rate after": disjoint_hits / max(disjoint_runs, 1.0),
+        }
+    )
+
+    # Arrays counted as animals: six tissues per animal, pooled as if independent.
+    naive_hits = clustered_hits = 0.0
+    for _ in range(replicates):
+
+        def animals(count: int) -> tuple[np.ndarray, np.ndarray]:
+            offsets = generator.normal(0.0, 1.0, count)
+            arrays = np.concatenate(
+                [offsets[index] + generator.normal(0.0, 0.4, 6) for index in range(count)]
+            )
+            return arrays, offsets
+
+        treated_arrays, treated_animals = animals(5)
+        control_arrays, control_animals = animals(5)
+        for label, (a, b) in (
+            ("arrays", (treated_arrays, control_arrays)),
+            ("animals", (treated_animals, control_animals)),
+        ):
+            error = float(np.sqrt(a.var(ddof=1) / len(a) + b.var(ddof=1) / len(b)))
+            significant = error > 0 and abs(float(a.mean() - b.mean()) / error) > 2.3
+            if label == "arrays":
+                naive_hits += significant
+            else:
+                clustered_hits += significant
+    rows.append(
+        {
+            "error": "arrays counted as animals",
+            "true effect": 0.0,
+            "apparent effect": float("nan"),
+            "false positive rate": naive_hits / replicates,
+            "after the guard": float("nan"),
+            "rate after": clustered_hits / replicates,
+        }
+    )
+
+    # Age-imbalanced arms: a clock reads age, so unmatched arms differ whatever the treatment did.
+    unmatched_effect = matched_effect = 0.0
+    for _ in range(replicates):
+        treated_ages = generator.uniform(1.75, 2.25, 13)
+        control_ages = generator.uniform(0.25, 2.25, 17)
+
+        def reading(ages: np.ndarray) -> np.ndarray:
+            return ages + generator.normal(0.0, 0.2, len(ages))
+
+        unmatched_effect += float(reading(treated_ages).mean() - reading(control_ages).mean())
+        kept = control_ages[control_ages >= treated_ages.min()]
+        if len(kept) >= 2:
+            matched_effect += float(reading(treated_ages).mean() - reading(kept).mean())
+    rows.append(
+        {
+            "error": "age-imbalanced comparator arms",
+            "true effect": 0.0,
+            "apparent effect": unmatched_effect / replicates,
+            "false positive rate": float("nan"),
+            "after the guard": matched_effect / replicates,
+            "rate after": float("nan"),
+        }
+    )
+    return pd.DataFrame(rows)
+
+
 def main() -> None:
     """Run every table and write CSVs."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -577,6 +748,7 @@ def main() -> None:
         "table6_surrogate_precision": lambda: surrogate_precision(replicates(150)),
         "table8_rmst_interval_coverage": lambda: rmst_interval_coverage(replicates(3_000)),
         "table9_staged_design_variances": staged_design_variances,
+        "table12_reprogramming_artifacts": lambda: reprogramming_artifacts(replicates(400)),
     }
     if args.gse131754 is not None:
         tables["table7_gse131754_concordance"] = lambda: public_reanalysis(

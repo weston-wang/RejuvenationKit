@@ -36,10 +36,27 @@ Each was found by producing it, then destroying it. Each is now refused by the l
 
 | Error | What it produces | Guard |
 | --- | --- | --- |
-| Scoring controls on an axis they defined | **81% of a real age gap**, at p = 0.016 | `assert_axis_excludes_scored_samples` |
+| Scoring controls on an axis they defined | **81% of a real age gap**, at p = 0.016; **100% false positives** against a known-zero ground truth | `assert_axis_excludes_scored_samples` |
 | Counting arrays as animals | 18.3% false positives; SE halved | `assert_one_row_per_subject` |
 | Age-imbalanced comparator arms | +0.44 y "accelerated aging" at p = 0.049 | `check_arm_balance` |
 | Reading a clock without identity correction | −13.30 y at p = 0.0018 | `fit_identity_blind_clock`, `require_relevant_subspace` |
+
+Each is reproducible from simulation with **no treatment effect whatsoever**, via
+`python paper/reproduce.py` (table 12):
+
+| Stage | Bias | False-positive rate |
+| --- | ---: | ---: |
+| Naive circular axis | −0.392 | **100%** |
+| Leave-one-out only | 0.053 | **67.2%** |
+| **Disjoint control group** | −0.000 | **5.8%** |
+
+!!! danger "Leave-one-out fixes the bias but not the error rate"
+
+    Each leave-one-out axis shares all but one of the same animals, so the scores are mutually
+    correlated and their variance is understated. Only a control group **disjoint** from the axis
+    reaches nominal. The corrected GSE156557 figures on this page used leave-one-out, so their
+    intervals are optimistic — which does not change the conclusion, since they were
+    non-significant already and a wider interval only strengthens that.
 
 The first is the one most worth knowing: *"define an aging signature from young versus old, then
 show the treatment moves toward young"* is a standard published analysis, and when the defining
