@@ -182,6 +182,7 @@ from rejuvenatekit.state import (
     SubjectStateExclusion,
 )
 from rejuvenatekit.subspace import (
+    IdentityBlindClock,
     IdentitySubspace,
     RankAdjudication,
     SubspaceIdentifiability,
@@ -189,6 +190,7 @@ from rejuvenatekit.subspace import (
     SubspaceUncertainty,
     adjudicate_subspace_rank,
     assert_rank_was_adjudicated_for,
+    fit_identity_blind_clock,
     identity_subspace,
     propagate_subspace_uncertainty,
     require_relevant_subspace,
@@ -316,6 +318,7 @@ __all__ = [
     "HeldOutUnitPrediction",
     "HierarchicalEvidenceFusion",
     "HierarchicalFusionResult",
+    "IdentityBlindClock",
     "IdentitySubspace",
     "IndividualLevelAssociation",
     "InnovationChangePoint",
@@ -444,6 +447,7 @@ __all__ = [
     "complete_visit_vectors",
     "extract_visit_aligned_values",
     "fit_clock",
+    "fit_identity_blind_clock",
     "fit_trial_level",
     "identity_subspace",
     "individual_level_association",

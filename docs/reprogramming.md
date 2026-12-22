@@ -1347,6 +1347,50 @@ And the case that matters most for anyone reaching for this first:
 The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
 restriction breaks orthonormality and an un-normalised basis would misreport the share.
 
+### A clock that cannot see identity change at all
+
+Everything above removes identity change *after* reading a clock that was never designed to
+ignore it. The array-processing treatment is the reverse: give the filter a **null in the
+interference subspace**, then fit. Projecting the design matrix onto the orthogonal complement
+of the subspace before ridge regression yields a weight vector satisfying \(U^{\top}w = 0\)
+exactly — to machine precision, not approximately.
+
+Fitted on 656 aged arrays over 334 CpGs:
+
+| Clock | Held-out MAE | r | Identity response |
+| --- | ---: | ---: | ---: |
+| Unconstrained ridge | 5.55 y | +0.850 | **0.353** |
+| **Identity-constrained (rank 3)** | — | — | **4.7e-17** |
+
+A freshly fitted ridge clock puts **35–40% of its weight norm inside the identity subspace**
+(Horvath, by comparison, sits near 2%). That is why an uncorrected reading of a reprogramming
+contrast with such a clock is so badly misleading:
+
+| Reading of the sorted contrast | Estimate | 95% interval | p |
+| --- | ---: | --- | ---: |
+| Unconstrained clock, **raw** | −13.30 y | (−17.25, −9.34) | **0.0018** |
+| Unconstrained, identity projected out | +0.81 y | (−1.93, +3.56) | 0.415 |
+| **Constrained clock, direct reading** | **+2.24 y** | **(−1.15, +5.63)** | 0.126 |
+| Constrained clock, projection applied too | +2.24 y | (−1.15, +5.63) | 0.126 |
+
+The last two agreeing to the digit is the **self-consistency check**: projecting a subspace out
+of a clock already blind to it must change nothing, and it does nothing. That identity is how
+you know the constraint took.
+
+!!! abstract "Three instruments, three estimators, one answer"
+
+    Horvath with post-projection gave −1.69 y (p = 0.235). A fitted clock with post-projection
+    gives +0.81 y (p = 0.415). A clock blind to identity by construction gives +2.24 y
+    (p = 0.126). **Three different instruments and three different estimators all land on
+    null, two of them positive.** That convergence is worth more than any single interval.
+
+    And the raw reading — −13.30 y at p = 0.0018 — is what a naive analysis with a fitted
+    clock would have published.
+
+`fit_identity_blind_clock` builds these, and `IdentityBlindClock.verdict()` refuses to hand
+back a clock whose constraint silently failed, since that would be an ordinary clock wearing a
+guarantee.
+
 ### The age floor cannot tell a relevant subspace from an irrelevant one
 
 Rank adjudication checks that a subspace does not absorb chronological age. That is necessary

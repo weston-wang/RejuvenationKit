@@ -11,9 +11,11 @@ import pytest
 
 from rejuvenatekit.reprogramming import LinearClock
 from rejuvenatekit.subspace import (
+    IdentitySubspace,
     SubspaceRelevance,
     SubspaceUncertainty,
     assert_rank_was_adjudicated_for,
+    fit_identity_blind_clock,
     identity_subspace,
     propagate_subspace_uncertainty,
     require_relevant_subspace,
@@ -423,3 +425,81 @@ def test_relevance_is_a_ratio_of_means_not_a_mean_of_ratios() -> None:
     empty = SubspaceRelevance(name="nothing moved", total_movement=0.0, identity_movement=0.0)
     assert empty.identity_share == 0.0
     assert not empty.relevant
+
+
+def _aged_cohort(samples: int = 60) -> tuple[pd.DataFrame, dict[str, float]]:
+    """A cohort whose methylation carries an age signal plus an identity direction."""
+    rng = np.random.default_rng(31)
+    ages = rng.uniform(20.0, 90.0, samples)
+    age_axis = np.zeros(len(CPGS))
+    age_axis[:30] = 0.002
+    identity_axis = np.zeros(len(CPGS))
+    identity_axis[20:60] = 0.05
+    matrix = rng.uniform(0.4, 0.6, (len(CPGS), samples))
+    for index, age in enumerate(ages):
+        matrix[:, index] += age_axis * age + identity_axis * rng.normal(0.0, 1.0)
+    frame = pd.DataFrame(
+        np.clip(matrix, 0.01, 0.99),
+        index=CPGS,
+        columns=[f"a{index}" for index in range(samples)],
+    )
+    return frame, {f"a{index}": float(age) for index, age in enumerate(ages)}
+
+
+def _identity_direction_subspace(frame: pd.DataFrame) -> IdentitySubspace:
+    """A subspace spanning the identity direction planted in the cohort."""
+    paths = []
+    for index in range(4):
+        start, end = f"t{index}s", f"t{index}e"
+        frame[start] = 0.5
+        frame[end] = 0.5
+        frame.loc[CPGS[20:60], end] = 0.55
+        paths.append(([start], [end]))
+    return identity_subspace(frame, trajectories=paths, cpgs=CPGS, rank=1, name="planted")
+
+
+def test_the_constrained_clock_is_blind_to_the_subspace() -> None:
+    """The fitted weight vector has no component in the identity subspace."""
+    frame, ages = _aged_cohort()
+    subspace = _identity_direction_subspace(frame)
+    fitted = fit_identity_blind_clock(
+        frame, ages=ages, subspace=subspace, penalty=1.0, name="blind"
+    )
+    assert fitted.blind
+    assert fitted.identity_response < 1e-8
+    # The unconstrained fit is not blind, which is why the constraint is worth imposing.
+    assert fitted.unconstrained_response > fitted.identity_response
+    assert "blind to a rank-1 identity subspace" in fitted.verdict()
+
+
+def test_the_constrained_clock_still_reads_age() -> None:
+    """Blindness is only useful if the clock survives it."""
+    frame, ages = _aged_cohort()
+    subspace = _identity_direction_subspace(frame)
+    fitted = fit_identity_blind_clock(
+        frame, ages=ages, subspace=subspace, penalty=1.0, name="blind"
+    )
+    assert fitted.held_out_correlation > 0.5
+    assert fitted.held_out_error < 25.0
+
+
+def test_the_blind_clock_guards_its_inputs() -> None:
+    """Too few folds, too few CpGs and too few samples are each refused."""
+    frame, ages = _aged_cohort(samples=60)
+    subspace = _identity_direction_subspace(frame)
+    with pytest.raises(ValueError, match="at least two folds"):
+        fit_identity_blind_clock(
+            frame, ages=ages, subspace=subspace, penalty=1.0, name="x", folds=1
+        )
+    with pytest.raises(ValueError, match="fewer than two CpGs"):
+        fit_identity_blind_clock(
+            frame.drop(index=CPGS), ages=ages, subspace=subspace, penalty=1.0, name="x"
+        )
+    with pytest.raises(ValueError, match="too few for"):
+        fit_identity_blind_clock(
+            frame,
+            ages={key: ages[key] for key in list(ages)[:4]},
+            subspace=subspace,
+            penalty=1.0,
+            name="x",
+        )
