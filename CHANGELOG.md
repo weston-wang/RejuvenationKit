@@ -25,6 +25,31 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **The age floor cannot tell a relevant subspace from an irrelevant one, and the failure
+  favours the irrelevant.** Rank adjudication checks that a subspace does not absorb
+  chronological age. That is necessary and NOT sufficient. Splitting the 23 trajectories by
+  direction and applying each basis to the same sorted contrast: all identity change pooled at
+  rank 4 gives an identity share of 90.0%, age kept 0.980, retained -1.69 y p = 0.235;
+  de-differentiation only at rank 3 gives 87.9%, 0.977, -2.12 y p = 0.150; and differentiation
+  only -- the WRONG direction for this contrast -- gives 16.0%, age kept 0.999, retained
+  -18.44 y at p = 0.0011.
+  So a basis built from differentiation trajectories, applied to a de-differentiation contrast,
+  reports the whole raw effect as retained rejuvenation at p = 0.001 while scoring the BEST age
+  retention of any candidate. The age floor is anti-correlated with relevance over the range
+  that matters, because the wrong-direction subspace passes most easily precisely in virtue of
+  barely touching the clock. Someone could follow this package's documented procedure exactly,
+  pass every check it published, and report a twenty-year rejuvenation that is entirely an
+  artefact of a basis pointed the wrong way.
+  What separates them is the identity share: the fraction of the clock's MOVEMENT the subspace
+  accounts for, 90% and 88% for the matched bases against 7-16% for the wrong one. This is the
+  clock-projected share and not a norm overlap -- the subspace meets the clock in about 2% of
+  its norm while accounting for most of its movement, since a weighted sum cares about
+  alignment with high-weight CpGs rather than norm fraction, so a norm-coverage metric ranks
+  the candidates correctly but flags all of them.
+  New in the library: `SubspaceRelevance` computes the identity share as a ratio of means,
+  never a mean of ratios, and `require_relevant_subspace` refuses a retained estimate below
+  50%, because that number is not a retained estimate but the untouched contrast under another
+  name, which will look large and significant for exactly the wrong reason.
 - **Rank and trajectory set must be adjudicated TOGETHER, and a stale rank manufactured a
   result.** Acting on the diversity finding, a third independent experiment was added:
   GSE31848, a 450k panel of 29 independently derived iPSC lines, 19 ES lines and 22 primary

@@ -531,3 +531,70 @@ def assert_rank_was_adjudicated_for(
             "Holding a rank fixed while the set grows under-removes identity and inflates "
             "the retained estimate."
         )
+
+
+MINIMUM_IDENTITY_SHARE = 0.5
+
+
+class SubspaceRelevance(BaseModel):
+    """Whether a subspace removes the identity change present in a given contrast.
+
+    :func:`adjudicate_subspace_rank` checks that a subspace does not absorb chronological
+    age. That is necessary and **not sufficient**: a subspace built from the wrong kind of
+    identity change passes it most easily of all, precisely because it barely touches the
+    clock. A basis built from differentiation trajectories, applied to a de-differentiation
+    contrast, scored 0.999 on age retention -- the best of any candidate -- while accounting
+    for 16 per cent of the clock's movement, and reported the whole raw effect of -20.4 years
+    as retained rejuvenation at p = 0.001.
+
+    The age floor is therefore anti-correlated with relevance over the range that matters.
+    ``identity_share`` closes the gap: the fraction of the clock's movement that the subspace
+    actually accounts for, computed as a **ratio of means** rather than a mean of ratios,
+    since a per-cell denominator near zero explodes.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str = Field(min_length=1)
+    total_movement: float
+    identity_movement: float
+    minimum_share: float = Field(gt=0.0, lt=1.0, default=MINIMUM_IDENTITY_SHARE)
+
+    @property
+    def identity_share(self) -> float:
+        """Fraction of the clock's movement the subspace accounts for."""
+        if self.total_movement == 0.0:
+            return 0.0
+        return float(self.identity_movement / self.total_movement)
+
+    @property
+    def relevant(self) -> bool:
+        """Whether the subspace removes enough of the movement to be worth removing."""
+        return self.identity_share >= self.minimum_share
+
+    def verdict(self) -> str:
+        """One line on whether a retained estimate from this subspace means anything."""
+        if self.relevant:
+            return (
+                f"{self.name}: the subspace accounts for {self.identity_share:.1%} of the "
+                "clock's movement, so what is left is a retained estimate"
+            )
+        return (
+            f"{self.name}: the subspace accounts for only {self.identity_share:.1%} of the "
+            f"clock's movement, below {self.minimum_share:.0%}. It is not removing this "
+            "contrast's identity change, so the residual is the whole effect under another "
+            "name, not retained rejuvenation"
+        )
+
+
+def require_relevant_subspace(
+    relevance: SubspaceRelevance,
+) -> None:
+    """Refuse a retained estimate drawn from a subspace irrelevant to the contrast.
+
+    Raises when the identity share falls below the minimum, because the number that would be
+    reported is not a retained estimate at all: it is the untouched contrast, which will look
+    large and highly significant for exactly the wrong reason.
+    """
+    if not relevance.relevant:
+        raise ValueError(relevance.verdict())

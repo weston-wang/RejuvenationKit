@@ -1316,6 +1316,41 @@ limits this result.
 
 `examples/rank_selection_error.py` reproduces it.
 
+### The age floor cannot tell a relevant subspace from an irrelevant one
+
+Rank adjudication checks that a subspace does not absorb chronological age. That is necessary
+and **not sufficient** — and the failure mode is worse than a blind spot.
+
+Splitting the 23 trajectories by direction and applying each basis to the same sorted contrast:
+
+| Subspace | Rank | Identity share | Age kept | Retained | p |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All identity change pooled | 4 | 90.0% | 0.980 | −1.69 y | 0.235 |
+| De-differentiation only (matched) | 3 | 87.9% | 0.977 | −2.12 y | 0.150 |
+| **Differentiation only (wrong direction)** | 4 | **16.0%** | **0.999** | **−18.44 y** | **0.0011** |
+
+A basis built from differentiation trajectories, applied to a *de*-differentiation contrast,
+reports the whole raw effect as retained rejuvenation — **−18 to −20 years at p = 0.001** — and
+scores **the best age retention of any candidate** while doing it.
+
+!!! danger "The age floor is anti-correlated with relevance"
+
+    The wrong-direction subspace passes most easily *precisely because* it barely touches the
+    clock. Someone could follow this package's documented procedure exactly, pass every check
+    it published, and report a hugely significant twenty-year rejuvenation that is entirely an
+    artifact of a basis pointed the wrong way.
+
+What separates them is the **identity share**: the fraction of the clock's *movement* the
+subspace accounts for — 90% and 88% for the matched bases, 7–16% for the wrong one. Note this
+is the clock-projected share, not a norm overlap; the subspace meets the clock in about 2% of
+its norm while accounting for most of its movement, because a weighted sum cares about
+alignment with high-weight CpGs, not about norm fraction.
+
+`SubspaceRelevance` computes it (a ratio of means, never a mean of ratios) and
+`require_relevant_subspace` refuses a retained estimate below 50%, because that number is not
+a retained estimate — it is the untouched contrast under another name, and it will look large
+and significant for exactly the wrong reason.
+
 ### Rank and trajectory set must be adjudicated together
 
 Acting on the diversity finding, a third independent experiment was added: GSE31848, a 450k

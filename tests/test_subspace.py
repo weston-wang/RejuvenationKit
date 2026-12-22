@@ -11,10 +11,12 @@ import pytest
 
 from rejuvenatekit.reprogramming import LinearClock
 from rejuvenatekit.subspace import (
+    SubspaceRelevance,
     SubspaceUncertainty,
     assert_rank_was_adjudicated_for,
     identity_subspace,
     propagate_subspace_uncertainty,
+    require_relevant_subspace,
     subspace_identifiability,
 )
 
@@ -386,3 +388,38 @@ def test_a_rank_adjudicated_for_another_set_is_refused() -> None:
     # A larger set is refused rather than silently inheriting the rank.
     with pytest.raises(ValueError, match="must be adjudicated together"):
         assert_rank_was_adjudicated_for(subspace, trajectories=paths, adjudicated_for=2)
+
+
+def test_an_irrelevant_subspace_is_refused_however_well_it_preserves_age() -> None:
+    """Age retention cannot rescue a subspace that removes none of the movement."""
+    # The differentiation-only basis measured in docs: 16% of movement, 0.999 age retention.
+    wrong = SubspaceRelevance(
+        name="differentiation basis",
+        total_movement=-21.99,
+        identity_movement=-3.52,
+    )
+    assert wrong.identity_share == pytest.approx(0.160, abs=0.005)
+    assert not wrong.relevant
+    assert "not removing this contrast's identity change" in wrong.verdict()
+    with pytest.raises(ValueError, match="whole effect under another name"):
+        require_relevant_subspace(wrong)
+
+
+def test_a_matched_subspace_passes_relevance() -> None:
+    """A basis accounting for most of the movement yields a meaningful residual."""
+    matched = SubspaceRelevance(
+        name="de-differentiation basis",
+        total_movement=-21.99,
+        identity_movement=-19.33,
+    )
+    assert matched.identity_share == pytest.approx(0.879, abs=0.005)
+    assert matched.relevant
+    assert "so what is left is a retained estimate" in matched.verdict()
+    require_relevant_subspace(matched)
+
+
+def test_relevance_is_a_ratio_of_means_not_a_mean_of_ratios() -> None:
+    """A zero total movement reports no share rather than dividing by it."""
+    empty = SubspaceRelevance(name="nothing moved", total_movement=0.0, identity_movement=0.0)
+    assert empty.identity_share == 0.0
+    assert not empty.relevant
