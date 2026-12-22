@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from itertools import pairwise
 
 import numpy as np
@@ -9,7 +10,12 @@ import pandas as pd
 import pytest
 
 from rejuvenatekit.reprogramming import LinearClock
-from rejuvenatekit.subspace import identity_subspace, subspace_identifiability
+from rejuvenatekit.subspace import (
+    SubspaceUncertainty,
+    identity_subspace,
+    propagate_subspace_uncertainty,
+    subspace_identifiability,
+)
 
 CPGS = [f"cg{index:08d}" for index in range(120)]
 
@@ -230,3 +236,140 @@ def test_the_chosen_rank_is_the_largest_that_passes() -> None:
     # When nothing passes, fall back to rank 1 rather than reporting no subspace at all.
     none_pass = report.model_copy(update={"age_retention_floor": 0.99})
     assert none_pass.chosen == 1
+
+
+def test_basis_error_is_zero_when_the_estimator_ignores_the_basis() -> None:
+    """An estimator insensitive to the trajectory set has no basis uncertainty."""
+    trajectories = [(["a"], ["b"]), (["c"], ["d"]), (["e"], ["f"])]
+    result = propagate_subspace_uncertainty(
+        lambda _: 5.0,
+        trajectories=trajectories,
+        sampling_error=1.0,
+        draws=20,
+        name="constant",
+    )
+    assert result.basis_error == pytest.approx(0.0)
+    assert result.basis_share == pytest.approx(0.0)
+    assert result.combined_error == pytest.approx(1.0)
+    assert "more samples would help most" in result.verdict()
+
+
+def test_basis_share_dominates_when_the_estimator_tracks_the_set() -> None:
+    """An estimator that varies with the trajectory set attributes error to the basis."""
+    trajectories = [([f"s{i}"], [f"e{i}"]) for i in range(8)]
+
+    def estimator(picked: Sequence[tuple[Sequence[str], Sequence[str]]]) -> float:
+        # Depends strongly on WHICH trajectories were drawn, as a real basis does.
+        return float(sum(len(start[0]) * (hash(start[0][0]) % 7) for start in picked))
+
+    result = propagate_subspace_uncertainty(
+        estimator,
+        trajectories=trajectories,
+        sampling_error=0.01,
+        draws=50,
+        seed=3,
+        name="varying",
+    )
+    assert result.basis_error > 0.0
+    assert result.basis_share > 0.5
+    assert "from not knowing the basis" in result.verdict()
+
+
+def test_trajectories_needed_scales_with_the_basis_error() -> None:
+    """A larger basis error demands more trajectories to clear zero."""
+    base = SubspaceUncertainty(
+        name="x",
+        estimate=-3.0,
+        sampling_error=0.5,
+        basis_error=1.0,
+        trajectories=10,
+        draws=100,
+    )
+    worse = base.model_copy(update={"basis_error": 2.0})
+    assert base.trajectories_needed() is not None
+    assert worse.trajectories_needed() > base.trajectories_needed()
+
+
+def test_trajectories_needed_is_none_when_sampling_error_alone_exceeds_the_estimate() -> None:
+    """A sharper basis cannot rescue an estimate the sample itself cannot resolve."""
+    hopeless = SubspaceUncertainty(
+        name="x",
+        estimate=-0.5,
+        sampling_error=5.0,
+        basis_error=1.0,
+        trajectories=10,
+        draws=100,
+    )
+    assert hopeless.trajectories_needed() is None
+    # Sampling error dominates here, so the verdict correctly points at samples rather than
+    # at the basis: a sharper basis is not what this estimate is short of.
+    assert "more samples would help most" in hopeless.verdict()
+    basis_bound = SubspaceUncertainty(
+        name="x",
+        estimate=-0.5,
+        sampling_error=5.0,
+        basis_error=20.0,
+        trajectories=10,
+        draws=100,
+    )
+    assert basis_bound.trajectories_needed() is None
+    assert "cannot clear zero" in basis_bound.verdict()
+
+
+def test_propagation_guards_its_inputs() -> None:
+    """One trajectory, too few draws and a negative error are all refused."""
+    with pytest.raises(ValueError, match="at least two trajectories"):
+        propagate_subspace_uncertainty(
+            lambda _: 1.0, trajectories=[(["a"], ["b"])], sampling_error=1.0
+        )
+    with pytest.raises(ValueError, match="at least two draws"):
+        propagate_subspace_uncertainty(
+            lambda _: 1.0,
+            trajectories=[(["a"], ["b"]), (["c"], ["d"])],
+            sampling_error=1.0,
+            draws=1,
+        )
+    with pytest.raises(ValueError, match="cannot be negative"):
+        propagate_subspace_uncertainty(
+            lambda _: 1.0,
+            trajectories=[(["a"], ["b"]), (["c"], ["d"])],
+            sampling_error=-1.0,
+        )
+
+
+def test_propagation_reports_when_too_few_draws_succeed() -> None:
+    """A mostly-failing estimator is an error, not a confident zero.
+
+    The point estimate is computed before any resampling, so an estimator that cannot run at
+    all raises its own error rather than being masked as a draw shortfall. What this guards is
+    the case that matters: the full set works, but resampled sets mostly do not.
+    """
+
+    def fails_on_duplicates(
+        picked: Sequence[tuple[Sequence[str], Sequence[str]]],
+    ) -> float:
+        if len({tuple(start) for start, _ in picked}) < len(picked):
+            raise ValueError("degenerate resample")
+        return 1.0
+
+    with pytest.raises(ValueError, match="too few to estimate"):
+        propagate_subspace_uncertainty(
+            fails_on_duplicates,
+            # Eight trajectories: only 8!/8**8, about 0.2 per cent, of bootstrap resamples
+            # are all-distinct, so the draw shortfall is reached deterministically.
+            trajectories=[([f"s{index}"], [f"e{index}"]) for index in range(8)],
+            sampling_error=1.0,
+            draws=20,
+        )
+
+    def never_runs(_: Sequence[tuple[Sequence[str], Sequence[str]]]) -> float:
+        raise ValueError("no basis at all")
+
+    # Surfaced directly, not masked: the cause is more useful than a draw count.
+    with pytest.raises(ValueError, match="no basis at all"):
+        propagate_subspace_uncertainty(
+            never_runs,
+            trajectories=[(["a"], ["b"]), (["c"], ["d"])],
+            sampling_error=1.0,
+            draws=20,
+        )

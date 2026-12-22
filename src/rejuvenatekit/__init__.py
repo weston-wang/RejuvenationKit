@@ -185,8 +185,10 @@ from rejuvenatekit.subspace import (
     IdentitySubspace,
     RankAdjudication,
     SubspaceIdentifiability,
+    SubspaceUncertainty,
     adjudicate_subspace_rank,
     identity_subspace,
+    propagate_subspace_uncertainty,
     subspace_identifiability,
 )
 from rejuvenatekit.surrogates import (
@@ -396,6 +398,7 @@ __all__ = [
     "SubjectSequentialDetection",
     "SubjectStateExclusion",
     "SubspaceIdentifiability",
+    "SubspaceUncertainty",
     "SurrogatePrediction",
     "SurrogateUnitEffect",
     "SurrogateValidationReport",
@@ -444,6 +447,7 @@ __all__ = [
     "log_rank_components",
     "precision_floor_units",
     "predict_outcome_effect",
+    "propagate_subspace_uncertainty",
     "recommend_shared_control_allocation",
     "recommend_two_by_two_design",
     "restricted_mean_survival",

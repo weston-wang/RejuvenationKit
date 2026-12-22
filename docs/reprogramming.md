@@ -1272,6 +1272,50 @@ Three things about the retained figure, stated precisely:
 
 `examples/sorted_fraction_verdict.py` reproduces it.
 
+### The basis was never known, and that is most of the error
+
+Everything above treated the identity basis as exact. It is not: it is an SVD of fifteen
+finite trajectory samples. In array processing this is the sample-covariance problem — an
+interference subspace estimated from finite snapshots cancels imperfectly, and the residual
+leaks into the output. Here the leak lands directly in the retained component.
+
+Bootstrapping the **trajectories** (not the samples — the basis is what carries this
+uncertainty) over 400 draws, recomputing the rank-2 subspace each time:
+
+| | Estimate | 95% interval | p |
+| --- | ---: | --- | ---: |
+| Basis treated as known, *as previously reported* | −3.13 y | (−6.26, +0.00) | 0.0501 |
+| **With basis error propagated** | **−3.13 y** | **(−8.46, +2.20)** | **0.2479** |
+
+**87% of the variance is basis uncertainty; only 13% is donor sampling.** The quantity treated
+as exact carries nearly all the error.
+
+!!! danger "This supersedes two earlier claims on this page"
+
+    The retained estimate was never "at the exact edge of detectability at p = 0.0501". It is
+    **p = 0.25** once not knowing the subspace is accounted for. And the culture-count table
+    below priced the wrong resource: no number of sorted cultures touches 87% of the variance.
+
+What does move it is more **independent identity trajectories**, since basis error falls as
+their square root. Anchored at the measured 2.51 y spread at fifteen:
+
+| Trajectories | Basis SE | Combined SE | Half-width |
+| ---: | ---: | ---: | ---: |
+| **15 (today)** | 2.51 | 2.69 | ±5.28 |
+| 30 | 1.77 | 2.03 | ±3.97 |
+| **60** | **1.25** | **1.59** | **±3.12** — clears zero |
+| 90 | 1.02 | 1.42 | ±2.78 |
+
+Roughly **60 independent identity trajectories**, four times what exists, would bring the
+interval clear of zero at the measured point estimate — and even that assumes the estimate
+holds as the basis sharpens, which it need not.
+
+The donor-sampling floor alone is ±1.93 y, which *would* clear zero at −3.13. That is the
+whole point: **the subspace, not the sample, is what keeps this result from resolving.**
+
+`propagate_subspace_uncertainty` does this for any estimator built on a subspace, and
+`SubspaceUncertainty.verdict()` names where the error lives.
+
 ### What the decisive experiment actually costs
 
 At p = 0.0501 the temptation is to find a model that reads 0.049. The useful question is

@@ -36,7 +36,9 @@ laboratory choosing between clocks can choose the one that survives its protocol
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import math
+import random
+from collections.abc import Callable, Sequence
 
 import numpy as np
 import numpy.typing as npt
@@ -359,4 +361,140 @@ def adjudicate_subspace_rank(
         baseline_correlation=baseline,
         age_retention_floor=age_retention_floor,
         rows=tuple(rows),
+    )
+
+
+class SubspaceUncertainty(BaseModel):
+    """How much of an estimate's error comes from not knowing the identity subspace.
+
+    A projection treats its basis as exact. The basis is not exact: it is a singular value
+    decomposition of finitely many trajectory samples. In array processing this is the
+    sample-covariance problem, where an interference subspace estimated from finite snapshots
+    cancels imperfectly and the residual leaks into the output. Here the leak lands in
+    whatever quantity the projection was used to compute.
+
+    ``basis_error`` is the standard deviation of that quantity across bootstrap resamples of
+    the trajectory set, holding everything else fixed. ``sampling_error`` is the error that was
+    already being reported. Read :attr:`basis_share` before the interval: an estimate whose
+    error is mostly basis is not made more certain by more samples of the thing being measured.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str = Field(min_length=1)
+    estimate: float
+    sampling_error: float = Field(ge=0)
+    basis_error: float = Field(ge=0)
+    trajectories: int = Field(ge=2)
+    draws: int = Field(ge=2)
+
+    @property
+    def combined_error(self) -> float:
+        """The two independent error sources, added in quadrature."""
+        return float(math.sqrt(self.sampling_error**2 + self.basis_error**2))
+
+    @property
+    def basis_share(self) -> float:
+        """The fraction of total variance contributed by not knowing the basis."""
+        total = self.sampling_error**2 + self.basis_error**2
+        return float(self.basis_error**2 / total) if total > 0 else 0.0
+
+    @property
+    def degrees_of_freedom(self) -> float:
+        """Welch-Satterthwaite degrees of freedom for the combined error."""
+        sampling, basis = self.sampling_error**2, self.basis_error**2
+        if sampling + basis <= 0:
+            return 1.0
+        denominator = sampling**2 / max(1, self.trajectories - 1) + basis**2 / max(
+            1, self.draws - 1
+        )
+        return float((sampling + basis) ** 2 / denominator) if denominator > 0 else 1.0
+
+    def trajectories_needed(self, *, confidence: float = 1.96) -> int | None:
+        """How many trajectories would bring the interval clear of zero.
+
+        Returns ``None`` when the sampling error alone already exceeds the point estimate, in
+        which case a sharper basis cannot rescue the result and more samples are what is
+        needed. Assumes the basis error falls as the square root of the trajectory count, and
+        that the point estimate holds as the basis sharpens -- which it need not.
+        """
+        target = (abs(self.estimate) / confidence) ** 2 - self.sampling_error**2
+        if target <= 0:
+            return None
+        return math.ceil(self.trajectories * self.basis_error**2 / target)
+
+    def verdict(self) -> str:
+        """One line naming where the error lives and what would reduce it."""
+        share = self.basis_share
+        if share < 0.5:
+            return (
+                f"{self.name}: {self.estimate:+.2f} +/- {self.combined_error:.2f} y, "
+                f"{share:.0%} of it from the basis -- more samples would help most"
+            )
+        needed = self.trajectories_needed()
+        tail = (
+            f"about {needed} trajectories would clear zero"
+            if needed is not None
+            else "a sharper basis alone cannot clear zero"
+        )
+        return (
+            f"{self.name}: {self.estimate:+.2f} +/- {self.combined_error:.2f} y, "
+            f"{share:.0%} of it from not knowing the basis ({self.trajectories} "
+            f"trajectories); {tail}"
+        )
+
+
+def propagate_subspace_uncertainty(
+    estimator: Callable[[Sequence[tuple[Sequence[str], Sequence[str]]]], float],
+    *,
+    trajectories: Sequence[tuple[Sequence[str], Sequence[str]]],
+    sampling_error: float,
+    draws: int = 400,
+    seed: int = 0,
+    name: str = "estimate",
+) -> SubspaceUncertainty:
+    """Bootstrap the trajectory set to measure how much error the basis itself contributes.
+
+    ``estimator`` receives a resampled trajectory set and returns the scalar of interest,
+    recomputing the subspace from the set it is given. Resampling the TRAJECTORIES rather
+    than the samples is the point: the basis is what carries this uncertainty, so the
+    quantity being resampled must be the thing the basis is built from.
+
+    Raises when fewer than two trajectories are supplied, since a basis built from one
+    carries no measurable uncertainty, or when too few draws succeed to estimate a spread.
+    """
+    if len(trajectories) < 2:
+        raise ValueError("bootstrapping a basis requires at least two trajectories")
+    if draws < 2:
+        raise ValueError("at least two draws are required to estimate a spread")
+    if sampling_error < 0.0:
+        raise ValueError("the sampling error cannot be negative")
+
+    generator = random.Random(seed)
+    point = float(estimator(list(trajectories)))
+    values: list[float] = []
+    for _ in range(draws):
+        picked = [
+            trajectories[generator.randrange(len(trajectories))] for _ in range(len(trajectories))
+        ]
+        try:
+            value = float(estimator(picked))
+        except (ValueError, ZeroDivisionError, np.linalg.LinAlgError):
+            continue
+        if math.isfinite(value):
+            values.append(value)
+    if len(values) < max(2, draws // 10):
+        raise ValueError(
+            f"only {len(values)} of {draws} bootstrap draws succeeded, too few to "
+            "estimate the basis error"
+        )
+    mean = sum(values) / len(values)
+    variance = sum((value - mean) ** 2 for value in values) / (len(values) - 1)
+    return SubspaceUncertainty(
+        name=name,
+        estimate=point,
+        sampling_error=float(sampling_error),
+        basis_error=float(math.sqrt(variance)),
+        trajectories=len(trajectories),
+        draws=len(values),
     )

@@ -25,6 +25,33 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **The identity basis was never known, and it carries most of the error.** Every estimate in
+  this package treated the subspace basis as exact. It is not: it is an SVD of fifteen finite
+  trajectory samples. In array processing this is the sample-covariance problem, where an
+  interference subspace estimated from finite snapshots cancels imperfectly and the residual
+  leaks into the output; here the leak lands directly in the retained component.
+  Bootstrapping the TRAJECTORIES (not the samples -- the basis is what carries this
+  uncertainty) over 400 draws, recomputing the rank-2 subspace each time: the retained estimate
+  is -3.13 y (-8.46, +2.20) p = 0.2479, against -3.13 y (-6.26, +0.00) p = 0.0501 with the
+  basis treated as known. 87% of the variance is basis uncertainty and only 13% is donor
+  sampling.
+  THIS SUPERSEDES TWO EARLIER CLAIMS. The retained estimate was never at the exact edge of
+  detectability at p = 0.0501; it is p = 0.25 once not knowing the subspace is accounted for.
+  And the culture-count design table priced the wrong resource: no number of sorted cultures
+  touches 87% of the variance.
+  What moves it is more independent identity trajectories, since basis error falls as their
+  square root. Anchored at the measured 2.51 y spread at fifteen trajectories: 30 give a
+  combined SE of 2.03 and a half-width of 3.97; 60 give 1.59 and 3.12, which clears zero; 90
+  give 1.42 and 2.78. Roughly 60 independent trajectories, four times what exists, would bring
+  the interval clear of zero at the measured point estimate, and even that assumes the estimate
+  holds as the basis sharpens, which it need not. The donor-sampling floor alone is +/-1.93 y,
+  which WOULD clear zero at -3.13: the subspace, not the sample, is what keeps this from
+  resolving.
+  New in the library: `propagate_subspace_uncertainty` bootstraps a trajectory set for any
+  estimator built on a subspace, and `SubspaceUncertainty` reports the combined error, the
+  basis share, Welch-Satterthwaite degrees of freedom, and how many trajectories would clear
+  zero -- returning None when sampling error alone exceeds the estimate, since a sharper basis
+  cannot rescue that.
 - **Where the sorted contrast's variance lives, and what the decisive experiment costs.** At
   p = 0.0501 the temptation is to find a model reading 0.049; this asks where the variance is
   instead, which answers what to buy and does not depend on which side of the threshold the
