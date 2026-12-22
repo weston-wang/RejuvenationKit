@@ -47,6 +47,28 @@ Keep a Changelog format.
   none -- it is replicates of one line's day 0 to 28 trajectory plus the H9 and 201B7
   established lines. Four donors is the ceiling for the protocol-cancelling design in public
   data.
+- **The in vivo null re-run under the analysis built to overturn it, and it holds as a
+  BOUND.** The in vivo grid was first reported as eight separate cells with Holm correction and
+  nothing survived -- the most conservative analysis available, which leaves a fair objection
+  open: perhaps the conservatism produced the null rather than the biology. Re-run under the
+  analysis most likely to find an effect: within each tissue the clock reading is regressed on
+  treatment AND chronological age, absorbing the arm-to-arm age gap that produced the earlier
+  -0.573 y false positive rather than leaving it in the treatment coefficient; the contrast
+  stays protocol-matched; each tissue is de-attenuated by its own calibration slope; and the
+  tissues are combined by random-effects fusion, which borrows strength instead of testing each
+  alone. Per tissue: liver +0.010 (SE 0.072), muscle +0.169 (0.075), kidney +0.202 (0.074),
+  skin -0.195 (0.145). Spleen is excluded because its calibration slope is -0.307, so the clock
+  reads age backwards, the package's own reads_backwards guard blocks it, and dividing by a
+  negative slope silently flips a contrast's sign -- including it would be a sign error dressed
+  as a fifth data point.
+  Fused across the four working clocks, with Q = 8.43 on 3 df (p = 0.038, so the tissues
+  genuinely differ and random effects is the right model): +0.078 y (-0.063, +0.218) p = 0.28.
+  The null survives the analysis built to overturn it, and the estimate is faintly positive --
+  toward older, not younger.
+  What matters more is the KIND of null. It is not an underpowered shrug: the interval is only
+  +/-0.14 y wide, so the effect of in vivo OSK on these clocks is bounded above by about 0.22
+  years, under 9% of a mouse lifespan and well under the published in vivo claims. A bound says
+  what the experiment ruled out; eight failed tests say only that eight tests failed.
 - **Both confounders handled by construction rather than subtracted, giving the cleanest
   estimate in the package.** Every estimate here fought two confounders by subtracting noisy
   estimates of each, compounding their errors: correcting the pooled transient estimate that

@@ -1179,6 +1179,51 @@ This is the failure mode the whole package exists to catch, and it caught me. No
 grid above *does* age-match within 0.25 years, which is why its numbers differ from the raw
 ones here; the matching was doing essential work.
 
+## The in vivo null, under the analysis built to overturn it
+
+The in vivo grid was first reported as eight separate cells with Holm correction, and nothing
+survived. That is the most conservative analysis available, which leaves a fair objection
+open: perhaps the conservatism produced the null rather than the biology.
+
+So here it is under the analysis most likely to find an effect. Within each tissue the clock
+reading is regressed on treatment **and chronological age**, absorbing the arm-to-arm age gap
+that produced [the earlier false positive](#a-resolved-result-that-was-entirely-an-age-gap)
+rather than leaving it in the treatment coefficient. The contrast stays protocol-matched
+throughout. Each tissue is de-attenuated by its own calibration slope, then the tissues are
+combined by random-effects fusion, which borrows strength instead of testing each alone.
+
+| Tissue | n | Treated | Slope | Age gap | Estimate | SE |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| liver | 22 | 11 | 0.790 | 0.535 | +0.010 | 0.072 |
+| muscle | 22 | 11 | 0.652 | 0.535 | +0.169 | 0.075 |
+| kidney | 23 | 11 | 0.678 | 0.470 | +0.202 | 0.074 |
+| skin | 23 | 10 | 0.445 | 0.441 | −0.195 | 0.145 |
+
+Spleen is **excluded**: its calibration slope is −0.307, so the clock reads age backwards, the
+package's own `reads_backwards` guard blocks it, and dividing a contrast by a negative slope
+silently flips its sign. Including it would be a sign error dressed as a fifth data point.
+
+Fused across the four working clocks, with Q = 8.43 on 3 df (p = 0.038 — the tissues genuinely
+differ, so random effects is the right model):
+
+| | Estimate | 95% interval | p |
+| --- | ---: | --- | ---: |
+| **Pooled in vivo effect** | **+0.078 y** | **(−0.063, +0.218)** | **0.28** |
+
+**The null survives the analysis built to overturn it**, and the estimate is faintly positive —
+toward older, not younger.
+
+!!! abstract "What kind of null this is"
+
+    Not an underpowered shrug. The interval is **±0.14 years wide**, so the effect of in vivo
+    OSK on these clocks is **bounded above by about 0.22 years** — under 9% of a mouse
+    lifespan, and well under the published in vivo claims.
+
+    A bound says what the experiment ruled out. Eight failed tests say only that eight tests
+    failed.
+
+`examples/in_vivo_bounded.py` reproduces it.
+
 ## Both confounders handled, not subtracted
 
 Every estimate above fought two confounders by subtracting noisy estimates of each, which
