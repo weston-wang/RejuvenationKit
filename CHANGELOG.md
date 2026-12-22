@@ -17,6 +17,20 @@ Keep a Changelog format.
   on the scale of years or attenuated towards zero by a named factor. A programme no longer
   has to assemble five functions correctly to get the checks that decide whether its result
   means anything.
+- **A clock that reads backwards can no longer be certified as resolving its window.**
+  `ClockResolution.reads_backwards` reports a negative slope against age, and
+  `resolves_the_window` is now false whenever it holds. Until now an inverted clock whose
+  age-acceleration spread happened to be small passed the spread test and was reported as
+  resolving -- a real bug, found by checking the in vivo grid below rather than by reasoning
+  about it. A contrast read through such a clock has its SIGN reversed, not merely its scale
+  shrunk, so a negative reading means the tissue aged; no sample size and no correction
+  rescues it. `correct_for_attenuation` already refused these, including with
+  `refuse_below_minimum=False`, but that refusal only fires if a correction is asked for, so
+  the condition is now visible on the resolution itself.
+  Four of the twelve cells in the in vivo grid below fall to this, and the grid now excludes
+  them from the multiplicity correction rather than printing them without a bracket, which
+  invited the misreading the guard exists to prevent. The surviving eight are corrected among
+  themselves.
 - **In vivo OSK reported as a corrected grid of brackets, not as a refusal.** The package
   previously published no in vivo estimate from GSE190665 because six tissue clocks fail the
   resolution check. That is the right default and the wrong final answer: resolution licenses

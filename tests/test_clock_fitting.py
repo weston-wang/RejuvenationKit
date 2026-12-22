@@ -239,3 +239,64 @@ def test_decomposition_stays_linear_in_the_number_of_cpgs() -> None:
     )
     assert time.perf_counter() - started < 5.0
     assert contrast.identity_years == pytest.approx(contrast.total_years, rel=1e-9)
+
+
+def test_a_clock_that_reads_backwards_never_resolves_its_window() -> None:
+    """A negative slope reverses a contrast's sign, so it must fail regardless of spread."""
+    from rejuvenatekit.clock_fitting import ClockResolution
+
+    # The spread test on its own would pass this clock: its age-acceleration spread is
+    # comfortably below the chronological spread. But the slope is negative, so held-out
+    # predictions FALL as true age rises and any contrast read through it has its sign
+    # reversed. Before this guard the package certified such a clock as resolving.
+    inverted = ClockResolution(
+        name="inverted tissue clock",
+        samples=20,
+        age_window=(1.7, 2.3),
+        held_out_error=0.3,
+        acceleration_sd=0.10,
+        chronological_spread=0.20,
+        bias=0.0,
+        slope=-0.766,
+        slope_standard_error=0.2,
+    )
+    assert inverted.reads_backwards
+    assert not inverted.resolves_the_window
+    assert inverted.acceleration_sd < inverted.chronological_spread
+
+    forwards = inverted.model_copy(update={"slope": 0.766})
+    assert not forwards.reads_backwards
+    assert forwards.resolves_the_window
+
+    # A clock that merely fails the spread test is not "backwards", which is a different
+    # and worse condition: attenuation understates, inversion reverses.
+    noisy = inverted.model_copy(update={"slope": 0.2, "acceleration_sd": 0.9})
+    assert not noisy.reads_backwards
+    assert not noisy.resolves_the_window
+
+
+def test_attenuation_correction_refuses_an_inverted_clock_either_way() -> None:
+    """Dividing by a negative slope flips the sign, so no flag may permit it."""
+    from rejuvenatekit.calibration import correct_for_attenuation
+    from rejuvenatekit.clock_fitting import ClockResolution
+
+    inverted = ClockResolution(
+        name="inverted tissue clock",
+        samples=20,
+        age_window=(1.7, 2.3),
+        held_out_error=0.3,
+        acceleration_sd=0.4,
+        chronological_spread=0.2,
+        bias=0.0,
+        slope=-0.766,
+        slope_standard_error=0.2,
+    )
+    for refuse in (True, False):
+        with pytest.raises(ValueError, match="does not track age"):
+            correct_for_attenuation(
+                -0.16,
+                0.11,
+                inverted,
+                clock="inverted tissue clock",
+                refuse_below_minimum=refuse,
+            )

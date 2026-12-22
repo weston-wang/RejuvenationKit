@@ -1094,45 +1094,50 @@ of a failed-to-reprogram arm. Both protocol-matched comparators are now carried:
 | 4F Control — transgene, never dosed | the drug plus induction |
 | WT Treated (+Dox) — dosed, no transgene | induction, given the drug |
 
-Twelve cells, ranked by raw p, with Holm and Benjamini–Hochberg across the grid:
+**Four of the twelve cells are withheld before anything is tested.** The Liver and Spleen
+clocks have *negative* slope against age (−0.766 and −0.499) — they read backwards. A
+contrast read through an inverted clock has its **sign reversed**, not merely its scale
+shrunk, so a negative reading there means the tissue got *older*. Neither the observed value
+nor a corrected one is interpretable at any sample size, so those cells are excluded from the
+grid and from the multiplicity correction rather than printed without a bracket.
+
+`ClockResolution.reads_backwards` reports this, and `resolves_the_window` is false whenever
+it is true. That second part was a genuine bug until now: an inverted clock whose
+age-acceleration spread happened to be small passed the spread test and was certified as
+resolving its window. It cannot — no sample size rescues a sign error.
+
+The eight interpretable cells, ranked by raw p, with Holm and Benjamini–Hochberg over those
+eight:
 
 | Tissue | Comparator | Treated | Control | Observed | p | Holm | BH | Slope | Bracket |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Skin | transgene, no dox | 10 | 7 | −0.356 y | 0.021 | 0.247 | 0.247 | 0.278 | −1.28 to −0.36 |
-| Muscle | transgene, no dox | 11 | 5 | −0.237 y | 0.045 | 0.500 | 0.273 | 0.737 | −0.32 to −0.24 |
-| Liver | transgene, no dox | 11 | 5 | −0.160 y | 0.180 | 1.000 | 0.475 | **−0.766** | — |
-| Lung | dox, no transgene | 6 | 2 | −0.123 y | 0.208 | 1.000 | 0.475 | 0.678 | −0.18 to −0.12 |
-| Lung | transgene, no dox | 10 | 6 | −0.141 y | 0.235 | 1.000 | 0.475 | 0.678 | −0.21 to −0.14 |
-| Muscle | dox, no transgene | 6 | 2 | −0.236 y | 0.237 | 1.000 | 0.475 | 0.737 | −0.32 to −0.24 |
-| Spleen | transgene, no dox | 8 | 2 | −0.149 y | 0.288 | 1.000 | 0.494 | **−0.499** | — |
-| Kidney | transgene, no dox | 11 | 6 | −0.071 y | 0.427 | 1.000 | 0.571 | 0.206 | −0.35 to −0.07 |
-| Skin | dox, no transgene | 5 | 2 | −0.185 y | 0.428 | 1.000 | 0.571 | 0.278 | −0.67 to −0.19 |
-| Liver | dox, no transgene | 6 | 2 | **+0.083 y** | 0.538 | 1.000 | 0.645 | **−0.766** | — |
-| Kidney | dox, no transgene | 6 | 2 | −0.081 y | 0.644 | 1.000 | 0.703 | 0.206 | −0.39 to −0.08 |
-| Spleen | dox, no transgene | 4 | 2 | −0.051 y | 0.830 | 1.000 | 0.830 | **−0.499** | — |
+| Skin | transgene, no dox | 10 | 7 | −0.356 y | 0.021 | 0.165 | 0.165 | 0.278 | −1.28 to −0.36 |
+| Muscle | transgene, no dox | 11 | 5 | −0.237 y | 0.045 | 0.318 | 0.182 | 0.737 | −0.32 to −0.24 |
+| Lung | dox, no transgene | 6 | 2 | −0.123 y | 0.208 | 1.000 | 0.380 | 0.678 | −0.18 to −0.12 |
+| Lung | transgene, no dox | 10 | 6 | −0.141 y | 0.235 | 1.000 | 0.380 | 0.678 | −0.21 to −0.14 |
+| Muscle | dox, no transgene | 6 | 2 | −0.236 y | 0.237 | 1.000 | 0.380 | 0.737 | −0.32 to −0.24 |
+| Kidney | transgene, no dox | 11 | 6 | −0.071 y | 0.427 | 1.000 | 0.490 | 0.206 | −0.35 to −0.07 |
+| Skin | dox, no transgene | 5 | 2 | −0.185 y | 0.428 | 1.000 | 0.490 | 0.278 | −0.67 to −0.19 |
+| Kidney | dox, no transgene | 6 | 2 | −0.081 y | 0.644 | 1.000 | 0.644 | 0.206 | −0.39 to −0.08 |
 
-**Nothing survives either correction.** Zero of twelve at 0.05. Only two of the twelve clocks
-resolve their window.
+**Nothing survives either correction.** Zero of eight at 0.05. Only two of the twelve clocks
+resolve their window at all.
 
-**A third of the grid is uninterpretable at any sample size.** Liver and Spleen clocks have
-*negative* slope against age — they run backwards — so no contrast read through them means
-anything, and the bracket correctly refuses rather than returning a number. That is four
-cells gone before power is even discussed, and it is not a finding about reprogramming.
-
-**What the per-cell tests miss.** Every point estimate but one is negative. Against the
-transgene-matched comparator all six tissues are negative (sign test p = 0.031; p = 0.125
-restricted to the four forward-running clocks). Tissues share animals and the two comparators
-share the treated arm, so these are anti-conservative and belong in the "pattern, not result"
-column — but a reader deserves to see them rather than twelve independent nulls.
+**What the per-cell tests miss.** Every interpretable point estimate is negative. Against the
+transgene-matched comparator all six tissues were negative before the inverted ones were
+removed (sign test p = 0.031; p = 0.125 across the four forward-running clocks, which is the
+figure to quote). Tissues share animals and the two comparators share the treated arm, so
+these are anti-conservative and belong in the "pattern, not result" column — but a reader
+deserves to see them rather than eight independent nulls.
 
 **The binding constraint is identifiable:** the dox-matched arm has two animals per tissue.
 The transgene-matched comparator has five to seven, and that is where both of the smallest
-p-values sit. Unlike the human corpus, this is a fixable constraint — it wants more
-WT+Dox animals, not a better clock.
+p-values sit. Unlike the human corpus, this constraint is fixable — it wants more WT+Dox
+animals, not a better clock.
 
 The honest summary: effects of hundredths to a third of a year against a two-year lifespan,
-consistently negative in direction, none established, and a third of the readout resting on
-clocks that run backwards. `examples/in_vivo_osk_grid.py` reproduces the table.
+consistently negative in direction, none established, and a third of the readout discarded
+because the clocks behind it run backwards. `examples/in_vivo_osk_grid.py` reproduces the table.
 
 ## The clock that predicts age best is not the clock that measures interventions best
 

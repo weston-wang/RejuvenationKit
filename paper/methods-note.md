@@ -641,32 +641,34 @@ animals received doxycycline and carry no transgene, isolating induction given t
 serving as the in vivo analogue of a failed-to-reprogram arm. Twelve cells are tested across six
 tissues, so \(p\)-values are corrected by Holm and Benjamini-Hochberg over the grid.
 
-**Table 11o. In vivo OSK, both comparators, ranked by raw \(p\).**
+Four of the twelve cells are withheld before any test is run. The Liver and Spleen clocks have
+negative slope against age (\(-0.766\) and \(-0.499\)): they read backwards, so a contrast read
+through them has its sign reversed rather than merely its scale shrunk, and a negative reading
+means the tissue aged. ``ClockResolution.reads_backwards`` reports this and
+``resolves_the_window`` is false whenever it holds -- a condition that was not previously
+enforced, so an inverted clock whose age-acceleration spread happened to be small was certified
+as resolving its window. No sample size rescues a sign error, so those cells are excluded from
+the grid and from the multiplicity correction rather than reported without a bracket.
+
+**Table 11o. In vivo OSK, the eight interpretable cells, ranked by raw \(p\).**
 
 | Tissue | Comparator | Treated | Control | Observed | \(p\) | Holm | BH | Slope | Bracket |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| Skin | transgene, no dox | 10 | 7 | −0.356 y | 0.021 | 0.247 | 0.247 | 0.278 | −1.28 to −0.36 |
-| Muscle | transgene, no dox | 11 | 5 | −0.237 y | 0.045 | 0.500 | 0.273 | 0.737 | −0.32 to −0.24 |
-| Liver | transgene, no dox | 11 | 5 | −0.160 y | 0.180 | 1.000 | 0.475 | −0.766 | -- |
-| Lung | dox, no transgene | 6 | 2 | −0.123 y | 0.208 | 1.000 | 0.475 | 0.678 | −0.18 to −0.12 |
-| Lung | transgene, no dox | 10 | 6 | −0.141 y | 0.235 | 1.000 | 0.475 | 0.678 | −0.21 to −0.14 |
-| Muscle | dox, no transgene | 6 | 2 | −0.236 y | 0.237 | 1.000 | 0.475 | 0.737 | −0.32 to −0.24 |
-| Spleen | transgene, no dox | 8 | 2 | −0.149 y | 0.288 | 1.000 | 0.494 | −0.499 | -- |
-| Kidney | transgene, no dox | 11 | 6 | −0.071 y | 0.427 | 1.000 | 0.571 | 0.206 | −0.35 to −0.07 |
-| Skin | dox, no transgene | 5 | 2 | −0.185 y | 0.428 | 1.000 | 0.571 | 0.278 | −0.67 to −0.19 |
-| Liver | dox, no transgene | 6 | 2 | +0.083 y | 0.538 | 1.000 | 0.645 | −0.766 | -- |
-| Kidney | dox, no transgene | 6 | 2 | −0.081 y | 0.644 | 1.000 | 0.703 | 0.206 | −0.39 to −0.08 |
-| Spleen | dox, no transgene | 4 | 2 | −0.051 y | 0.830 | 1.000 | 0.830 | −0.499 | -- |
+| Skin | transgene, no dox | 10 | 7 | −0.356 y | 0.021 | 0.165 | 0.165 | 0.278 | −1.28 to −0.36 |
+| Muscle | transgene, no dox | 11 | 5 | −0.237 y | 0.045 | 0.318 | 0.182 | 0.737 | −0.32 to −0.24 |
+| Lung | dox, no transgene | 6 | 2 | −0.123 y | 0.208 | 1.000 | 0.380 | 0.678 | −0.18 to −0.12 |
+| Lung | transgene, no dox | 10 | 6 | −0.141 y | 0.235 | 1.000 | 0.380 | 0.678 | −0.21 to −0.14 |
+| Muscle | dox, no transgene | 6 | 2 | −0.236 y | 0.237 | 1.000 | 0.380 | 0.737 | −0.32 to −0.24 |
+| Kidney | transgene, no dox | 11 | 6 | −0.071 y | 0.427 | 1.000 | 0.490 | 0.206 | −0.35 to −0.07 |
+| Skin | dox, no transgene | 5 | 2 | −0.185 y | 0.428 | 1.000 | 0.490 | 0.278 | −0.67 to −0.19 |
+| Kidney | dox, no transgene | 6 | 2 | −0.081 y | 0.644 | 1.000 | 0.644 | 0.206 | −0.39 to −0.08 |
 
-No cell survives either correction, and only two of the twelve clocks resolve their window. Four
-cells rest on clocks whose slope against age is negative -- the Liver and Spleen clocks run
-backwards -- so no contrast read through them is interpretable at any sample size, and the
-bracket withholds a number rather than supplying one. That is a third of the grid lost before
-power is discussed, and it is a statement about the clocks rather than about reprogramming.
+No cell survives either correction, and only two of the twelve clocks resolve their window.
 
-The per-cell tests miss the one visible pattern: every point estimate but one is negative, and
-against the transgene-matched comparator all six tissues are (sign test \(p = 0.031\), or
-\(p = 0.125\) restricted to the four forward-running clocks). Tissues share animals and the two
+The per-cell tests miss the one visible pattern: every interpretable point estimate is negative, and
+against the transgene-matched comparator all six tissues were before the inverted clocks were
+removed (sign test \(p = 0.031\); \(p = 0.125\) across the four forward-running clocks, which is
+the figure to quote). Tissues share animals and the two
 comparators share the treated arm, so these are anti-conservative and we report them as a
 pattern rather than a result.
 

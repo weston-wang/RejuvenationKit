@@ -134,6 +134,26 @@ class ClockResolution(BaseModel):
         return self.slope
 
     @property
+    def reads_backwards(self) -> bool:
+        """Whether the clock is anti-correlated with age in this window.
+
+        A negative slope means held-out predictions fall as true age rises: the clock runs
+        backwards. This is worse than attenuation and categorically different from it. An
+        attenuated clock understates a change; an inverted one reverses its sign, so a
+        contrast read through it reports rejuvenation when the tissue has aged. The reading
+        cannot be rescued by any correction or sample size, and the sign of the raw
+        contrast is not interpretable either -- not merely the corrected one.
+
+        It arises readily when a clock is fitted on a cohort whose age range is narrow
+        relative to its noise, which is the usual situation for a tissue clock in an
+        intervention study. Two of the six tissue clocks fitted on a published in vivo
+        series read backwards this way. ``correct_for_attenuation`` refuses such a clock,
+        but that refusal only fires if a correction is asked for, so check this before
+        reporting any contrast.
+        """
+        return self.slope < 0.0
+
+    @property
     def resolves_the_window(self) -> bool:
         """Whether held-out predictions order the reference animals inside the window.
 
@@ -142,6 +162,8 @@ class ClockResolution(BaseModel):
         the resolution for the effect a study is powered to find, which is what
         :meth:`detectable_effect` quantifies.
         """
+        if self.reads_backwards:
+            return False
         return self.acceleration_sd < self.chronological_spread
 
     def detectable_effect(self, units: int, *, power: float = 0.8, alpha: float = 0.05) -> float:

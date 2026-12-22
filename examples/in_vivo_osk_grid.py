@@ -113,7 +113,14 @@ for tissue in sorted(info["tissue"].unique()):
             "p": float(result.pvalue),
             "slope": resolution.slope,
             "resolves": resolution.resolves_the_window,
+            "backwards": resolution.reads_backwards,
         }
+        if resolution.reads_backwards:
+            # The clock is anti-correlated with age here, so the SIGN of this contrast is
+            # reversed, not merely its scale. Printing the observed number beside the
+            # others invites exactly the misreading the guard exists to prevent.
+            row["observed"] = float("nan")
+            row["p"] = float("nan")
         try:
             corrected = correct_for_attenuation(
                 difference, error, resolution, clock=clock.name, refuse_below_minimum=False
@@ -123,8 +130,21 @@ for tissue in sorted(info["tissue"].unique()):
             row["low"] = row["high"] = float("nan")
         rows.append(row)
 
-grid = pd.DataFrame(rows)
-print(f"{len(grid)} cells tested across {grid['tissue'].nunique()} tissues\n")
+everything = pd.DataFrame(rows)
+inverted = everything[everything["backwards"]]
+grid = everything[~everything["backwards"]].reset_index(drop=True)
+print(f"{len(everything)} cells tested across {everything['tissue'].nunique()} tissues")
+if not inverted.empty:
+    tissues = ", ".join(sorted(set(inverted["tissue"])))
+    slopes = ", ".join(f"{value:+.3f}" for value in sorted(set(inverted["slope"])))
+    print(
+        f"\n{len(inverted)} cells withheld: the {tissues} clocks read BACKWARDS against age"
+        f"\n  (slopes {slopes}). A contrast read through an inverted clock has its SIGN"
+        f"\n  reversed, so neither the observed value nor a corrected one is interpretable,"
+        f"\n  at any sample size. They are excluded from the grid and from the multiplicity"
+        f"\n  correction rather than printed without a bracket."
+    )
+print()
 order = np.argsort(grid["p"].to_numpy())
 ranked = grid.iloc[order].reset_index(drop=True)
 m = len(ranked)
@@ -153,9 +173,9 @@ print(
     .round(3)
     .to_string(index=False)
 )
-print(f"\nsurviving Holm at 0.05: {(ranked['holm'] < 0.05).sum()} of {m}")
+print(f"\nsurviving Holm at 0.05: {(ranked['holm'] < 0.05).sum()} of {m} interpretable cells")
 print(f"surviving Benjamini-Hochberg at 0.05: {(ranked['bh'] < 0.05).sum()} of {m}")
-print(f"clocks that resolve their window: {grid['resolves'].sum()} of {len(grid)}")
+print(f"clocks that resolve their window: {everything['resolves'].sum()} of {len(everything)}")
 
 # The per-cell tests miss the one pattern that is visible: every tissue points the same way.
 for comparator in sorted(grid["comparator"].unique()):
