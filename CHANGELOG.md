@@ -25,6 +25,28 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **Where the sorted contrast's variance lives, and what the decisive experiment costs.** At
+  p = 0.0501 the temptation is to find a model reading 0.049; this asks where the variance is
+  instead, which answers what to buy and does not depend on which side of the threshold the
+  estimate falls. Decomposing the eleven within-culture contrasts: donor explains 11% of the
+  sum of squares, timepoint 23%, residual 66%, with a within-donor SD of 6.22 y against a
+  between-donor component that estimates to ZERO (ICC = 0.000).
+  That is counterintuitive and it matters. Every donor's retained value sits inside the same
+  within-donor spread, so there is no donor-level variance to average down, the standard error
+  depends only on the TOTAL number of sorted cultures, and donors trade against timepoints one
+  for one: four donors at six days gives SE 1.27 and eight donors at three days gives 1.27
+  exactly. So the decisive experiment is far cheaper than recruiting ten donors with a
+  failed-to-reprogram arm -- about forty-eight sorted cultures detects the measured 3.13 y at
+  80% power, and sorting more timepoints out of cultures a lab already runs costs a fraction of
+  recruitment.
+  The caveat it rests on: a between-donor variance of zero is a moment estimate from four
+  donors truncated at zero, so it is a floor and not a measurement. A design assuming strict
+  interchangeability would be betting on it, so the row to plan from is six donors by six days
+  rather than four by twelve.
+  Also recorded: `time_course` (GSE54848) was checked for additional comparator donors and has
+  none -- it is replicates of one line's day 0 to 28 trajectory plus the H9 and 201B7
+  established lines. Four donors is the ceiling for the protocol-cancelling design in public
+  data.
 - **Both confounders handled by construction rather than subtracted, giving the cleanest
   estimate in the package.** Every estimate here fought two confounders by subtracting noisy
   estimates of each, compounding their errors: correcting the pooled transient estimate that

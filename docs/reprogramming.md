@@ -1227,6 +1227,44 @@ Three things about the retained figure, stated precisely:
 
 `examples/sorted_fraction_verdict.py` reproduces it.
 
+### What the decisive experiment actually costs
+
+At p = 0.0501 the temptation is to find a model that reads 0.049. The useful question is
+where the variance sits, which answers what to buy and does not depend on which side of the
+threshold the current estimate falls.
+
+Decomposing the eleven within-culture contrasts: **donor explains 11%** of the sum of squares,
+**timepoint 23%**, **residual 66%**. The variance components give a within-donor SD of
+**6.22 years** against a between-donor component that estimates to **zero** (ICC = 0.000).
+
+That is counterintuitive and it matters. Every donor's retained value sits inside the same
+within-donor spread, so there is no donor-level variance to average down. The standard error
+then depends only on the **total number of sorted cultures**, and donors trade against
+timepoints one for one — four donors × six days gives SE 1.27, eight donors × three days gives
+1.27 exactly.
+
+| Donors | Days each | SE | Half-width | Smallest detectable |
+| ---: | ---: | ---: | ---: | ---: |
+| **4 (today)** | 3 | 1.80 | ±5.72 | 7.23 y |
+| 4 | 6 | 1.27 | ±4.04 | 5.11 y |
+| **6** | **6** | **1.04** | **±2.67** | **3.54 y** |
+| 8 | 6 | 0.90 | ±2.12 | 2.88 y |
+| 10 | 6 | 0.80 | ±1.82 | 2.49 y |
+
+So the decisive experiment is **far cheaper than recruiting ten donors with a
+failed-to-reprogram arm**. About **forty-eight sorted cultures** detects the measured 3.13
+years at 80% power, and sorting more timepoints out of cultures a lab already runs costs a
+fraction of recruitment.
+
+!!! caution "The caveat this rests on"
+
+    A between-donor variance of zero is a moment estimate from four donors, truncated at zero.
+    It is a floor, not a measurement, and a design assuming strict interchangeability would be
+    betting on it. Plan from **six donors × six days** rather than four × twelve — the hedge
+    costs little.
+
+`examples/sorted_design.py` reproduces it.
+
 ## The corrected pooled estimate
 
 This package reported a pooled retained effect of **−3.11 years** across thirteen donors and
