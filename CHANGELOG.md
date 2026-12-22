@@ -25,6 +25,25 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **The subspace guards moved into the path people actually take.** The three guards above
+  shipped as library functions, so the package's own recommended entry point --
+  `assess_reprogramming_experiment`, the "one call instead of sixteen" -- knew nothing about
+  them. A user following that advice got the donor, comparator and age-balance guards and NONE
+  of the subspace protections. A guard that is available but off the default path is one most
+  users will never run.
+  The entry point now takes an optional `subspace` and `subspace_adjudicated_for`, and blocks
+  when: a subspace arrives without the trajectory count its rank was adjudicated for, since a
+  rank taken on trust cannot be checked; that count disagrees with the set the subspace was
+  built from; the subspace shares fewer than two CpGs with the clock, so the projection cannot
+  be applied at all; or the identity share falls below 50%. The relevance object is carried on
+  the result either way, as a new `relevance` field.
+  Most important for anyone reaching for this first: calling it WITHOUT a subspace still
+  reports an estimate, but declares it to be the raw contrast containing whatever identity
+  change the protocol produced. For a conversion protocol that has been most of the apparent
+  effect, and calling it rejuvenation is the error this package exists to prevent. Omission is
+  declared, never silently allowed.
+  The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
+  restriction breaks orthonormality and an un-normalised basis would misreport the share.
 - **The age floor cannot tell a relevant subspace from an irrelevant one, and the failure
   favours the irrelevant.** Rank adjudication checks that a subspace does not absorb
   chronological age. That is necessary and NOT sufficient. Splitting the 23 trajectories by

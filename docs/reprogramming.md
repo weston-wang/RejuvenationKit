@@ -1316,6 +1316,37 @@ limits this result.
 
 `examples/rank_selection_error.py` reproduces it.
 
+### The guards now sit in the path people actually take
+
+The three subspace guards above shipped as library functions, which meant the package's own
+recommended entry point — [one call instead of sixteen](#one-call-instead-of-sixteen) — knew
+nothing about them. A user following that advice got the donor, comparator and age-balance
+guards and **none** of the subspace protections. A guard that is available but not on the
+default path is a guard most users will not run.
+
+`assess_reprogramming_experiment` now takes an optional `subspace` and
+`subspace_adjudicated_for`, and enforces:
+
+- **Blocked** when a subspace arrives without the trajectory count its rank was adjudicated
+  for — a rank taken on trust cannot be checked.
+- **Blocked** when that count disagrees with the set the subspace was built from.
+- **Blocked** when the subspace shares fewer than two CpGs with the clock, so the projection
+  cannot be applied at all.
+- **Blocked** when the identity share falls below 50%, with the relevance object carried on
+  the result either way.
+
+And the case that matters most for anyone reaching for this first:
+
+!!! warning "Omitting the subspace is declared, never silently allowed"
+
+    Called without one, the assessment still reports an estimate — but declares that it is the
+    **raw contrast**, containing whatever identity change the protocol produced. For a
+    conversion protocol that has been most of the apparent effect, and calling it rejuvenation
+    is the error this package exists to prevent.
+
+The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
+restriction breaks orthonormality and an un-normalised basis would misreport the share.
+
 ### The age floor cannot tell a relevant subspace from an irrelevant one
 
 Rank adjudication checks that a subspace does not absorb chronological age. That is necessary

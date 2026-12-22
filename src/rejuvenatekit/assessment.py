@@ -49,6 +49,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from rejuvenatekit.calibration import GroupBalance, compare_group_balance
 from rejuvenatekit.clock_fitting import ClockResolution
 from rejuvenatekit.reprogramming import LinearClock
+from rejuvenatekit.subspace import IdentitySubspace, SubspaceRelevance
 
 __all__ = [
     "ReprogrammingAssessment",
@@ -73,6 +74,7 @@ class ReprogrammingAssessment(BaseModel):
     bracket: tuple[float, float] | None = None
     probability: float | None = None
     balance: GroupBalance | None = None
+    relevance: SubspaceRelevance | None = None
     blocked_by: tuple[str, ...] = ()
     declared: tuple[str, ...] = ()
 
@@ -126,6 +128,8 @@ def assess_reprogramming_experiment(
     name: str,
     comparator_is_protocol_matched: bool,
     control_ages: Sequence[float] | None = None,
+    subspace: IdentitySubspace | None = None,
+    subspace_adjudicated_for: int | None = None,
     minimum_donors: int = 3,
     implausible_age: float = 200.0,
 ) -> ReprogrammingAssessment:
@@ -142,6 +146,15 @@ def assess_reprogramming_experiment(
     person at the same age, so the age-balance guard is satisfied by construction and
     checking it proves nothing; leave it unset and the result says so rather than reporting
     a guard it did not really apply.
+
+    ``subspace`` removes identity change before the estimate is reported, and is what makes
+    the difference between a retained estimate and a raw contrast. Supplying one also enables
+    two guards that cannot be run without it: that the subspace is **relevant** to this
+    contrast, and that its rank was adjudicated for the trajectory set it was built from, which
+    ``subspace_adjudicated_for`` states. Omitting it is permitted and declared, never silently
+    allowed, because for any reprogramming protocol the uncorrected contrast contains the
+    cell's change of identity and reporting it as rejuvenation is this package's central
+    warning.
     """
     if not (len(treated_columns) == len(control_columns) == len(donors) == len(ages)):
         raise ValueError("treated, control, donors and ages must be the same length")
@@ -253,12 +266,75 @@ def assess_reprogramming_experiment(
             "separable from the effect afterwards"
         )
 
+    # Guards 8 and 9: identity change. A reprogramming contrast contains the cell's change
+    # of identity, and without a subspace the figure below is not a retained estimate.
+    relevance: SubspaceRelevance | None = None
+    if subspace is None:
+        declared.append(
+            "no identity subspace, so the estimate below is the raw contrast and contains "
+            "whatever identity change the protocol produced; for a conversion protocol that "
+            "has been most of the apparent effect, and calling it rejuvenation is the error "
+            "this package exists to prevent"
+        )
+    else:
+        if subspace_adjudicated_for is None:
+            blocked.append(
+                "a subspace was supplied without saying how many trajectories its rank was "
+                "adjudicated for; a rank inherited from another set under-removes identity "
+                "and inflates what is reported as retained, so it cannot be taken on trust"
+            )
+        elif subspace.trajectories != subspace_adjudicated_for:
+            blocked.append(
+                f"the subspace's rank was adjudicated for {subspace_adjudicated_for} "
+                f"trajectories but it was built from {subspace.trajectories}; rank and "
+                "trajectory set must be adjudicated together"
+            )
+        basis = subspace.matrix()
+        restricted = [cpg for cpg in subspace.cpgs if cpg in set(shared)]
+        if len(restricted) < 2:
+            blocked.append(
+                "the subspace and the clock share fewer than two CpGs, so the projection "
+                "cannot be applied to this contrast at all"
+            )
+        else:
+            rows = [list(subspace.cpgs).index(cpg) for cpg in restricted]
+            order = [list(shared).index(cpg) for cpg in restricted]
+            # Restricting to shared CpGs breaks orthonormality, so re-orthonormalise
+            # before projecting: an un-normalised basis would misreport the share.
+            trimmed, _ = np.linalg.qr(basis[rows, :])
+            total_movement, identity_movement = 0.0, 0.0
+            for treated, control in zip(treated_columns, control_columns, strict=True):
+                start = profiles.loc[restricted, control].to_numpy(dtype=np.float64)
+                end = profiles.loc[restricted, treated].to_numpy(dtype=np.float64)
+                delta = end - start
+                partial = weights[order]
+                anchor = (
+                    float(profiles.loc[shared, control].to_numpy(dtype=np.float64) @ weights)
+                    + clock.intercept
+                )
+                moved = float(clock.to_years(anchor + float(delta @ partial))) - float(
+                    clock.to_years(anchor)
+                )
+                within = float(
+                    clock.to_years(anchor + float((trimmed @ (trimmed.T @ delta)) @ partial))
+                ) - float(clock.to_years(anchor))
+                total_movement += moved
+                identity_movement += within
+            relevance = SubspaceRelevance(
+                name=f"{name}: subspace relevance",
+                total_movement=total_movement,
+                identity_movement=identity_movement,
+            )
+            if not relevance.relevant:
+                blocked.append(relevance.verdict())
+
     if blocked:
         return ReprogrammingAssessment(
             name=name,
             donors=len(unique),
             arrays=len(treated_columns) + len(control_columns),
             balance=balance,
+            relevance=relevance,
             blocked_by=tuple(blocked),
             declared=tuple(declared),
         )
@@ -284,5 +360,6 @@ def assess_reprogramming_experiment(
         bracket=bracket,
         probability=probability,
         balance=balance,
+        relevance=relevance,
         declared=tuple(declared),
     )

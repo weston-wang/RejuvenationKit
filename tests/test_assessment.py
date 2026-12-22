@@ -9,6 +9,7 @@ import pytest
 from rejuvenatekit.assessment import assess_reprogramming_experiment
 from rejuvenatekit.clock_fitting import ClockResolution
 from rejuvenatekit.reprogramming import LinearClock
+from rejuvenatekit.subspace import IdentitySubspace, identity_subspace
 
 CPGS = [f"cg{index:08d}" for index in range(40)]
 
@@ -213,3 +214,127 @@ def test_mismatched_input_lengths_are_refused_outright() -> None:
             name="bad",
             comparator_is_protocol_matched=True,
         )
+
+
+def _subspace_fixture() -> tuple[pd.DataFrame, IdentitySubspace, LinearClock, ClockResolution]:
+    """A paired contrast whose movement lies mostly along one known direction."""
+    cpgs = [f"cg{index:08d}" for index in range(60)]
+    rng = np.random.default_rng(17)
+    frame = pd.DataFrame(
+        rng.uniform(0.35, 0.65, (len(cpgs), 12)),
+        index=cpgs,
+        columns=[f"c{index}" for index in range(12)],
+    )
+    direction = np.zeros(len(cpgs))
+    direction[:20] = 0.12
+    # Trajectory endpoints defining the identity direction.
+    for index in (8, 9, 10, 11):
+        frame.iloc[:, index] = frame.iloc[:, index - 4].to_numpy() + direction
+    # Treated arms move along the same direction, so the subspace is relevant to them.
+    for index in (0, 1, 2, 3):
+        frame.iloc[:, index] = frame.iloc[:, index + 4].to_numpy() + direction * 0.8
+    clock = LinearClock(
+        name="toy",
+        coefficients=tuple(
+            (cpg, 0.02 if position < 20 else 0.005) for position, cpg in enumerate(cpgs)
+        ),
+        intercept=0.0,
+        transform="identity",
+    )
+    resolution = ClockResolution(
+        name="toy",
+        samples=20,
+        age_window=(40.0, 70.0),
+        slope=1.0,
+        slope_standard_error=0.1,
+        held_out_error=4.0,
+        bias=0.0,
+        acceleration_sd=5.0,
+        chronological_spread=12.0,
+    )
+    subspace = identity_subspace(
+        frame,
+        trajectories=[([f"c{i}"], [f"c{i + 4}"]) for i in (4, 5, 6, 7)],
+        cpgs=cpgs,
+        rank=1,
+        name="toy subspace",
+    )
+    return frame, subspace, clock, resolution
+
+
+def test_a_subspace_without_its_adjudicated_count_is_refused() -> None:
+    """A rank taken on trust cannot be checked, so it is not accepted."""
+    frame, subspace, clock, resolution = _subspace_fixture()
+    result = assess_reprogramming_experiment(
+        frame,
+        treated_columns=["c0", "c1", "c2", "c3"],
+        control_columns=["c4", "c5", "c6", "c7"],
+        donors=["d1", "d2", "d3", "d4"],
+        ages=[60.0, 62.0, 64.0, 66.0],
+        clock=clock,
+        resolution=resolution,
+        name="no count",
+        comparator_is_protocol_matched=True,
+        subspace=subspace,
+    )
+    assert not result.usable
+    assert any("adjudicated for" in reason for reason in result.blocked_by)
+
+
+def test_a_rank_from_a_different_trajectory_count_is_refused() -> None:
+    """Rank and trajectory set must be adjudicated together, and this checks it."""
+    frame, subspace, clock, resolution = _subspace_fixture()
+    result = assess_reprogramming_experiment(
+        frame,
+        treated_columns=["c0", "c1", "c2", "c3"],
+        control_columns=["c4", "c5", "c6", "c7"],
+        donors=["d1", "d2", "d3", "d4"],
+        ages=[60.0, 62.0, 64.0, 66.0],
+        clock=clock,
+        resolution=resolution,
+        name="stale rank",
+        comparator_is_protocol_matched=True,
+        subspace=subspace,
+        subspace_adjudicated_for=15,
+    )
+    assert not result.usable
+    assert any("adjudicated together" in reason for reason in result.blocked_by)
+
+
+def test_omitting_the_subspace_is_declared_not_silently_allowed() -> None:
+    """A raw contrast may be reported, but never as though identity were removed."""
+    frame, _, clock, resolution = _subspace_fixture()
+    result = assess_reprogramming_experiment(
+        frame,
+        treated_columns=["c0", "c1", "c2", "c3"],
+        control_columns=["c4", "c5", "c6", "c7"],
+        donors=["d1", "d2", "d3", "d4"],
+        ages=[60.0, 62.0, 64.0, 66.0],
+        clock=clock,
+        resolution=resolution,
+        name="no subspace",
+        comparator_is_protocol_matched=True,
+    )
+    assert result.relevance is None
+    assert any("no identity subspace" in note for note in result.declared)
+
+
+def test_a_relevant_subspace_is_carried_on_the_result() -> None:
+    """When the subspace does remove the movement, the share is reported with the estimate."""
+    frame, subspace, clock, resolution = _subspace_fixture()
+    result = assess_reprogramming_experiment(
+        frame,
+        treated_columns=["c0", "c1", "c2", "c3"],
+        control_columns=["c4", "c5", "c6", "c7"],
+        donors=["d1", "d2", "d3", "d4"],
+        ages=[60.0, 62.0, 64.0, 66.0],
+        clock=clock,
+        resolution=resolution,
+        name="relevant",
+        comparator_is_protocol_matched=True,
+        subspace=subspace,
+        subspace_adjudicated_for=4,
+    )
+    assert result.relevance is not None
+    assert result.relevance.identity_share > 0.5
+    assert result.relevance.relevant
