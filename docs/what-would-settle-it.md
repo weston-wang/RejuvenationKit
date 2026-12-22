@@ -100,3 +100,54 @@ these numbers are in `examples/`, the validation that the measurement chain reco
 answers is in [the positive control](reprogramming.md), and the design functions
 (`samples_per_cell`, `arrays_per_donor`, `detectable_effect`, `contrast_precision`) are the
 part worth reusing.
+
+## Is the pipeline itself trustworthy?
+
+Every link in this package is tested on its own. That is not the same as knowing the chain
+is sound: a pipeline built from correct parts can still report confident nonsense, which is
+the failure this package exists to prevent. So `examples/pipeline_calibration.py` simulates
+studies whose answer is known and runs the pipeline's arithmetic on them.
+
+**It is correctly calibrated.** Coverage is 0.949–0.951 at every donor count and the bias is
+indistinguishable from zero. The intervals mean what they say.
+
+**Power, against the effect sizes actually in play:**
+
+| True effect | 5 | 8 | 10 | 13 | 20 | 30 donors |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| −1.0 y | 0.07 | 0.10 | 0.11 | 0.13 | 0.20 | 0.27 |
+| −2.0 y | 0.15 | 0.24 | 0.30 | 0.39 | 0.57 | 0.76 |
+| −3.11 y | 0.27 | 0.48 | 0.60 | **0.74** | 0.92 | 0.99 |
+| −4.05 y | 0.42 | 0.71 | **0.82** | 0.92 | 0.99 | 1.00 |
+| −6.0 y | 0.72 | 0.96 | 0.99 | 1.00 | 1.00 | 1.00 |
+
+At the pooled −3.11 y estimate, thirteen donors give 74%. Note that −4.05 y at ten donors
+gives 82% here against the 80% computed by noncentral-t inversion above — two independent
+methods arriving at the same design, which is a real cross-check rather than a restatement.
+
+### The comparator result
+
+Against a **true null**, with and without the protocol-matched comparator arm:
+
+| Donors | Matched | Reports | Calls it resolved |
+| ---: | --- | ---: | ---: |
+| 5 | yes | +0.01 | 0.048 |
+| 5 | **no** | **−3.35** | **0.308** |
+| 13 | yes | +0.01 | 0.052 |
+| 13 | **no** | **−3.35** | **0.802** |
+| 20 | yes | +0.00 | 0.051 |
+| 20 | **no** | **−3.35** | **0.950** |
+| 50 | yes | −0.01 | 0.053 |
+| 50 | **no** | **−3.35** | **1.000** |
+
+With the comparator, the false-positive rate is nominal at every size. Without it, the
+pipeline reports −3.35 years against a truth of zero, and **the rate at which it calls that
+resolved rises with donor count** — 31% at five donors, 80% at thirteen, 100% at fifty.
+
+**More donors do not protect against a missing comparator arm. They convert its bias into a
+confident false result.** Nothing downstream repairs it, because nothing downstream is
+wrong: the machinery that is correctly calibrated above is faithfully measuring the wrong
+quantity here.
+
+This is why the pooled estimate is reported as conditional rather than as a finding, and why
+the comparator arm is the first line of the design below rather than a refinement of it.

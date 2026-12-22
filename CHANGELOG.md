@@ -25,6 +25,24 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **End-to-end calibration of the whole pipeline, and a quantitative comparator argument.**
+  Every link in this package was tested on its own, which is not the same as knowing the
+  chain is sound: a pipeline of correct parts can still report confident nonsense.
+  `examples/pipeline_calibration.py` simulates studies whose answer is known and runs the
+  pipeline's arithmetic on them, with every magnitude measured rather than assumed.
+  It is correctly calibrated: coverage 0.949-0.951 at every donor count, bias
+  indistinguishable from zero. Power at the pooled -3.11 y estimate is 74% at thirteen
+  donors; -4.05 y at ten donors gives 82% here against the 80% from the independent
+  noncentral-t inversion, which is a genuine cross-check of two methods on one design.
+  The comparator result is the one to read. Against a TRUE NULL, with the matched comparator
+  the false-positive rate is nominal at every size. Without it the pipeline reports -3.35 y
+  against a truth of zero, and the rate at which it calls that RESOLVED rises with donor
+  count: 31% at five donors, 80% at thirteen, 95% at twenty, 100% at fifty. More donors do
+  not protect against a missing comparator arm; they convert its bias into a confident false
+  result. Nothing downstream repairs it because nothing downstream is wrong -- the machinery
+  correctly calibrated in part A is faithfully measuring the wrong quantity in part C. This
+  is why the pooled estimate is reported as conditional, and why the comparator arm leads the
+  recommended design rather than refining it.
 - **`compare_group_balance`, from a resolved result that was entirely an age gap.** The in
   vivo series carries both protocol-matched comparators on the same treated animals, so it
   should independently measure the comparator effect that makes the human estimate
