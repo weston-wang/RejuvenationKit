@@ -18,6 +18,7 @@ nav:
   - Biomarkers and clocks:
       - Using biolearn and pyaging clocks: clock-integration.md
       - Rejuvenation or dedifferentiation: reprogramming.md
+      - What would settle it: what-would-settle-it.md
       - Surrogate-endpoint validation: surrogate-validation.md
       - Combining evidence across assays: multimodal-fusion.md
       - Covariance-aware fusion: covariance-aware-fusion.md

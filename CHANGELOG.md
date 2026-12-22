@@ -25,6 +25,26 @@ Keep a Changelog format.
   time, and found already correct: the errors-in-variables correction in
   `dedifferentiation_axis` raises when the subtraction drives the axis norm to zero or below,
   rather than letting `axis_progress` divide by it.
+- **A consolidated design page: what would settle it.** The design requirements were
+  computed piecemeal across six examples and never gathered, which made the most actionable
+  part of the project the hardest to find. `docs/what-would-settle-it.md` and
+  `examples/what_would_settle_it.py` now invert every other analysis here: given the measured
+  donor spread, technical share and comparator inflation, how large does each study have to
+  be?
+  The headline is one line. The best published estimate is -4.05 y (95% CI -8.96 to +0.85)
+  across five donors, implying a donor-level SD of 3.95 y. At that observed effect, 80 per
+  cent power needs TEN donors. The study had five. That is the whole result: not a failed
+  intervention but an underpowered design, short by a factor of two rather than of ten, and
+  a p of 0.084 on five donors is what both a real effect of that size and no effect look
+  like.
+  Three questions are separated because they have three different price tags: existence is
+  donor-limited and cheap (10 donors); intervention-versus-protocol cannot be answered at ANY
+  n without a failed-to-reprogram arm, since the comparator alone is worth 3.35 y of the
+  10.27 y apparent effect; and dose-response needs 152 arrays per donor, an order of
+  magnitude more, and is pointless before the first is settled.
+  Also recorded: what a better clock buys (10 donors to 6 at 2x precision, from an inferred
+  variance split, against the measured finding that a 2.7x better clock WIDENED the intervals
+  at n = 5) and why replication is a net loss in arrays.
 - **A clock that reads backwards can no longer be certified as resolving its window.**
   `ClockResolution.reads_backwards` reports a negative slope against age, and
   `resolves_the_window` is now false whenever it holds. Until now an inverted clock whose
