@@ -44,6 +44,29 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **The shared clock validated out-of-sample, and calibration moved to the experiment at hand.**
+  The shared clock carried a caveat: the mouse reference has no animal identifier, so
+  cross-validation could not be clustered by animal. That was testable rather than unavoidable --
+  the 4F CONTROL animals are an untouched test set from a different experiment, with known ages
+  and known animal structure. Predicting 17 control animals across 95 arrays spanning 0.25 to
+  2.24 y gives an animal-level MAE of 0.120 y against the reference held-out 0.107, a correlation
+  of +0.999 and a residual SD of 0.086. So the un-clustered cross-validation was about 12 per cent
+  optimistic, not badly so, and the concern is now a measured quantity rather than a flag.
+  The correction it turned up matters more. The calibration slopes measured IN THIS EXPERIMENT
+  are 0.952, 1.012, 0.935, 0.983, 0.993 and 0.973 -- all near one, and 1.05 to 1.28 times the
+  reference values used for de-attenuation. Raw prediction therefore beats de-attenuated
+  prediction for most tissues (liver 0.040 against 0.096, lung 0.084 against 0.457), because
+  dividing by a reference slope corrects for an attenuation this experiment does not have. WHEN
+  CONTROL ANIMALS OF KNOWN AGE ARE PRESENT, CALIBRATION BELONGS TO THE EXPERIMENT AT HAND.
+  Recomputing the age-matched contrast: reference slopes give +0.002 y (-0.154, +0.158) p=0.983 at
+  SE 0.076, and in-experiment slopes give +0.013 y (-0.121, +0.148) p=0.839 at SE 0.065. That
+  excludes 0.15 y at 63.4% power, 0.20 at 86.7%, 0.25 at 97.0% and 0.50 at 100%.
+  So in its final form: SEVEN MONTHS OF DOXYCYCLINE IN 4F MICE PRODUCES NO RETAINED EPIGENETIC
+  REJUVENATION DETECTABLE AT THE TENTH-OF-LIFESPAN SCALE, at +0.013 y (-0.121, +0.148), with
+  effects above 0.25 y excluded at 97 per cent power and above 0.20 y at 87.
+  One oddity worth naming: kidney's adjusted error of 0.546 y against a correlation of +0.998 is
+  an OFFSET rather than a scaling error, with predictions about 0.65 y high throughout. That
+  cancels in a within-experiment contrast but would wreck any absolute age reported for a kidney.
 - **Sharing one clock across tissues doubles the in vivo bound's resolution.** The in vivo
   analysis used only liver and muscle, because three of six tissue clocks did not resolve and
   lung had none at all. That is a training-data problem rather than biology: liver had 1119
