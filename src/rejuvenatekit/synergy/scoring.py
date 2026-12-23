@@ -185,7 +185,10 @@ class SynergyModel:
         if self.rng is None:
             return np.full(self.draws, agent.half_life_h)
         sigma = np.log(max(agent.half_life_gsd, 1.01))
-        return agent.half_life_h * np.exp(self.rng.normal(0.0, sigma, size=self.draws))
+        drawn: npt.NDArray[np.float64] = agent.half_life_h * np.exp(
+            self.rng.normal(0.0, sigma, size=self.draws)
+        )
+        return drawn
 
     def benefit_of(self, agent_id: str) -> npt.NDArray[np.float64]:
         """Benefit of one agent alone, cached per agent."""

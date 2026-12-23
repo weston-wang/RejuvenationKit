@@ -1,0 +1,10 @@
+{
+ "id": "055-boswellia-alone",
+ "name": "Boswellia (alone)",
+ "suggested_grade": "D",
+ "suggested_call": "4 Speculative bet",
+ "mechanism": {
+  "text": "Boswellic acids, mainly the 11-keto forms KBA and AKBA, block 5-lipoxygenase in isolated cells. This did not happen in whole blood or with albumin, and one oral dose did not lower leukotriene B4 in people, so this route may not explain any effect (S13). Absorption is low and metabolism extensive, with species differences (S11, S12)."
+ },
+ "summary": "Only one dog trial of Boswellia alone was found: 29 dogs, no control group, signs improved over 6 weeks (S1). Other dog trials test blends, with mostly positive, some mixed and one null result (S3 to S10). Human knee arthritis meta-analyses mostly show symptom relief, though one found no significant overall effect (S19). The main doubts are the lack of a placebo-controlled dog trial, poor absorption and very uneven product strength."
+}

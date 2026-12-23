@@ -1,0 +1,10 @@
+{
+ "id": "158-raw-garlic-onion-chive-leek",
+ "name": "Raw garlic, onion, chive, leek",
+ "suggested_grade": "N",
+ "suggested_call": "8 Avoid",
+ "mechanism": {
+  "text": "Sulfur compounds, including thiosulfates and allyl polysulfides, oxidise haemoglobin and the red cell membrane. This forms Heinz bodies, eccentrocytes and methaemoglobin, and the cells are destroyed. Red cells with an inherited high glutathione and potassium level are more vulnerable. Boiling does not remove the toxins."
+ },
+ "summary": "Garlic and onion damage dog red cells, shown in feeding experiments (S1-S6) and case reports (S11-S13). Cooked, boiled, baked and dried forms are also harmful (S3, S4, S8, S12, S15). No leek feeding study was found, and chive evidence is one mixed case (S11). Human and mouse benefits of Allium compounds do not outweigh this. The main uncertainty is the lowest safe amount, which is unknown."
+}

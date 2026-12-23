@@ -1,0 +1,10 @@
+{
+ "id": "066-akkermansia-pasteurized",
+ "name": "Akkermansia (pasteurized)",
+ "suggested_grade": "C",
+ "suggested_call": "5 Wait for data",
+ "mechanism": {
+  "text": "Pasteurized cells keep the outer membrane protein Amuc_1100, which acts on the TLR2 receptor and supports the gut barrier. Effects on fat gain, inflammation and bile acids are reported. Dogs seem to carry little Akkermansia naturally."
+ },
+ "summary": "Small dog trials, mostly maker-linked, found that pasteurized or heat-killed Akkermansia slowed diet-induced weight gain in Beagles over 8 to 12 weeks. No dog study measured aging, muscle, cognition or lifespan. Human trials give modest metabolic and weight results; the largest missed its primary endpoint. A small muscle trial used a different strain. The main doubts are strain differences and whether any of this matters in old, normally fed dogs."
+}

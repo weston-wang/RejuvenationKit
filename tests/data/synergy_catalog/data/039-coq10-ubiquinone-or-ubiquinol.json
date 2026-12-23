@@ -1,0 +1,10 @@
+{
+ "id": "039-coq10-ubiquinone-or-ubiquinol",
+ "name": "CoQ10 (ubiquinone or ubiquinol)",
+ "suggested_grade": "B",
+ "suggested_call": "5 Wait for data",
+ "mechanism": {
+  "text": "CoQ10 carries electrons in the mitochondrial chain and acts as a fat-soluble antioxidant. The body makes it. Heart muscle levels are low in Cavaliers with heart failure (S4). Pills raise blood levels, but did not raise heart muscle levels in a dog model (S6), muscle levels in older people (S23) or brain levels in mice (S26)."
+ },
+ "summary": "Two randomised dog trials in mitral valve disease show CoQ10 raises blood levels and is well tolerated, but shows no clear heart benefit. One had small blood-cell gains and two echo measures that moved the wrong way. No trial has tested aging, cognition or lifespan in dogs. Mouse lifespan studies were null. Human heart failure data are promising but limited. The main doubt is any use in a healthy dog."
+}

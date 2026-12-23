@@ -1,0 +1,10 @@
+{
+ "id": "022-n-acetylcysteine",
+ "name": "N-acetylcysteine",
+ "suggested_grade": "C",
+ "suggested_call": "5 Wait for data",
+ "mechanism": {
+  "text": "NAC supplies cysteine, the limiting building block of glutathione. This restores glutathione when it is depleted, as in acetaminophen poisoning. It also acts directly on thiols and breaks disulfide bonds in mucus. In mice, lowering oxidative stress can also help tumour cells spread."
+ },
+ "summary": "No dog study has tested NAC alone on lifespan, cognition or any aging outcome. It appears in cognitive blends that helped old dogs (S3, S4). Alone, it helps as an acetaminophen antidote (S14), but a randomised trial in ill dogs raised cysteine without improving illness or survival (S5). Mouse lifespan data are confounded or use glycine too (S18, S19). The main doubts are whether NAC does anything by itself for aging, and tumour progression seen in mice (S22, S23)."
+}

@@ -1,0 +1,10 @@
+{
+ "id": "047-scfos-yeast-postbiotic",
+ "name": "scFOS + yeast postbiotic",
+ "suggested_grade": "B",
+ "suggested_call": "5 Wait for data",
+ "mechanism": {
+  "text": "scFOS are short sugar chains that gut bacteria ferment. Yeast fractions carry cell wall sugars such as beta-glucans and mannans that immune cells in the gut can sense. In the dog trial the faecal bacteria shifted and serum IgA fell. The authors suggest a more local gut IgA response, but they did not measure it."
+ },
+ "summary": "One small randomized trial fed the blend (Profeed ADVANCED) to senior dogs: 22 enrolled, 17 finished. Serum IgA fell. The claimed CD4:CD8 rise is fragile: the first model showed only a trend, and the p<0.001 rests largely on giant breeds, with one such dog on the supplement. A microbiome paper appears to use the same dogs. No illness, ageing or lifespan outcome was tested. Authors include the ingredient makers."
+}

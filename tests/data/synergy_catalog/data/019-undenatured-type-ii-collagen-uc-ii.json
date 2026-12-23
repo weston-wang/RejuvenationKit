@@ -1,0 +1,10 @@
+{
+ "id": "019-undenatured-type-ii-collagen-uc-ii",
+ "name": "Undenatured type II collagen (UC-II)",
+ "suggested_grade": "B",
+ "suggested_call": "2 Use if the problem is present",
+ "mechanism": {
+  "text": "Oral tolerance. Intact collagen triple helix is thought to be sensed by immune tissue in the small intestine, raising regulatory T cells that calm the immune attack on joint cartilage. Rat data support this and suggest the form of collagen matters (S23). It has not been shown in dogs."
+ },
+ "summary": "Several small dog trials report less arthritis pain or better mobility. One force plate study of UC-II alone was positive (S4). The blend crossover was positive only on owner scores (S8). Many trials are small, unblinded or maker-linked. Human results conflict: a maker trial was positive (S18), a larger 2026 trial was null (S19). No safety signal was seen. Nobody has tested prevention of arthritis or any aging outcome."
+}

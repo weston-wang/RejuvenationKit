@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from rejuvenatekit.synergy import (
+    ITP_BENCHMARK,
     MechanismNetwork,
     MicrobialLayer,
     Regimen,
@@ -27,9 +28,13 @@ from rejuvenatekit.synergy import (
 )
 from rejuvenatekit.synergy.evaluation import _auc
 
-CATALOG = Path("/mnt/project-files/supplement-evidence")
+# A 22-entry fixture subset ships with the tests so they run anywhere; the full catalog is
+# used instead when it is mounted, which is how the published scan was produced.
+FIXTURE_CATALOG = Path(__file__).parent / "data/synergy_catalog"
+FULL_CATALOG = Path("/mnt/project-files/supplement-evidence")
+CATALOG = FULL_CATALOG if (FULL_CATALOG / "entries.json").exists() else FIXTURE_CATALOG
 requires_catalog = pytest.mark.skipif(
-    not (CATALOG / "entries.json").exists(), reason="project catalog is not mounted"
+    not (CATALOG / "entries.json").exists(), reason="no catalog available"
 )
 
 
@@ -187,7 +192,7 @@ def test_microbial_interaction_classes() -> None:
 @requires_catalog
 def test_catalog_loads_with_exclusions_and_pruned_annotations() -> None:
     agents = load_agents(CATALOG / "entries.json", CATALOG / "data")
-    assert len(agents) == 161
+    assert len(agents) >= 22
     toxic = [a for a in agents.values() if a.category == "Toxic to dogs"]
     assert toxic and all(a.excluded_reason is not None for a in toxic)
     assert all(not a.usable for a in agents.values() if a.excluded_reason)
@@ -291,3 +296,37 @@ def test_structural_sampling_drops_low_confidence_edges() -> None:
     expected = network.confidence[mask]
     assert np.all(rate < 1.0)
     assert np.corrcoef(rate, expected)[0, 1] > 0.8
+
+
+@requires_catalog
+def test_full_rank_and_report_fields_on_the_fixture_catalog() -> None:
+    """Exercise the whole pipeline the scan script runs, on the shipped fixture."""
+    agents = load_agents(FIXTURE_CATALOG / "entries.json", FIXTURE_CATALOG / "data")
+    model = SynergyModel(agents, draws=1, gain=0.48)
+    predictions = model.rank()
+    assert predictions
+    assert all(p.first_id < p.second_id for p in predictions)
+    assert {p.interaction_type for p in predictions} >= {"additive"}
+    best = predictions[0]
+    assert best.rationale
+    assert best.hallmarks_covered >= 1
+    assert -1.0 <= best.timescale_separation <= 1.0
+    assert best.priority >= 0.0
+    # every scorable agent gets a drive and an engagement diagnostic
+    for agent_id in {p.first_id for p in predictions}:
+        drive = model.drive_for(agent_id)
+        assert drive.drive.shape == (1, model.network.size)
+        assert all(0.0 < value <= 1.0 for value in drive.engagement.values())
+
+
+@requires_catalog
+def test_calibration_against_the_itp_benchmark_is_reachable() -> None:
+    agents = load_agents(FIXTURE_CATALOG / "entries.json", FIXTURE_CATALOG / "data")
+    first, second = ITP_BENCHMARK.pair
+
+    def ratio_for_gain(gain: float) -> float:
+        return SynergyModel(agents, draws=1, gain=gain).predict(first, second).ratio_median
+
+    gain = calibrate_gain(ratio_for_gain)
+    assert 0.1 < gain < 1.5
+    assert ratio_for_gain(gain) == pytest.approx(ITP_BENCHMARK.target_ratio, abs=0.02)

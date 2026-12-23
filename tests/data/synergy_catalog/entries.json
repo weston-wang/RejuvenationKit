@@ -1,0 +1,178 @@
+[
+ {
+  "Name": "Omega-3 EPA + DHA (fish oil)",
+  "Evidence in dogs": "A: Good dog evidence",
+  "My call": "1 Use",
+  "Mechanism": "Membrane composition, resolvins, lower prostaglandin E2",
+  "Category": "Fatty acids and lipids",
+  "id": "004-omega-3-epa-dha-fish-oil"
+ },
+ {
+  "Name": "Algal DHA/EPA oil",
+  "Evidence in dogs": "C: Promising, no dog aging result",
+  "My call": "1 Use",
+  "Mechanism": "As fish oil",
+  "Category": "Fatty acids and lipids",
+  "id": "005-algal-dha-epa-oil"
+ },
+ {
+  "Name": "MCT (diet with about 5.5%, or oil)",
+  "Evidence in dogs": "A: Good dog evidence",
+  "My call": "2 Use if the problem is present",
+  "Mechanism": "Ketones as alternative brain fuel",
+  "Category": "Fatty acids and lipids",
+  "id": "007-mct-diet-with-about-5-5-or-oil"
+ },
+ {
+  "Name": "UC-II + Boswellia",
+  "Evidence in dogs": "B: Small dog trial",
+  "My call": "2 Use if the problem is present",
+  "Mechanism": "Tolerance plus 5-lipoxygenase inhibition",
+  "Category": "Joint and mobility",
+  "id": "018-uc-ii-boswellia"
+ },
+ {
+  "Name": "Undenatured type II collagen (UC-II)",
+  "Evidence in dogs": "B: Small dog trial",
+  "My call": "2 Use if the problem is present",
+  "Mechanism": "Oral tolerance to joint collagen",
+  "Category": "Joint and mobility",
+  "id": "019-undenatured-type-ii-collagen-uc-ii"
+ },
+ {
+  "Name": "N-acetylcysteine",
+  "Evidence in dogs": "C: Promising, no dog aging result",
+  "My call": "2 Use if the problem is present",
+  "Mechanism": "Glutathione precursor",
+  "Category": "Amino acids",
+  "id": "022-n-acetylcysteine"
+ },
+ {
+  "Name": "CoQ10 (ubiquinone or ubiquinol)",
+  "Evidence in dogs": "B: Small dog trial",
+  "My call": "4 Speculative bet",
+  "Mechanism": "Electron transport, antioxidant",
+  "Category": "Heart and mitochondria",
+  "id": "039-coq10-ubiquinone-or-ubiquinol"
+ },
+ {
+  "Name": "scFOS + yeast postbiotic",
+  "Evidence in dogs": "B: Small dog trial",
+  "My call": "4 Speculative bet",
+  "Mechanism": "Gut immune signalling",
+  "Category": "Immune, gut and microbial",
+  "id": "047-scfos-yeast-postbiotic"
+ },
+ {
+  "Name": "Collagen peptides",
+  "Evidence in dogs": "C: Promising, no dog aging result",
+  "My call": "4 Speculative bet",
+  "Mechanism": "Glycine and proline supply",
+  "Category": "Joint and mobility",
+  "id": "049-collagen-peptides"
+ },
+ {
+  "Name": "Creatine",
+  "Evidence in dogs": "C: Promising, no dog aging result",
+  "My call": "4 Speculative bet",
+  "Mechanism": "Phosphocreatine energy buffer",
+  "Category": "Muscle",
+  "id": "050-creatine"
+ },
+ {
+  "Name": "Glycine",
+  "Evidence in dogs": "C: Promising, no dog aging result",
+  "My call": "4 Speculative bet",
+  "Mechanism": "Glutathione, lowers methionine load",
+  "Category": "Amino acids",
+  "id": "052-glycine"
+ },
+ {
+  "Name": "Boswellia (alone)",
+  "Evidence in dogs": "D: Weak or indirect",
+  "My call": "4 Speculative bet",
+  "Mechanism": "5-lipoxygenase inhibition",
+  "Category": "Joint and mobility",
+  "id": "055-boswellia-alone"
+ },
+ {
+  "Name": "Bifidobacterium lactis CECT 8145",
+  "Evidence in dogs": "B: Small dog trial",
+  "My call": "5 Wait for data",
+  "Mechanism": "Gut-fat axis",
+  "Category": "Immune, gut and microbial",
+  "id": "062-bifidobacterium-lactis-cect-8145"
+ },
+ {
+  "Name": "Akkermansia (pasteurized)",
+  "Evidence in dogs": "C: Promising, no dog aging result",
+  "My call": "5 Wait for data",
+  "Mechanism": "Gut barrier",
+  "Category": "Immune, gut and microbial",
+  "id": "066-akkermansia-pasteurized"
+ },
+ {
+  "Name": "Berberine",
+  "Evidence in dogs": "C: Promising, no dog aging result",
+  "My call": "5 Wait for data",
+  "Mechanism": "AMPK",
+  "Category": "Herbs and adaptogens",
+  "id": "069-berberine"
+ },
+ {
+  "Name": "GlyNAC",
+  "Evidence in dogs": "C: Promising, no dog aging result",
+  "My call": "5 Wait for data",
+  "Mechanism": "Restores glutathione",
+  "Category": "Amino acids",
+  "id": "073-glynac"
+ },
+ {
+  "Name": "Urolithin A",
+  "Evidence in dogs": "D: Weak or indirect",
+  "My call": "5 Wait for data",
+  "Mechanism": "Mitophagy",
+  "Category": "Senolytics, autophagy and polyphenols",
+  "id": "091-urolithin-a"
+ },
+ {
+  "Name": "Bilberry / blueberry / aronia",
+  "Evidence in dogs": "D: Weak or indirect",
+  "My call": "6 Skip",
+  "Mechanism": "Anthocyanins",
+  "Category": "Senolytics, autophagy and polyphenols",
+  "id": "094-bilberry-blueberry-aronia"
+ },
+ {
+  "Name": "Metformin / acarbose / SGLT2 inhibitors",
+  "Evidence in dogs": "C: Promising, no dog aging result",
+  "My call": "7 Prescription or trial only",
+  "Mechanism": "Glucose handling",
+  "Category": "Hormones and prescription drugs",
+  "id": "141-metformin-acarbose-sglt2-inhibitors"
+ },
+ {
+  "Name": "Rapamycin",
+  "Evidence in dogs": "C: Promising, no dog aging result",
+  "My call": "7 Prescription or trial only",
+  "Mechanism": "mTORC1 inhibition",
+  "Category": "Hormones and prescription drugs",
+  "id": "142-rapamycin"
+ },
+ {
+  "Name": "Raw garlic, onion, chive, leek",
+  "Evidence in dogs": "N: Failed or toxic",
+  "My call": "8 Avoid",
+  "Mechanism": "Red-cell oxidation",
+  "Category": "Toxic to dogs",
+  "id": "158-raw-garlic-onion-chive-leek"
+ },
+ {
+  "Name": "Taurine",
+  "Evidence in dogs": "C: Promising, no dog aging result",
+  "My call": "3 Only if deficient",
+  "Mechanism": "Osmolyte, bile acids, calcium handling, mitochondria",
+  "Category": "Heart and mitochondria",
+  "id": "027-taurine"
+ }
+]
