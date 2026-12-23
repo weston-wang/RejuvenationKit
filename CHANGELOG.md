@@ -44,6 +44,36 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **About a third of the flagship in vitro clock effect is carried by cells that FAILED to
+  reprogram, and an orthogonal axis does not make that mistake.** The mouse experiments are too
+  small for any test on them to be strong. The in vitro transient reprogramming result is not,
+  and it ships its own control that almost nobody uses: three arms per donor and timepoint,
+  reprogrammed, FAILED to reprogram after the identical protocol, and untreated control. Three
+  donors, 10 to 17 days, two experiments, giving 18 donor-matched treated pairs and 21 failed
+  pairs, with donor and batch cancelling by construction.
+  Age axes were built from 656 human blood samples aged 19 to 101 on the 806 CpGs shared with the
+  in vitro arrays, each validated on held-out reference samples and each orthogonal to the last.
+  On the clock axis the treated arm reads -10.84 years (p = 0.005) and the FAILED arm still reads
+  -3.55 (p = 0.046). On an orthogonal validated axis the treated arm reads -10.10 and the failed
+  arm reads +2.17, the other way.
+  Because this depends on which reference samples build the axes, the analysis was repeated over
+  six independent splits. The treated magnitude moves around, -7.3 to -13.7 on the clock and
+  -13.2 to +0.2 on the orthogonal axis, so no single number for it is quoted. The failed arm does
+  not move: -3.3 to -5.6 on the clock in six of six splits, and +1.9 to +5.3 on the orthogonal
+  axis in six of six. Opposite directions, both stable.
+  So part of the headline clock effect is not reprogramming: cells in which the thing being
+  studied did not happen still read about four years younger on the clock, roughly a third of a
+  seven-to-fourteen-year effect, and any clock-axis effect reported without the failed arm
+  subtracted is inflated by about that much. An axis orthogonal to the clock declines to credit
+  those cells with rejuvenation, which is the correct answer, so treated-minus-failed separates
+  more cleanly there, -11.93 against -6.49. Where an experiment has a failed or non-responder
+  arm, a validated orthogonal axis discriminates reprogramming from protocol effects better than
+  the clock.
+  Treated minus failed is negative on every axis in every split, so reprogramming does something
+  beyond the protocol; how much is not settled, since those contrasts run from p = 0.007 to 0.645
+  across splits, 18 pairs is few, and the reference cohort is blood while the samples are
+  fibroblasts. Only two axes survive here, against six in mouse, because these 806 CpGs were
+  SELECTED to predict age and little is left orthogonal to the first.
 - **Epigenetic age is not one direction, and that buys a test any reprogramming experiment can
   run.** Every clock in this field reports a scalar, which presumes one direction carries the age
   information. In reference liver, 839 training and 280 held-out arrays, a ridge clock reads
