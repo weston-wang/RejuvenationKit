@@ -104,6 +104,31 @@ rather than to minimise age error. For mouse tissue identity there was nothing t
 clock fitted on within-tissue slopes already sits at an **identity share of 0.001**, and selecting
 for separation only cost accuracy (held-out MAE 0.115 → 0.142 y).
 
+## The one positive thread, and where it went
+
+The variance budget's refusal pointed at something no one has looked for: the mouse 4F **treated
+arm carries 8.4–10.8× the control arm's variance**, which would mean responders and
+non-responders rather than a uniform null. That is a more interesting hypothesis than the mean
+result, so it was tested in every other dataset available.
+
+| dataset | arms | treated/control variance | reading |
+| --- | --- | ---: | --- |
+| Mouse 4F in vivo | 9 v 11 | 8.40–10.79× | jackknife-fragile, batch-confounded |
+| GSE156557 liver | 5 v 3 | 2.03× | 64th percentile of null |
+| GSE156557 pancreas | 5 v 3 | 2.25× | 67th percentile of null |
+| GSE156557 spleen | 5 v 3 | 1.62× | 58th percentile of null |
+| **GSE147436 neurons** | **12 v 12** | **0.78×** | **narrower, p = 0.65** |
+
+Four of five ratios exceed 1, which looks like a pattern until the null is drawn. With 5 treated
+against 3 scored controls the ratio follows F(4,2), whose **median is already 1.21** and whose
+75th percentile is 3.23 — so medians of 1.6–2.3 land in the middle of the null, not the tail.
+And the only well-powered comparison, 12 against 12 where the null median is exactly 1.0, comes
+out at **0.78**, pointing the other way.
+
+The hypothesis is not supported. `dispersion_test` remains in the package because the question is
+the right one to ask and nothing else asks it, but it ships with the jackknife, and the answer
+here is no.
+
 ## What the pattern says
 
 Four failures are sample support, two are model mismatch, one is unnecessary. The limit is not

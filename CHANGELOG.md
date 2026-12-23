@@ -44,6 +44,18 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **The dispersion hypothesis tested across every dataset, and dropped.** The mouse 4F treated
+  arm carries 8.4 to 10.8 times the control arm's variance, which would mean responders and
+  non-responders rather than a uniform null -- a better question than the mean result, and one
+  nothing in this literature asks. It does not replicate.
+  GSE156557 gives median ratios of 2.03 (liver), 2.25 (pancreas) and 1.62 (spleen) over all
+  disjoint control splits, which looks like a pattern until the null is drawn: with 5 treated
+  against 3 scored controls the ratio follows F(4,2), whose median is ALREADY 1.21 and whose 75th
+  percentile is 3.23, so those sit at the 58th to 67th percentile of no effect at all. The only
+  well-powered comparison, 12 against 12 in GSE147436 where the null median is exactly 1.0, comes
+  out at 0.78 and points the other way.
+  `dispersion_test` stays, because the question is worth asking and the jackknife is what keeps
+  the answer honest, but the answer on this evidence is no.
 - **Seven adaptive estimators tried, none better than ridge plus averaging, and a design module
   that says so in advance.** The guards stop wrong answers but do not change what an experiment
   can detect, so the standard adaptive signal-processing toolkit was tried against the mouse 4F
