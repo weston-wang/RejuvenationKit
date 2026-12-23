@@ -44,6 +44,33 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **Put the five reanalysed datasets side by side: what survives correction.** Each analysis in this
+  repository was run twice, once the way such a study is normally read and once with the check that
+  case demands, but the pairs were scattered across five pages. docs/what-survives.md tabulates them.
+  Liver OSKM in naturally aged mice reads minus 33.0 weeks at p 0.016, which is 81.2 percent of a
+  real age gap, and becomes minus 3.9 weeks at p 0.76 once the controls are disjoint from the axis
+  they are scored on. Human fibroblast to iPSC sorted fractions read minus 13.30 years at p 0.0018
+  and become plus 2.24 years at p 0.126 under a clock blind to cell identity. Exenatide in aged mice
+  reads minus 0.129 at p below 0.0001 with a within-chip paired p of 0.0002, and becomes a per-animal
+  AUC of 0.441, classifying no individual animal, once a young arm, per-animal scoring and a
+  batch-held-out axis are applied.
+  Every apparently positive reading collapsed, and no two collapsed for the same reason: a circular
+  axis, a cell-identity confound, and an aged-only design measured per group rather than per animal.
+  Four distinct failure modes need four distinct checks, which is the argument for a toolkit rather
+  than a guideline.
+  The two studies that were clean from the start were null from the start. Human neurons across
+  twelve donor-matched pairs give plus 0.942 years at p 0.317, and 4F partial reprogramming in vivo
+  across six tissues gives plus 0.013 years at p 0.8388. Nothing was corrected away, because a
+  donor-matched or strata-resolved design has nowhere to hide an artefact.
+  Stated plainly on the page: this is not a survey of the literature but five datasets the project
+  could obtain, four of them small; the corrected readings are not evidence that reprogramming or
+  GLP-1 agonism does nothing, only that these particular data do not support the readings they would
+  normally be given; and a corrected null is not a disproof, since every row carries a detection
+  limit, 0.211 years in the 4F case.
+  The page closes by sorting the checks by what they need from a DESIGN rather than an analysis.
+  Three of the four cannot be applied after the fact, and the cheapest and most often missed is
+  simply reporting sentrix, plate or run identifiers: without them the batch-held-out analysis cannot
+  be run at all, by the original authors or by anyone reanalysing the data later.
 - **Made the batch requirement enforceable: assert_axis_excludes_scored_batches.** The 1.42-fold
   batch component measured in the previous entry was documentation only, and it is the component
   most likely to pass a careful review, because splitting by subject feels sufficient. It now ships
