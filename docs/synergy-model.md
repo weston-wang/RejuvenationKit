@@ -229,7 +229,7 @@ touches a node, so the third agent on a node is worth less than the second, and 
 gate can take an input from a third agent that neither of the first two supplied. Both
 effects only appear when the whole set is driven at once.
 
-[`rejuvenatekit.synergy.stack`](../src/rejuvenatekit/synergy/stack.py) lifts the same three
+`rejuvenatekit.synergy.stack` lifts the same three
 layers to a set of any size. Three choices in it are worth stating, because each could
 reasonably have gone the other way:
 
