@@ -28,6 +28,8 @@ import numpy as np
 import pandas as pd
 
 from rejuvenatekit import __version__
+from rejuvenatekit.calibration import MINIMUM_TRUSTWORTHY_SLOPE
+from rejuvenatekit.clock_fitting import clock_resolution, fit_clock
 from rejuvenatekit.reprogramming import (
     LinearClock,
     clock_exposure,
@@ -189,7 +191,14 @@ def lifespan_report(args: argparse.Namespace) -> str:
     return "\n".join(lines) + "\n"
 
 
-_SAMPLE_ROLES = ("axis_origin", "axis_target", "control", "treated", "replicate")
+_SAMPLE_ROLES = (
+    "axis_origin",
+    "axis_target",
+    "control",
+    "treated",
+    "replicate",
+    "reference",
+)
 
 
 def _load_clock_file(specification: str) -> LinearClock:
@@ -240,7 +249,7 @@ def _read_sample_sheet(path: Path) -> pd.DataFrame:
     if duplicated.any():
         repeated = sorted(sheet.loc[duplicated, "sample"])
         raise ValueError(f"the sample sheet repeats samples {repeated} in the same role")
-    for column in ("unit", "pair", "replicate_group", "duration"):
+    for column in ("unit", "pair", "replicate_group", "duration", "age", "individual"):
         if column not in sheet.columns:
             sheet[column] = None
     return sheet
@@ -299,6 +308,99 @@ def _replicate_pairs(sheet: pd.DataFrame) -> tuple[list[tuple[str, str]], int]:
     return pairs, unpaired
 
 
+def _fit_reference_clock(
+    profiles: pd.DataFrame, sheet: pd.DataFrame, args: argparse.Namespace
+) -> tuple[LinearClock, list[str]]:
+    """Fit a clock on the sheet's ``reference`` rows and report what it can carry.
+
+    The report says plainly whether the clock resolves the age window the study sits in,
+    and by how much it attenuates a real change. Both are properties of the reference
+    cohort, not of the treatment, and both are invisible in a correlation with age.
+    """
+    rows = sheet[sheet["role"] == "reference"]
+    if rows.empty:
+        raise ValueError("--fit-clock needs rows with role 'reference' in the sample sheet")
+    if rows["age"].isna().any():
+        raise ValueError("every 'reference' row needs an 'age' value to fit a clock")
+    ages = {str(row.sample): float(str(row.age)) for row in rows.itertuples(index=False)}
+    individuals = {
+        str(row.sample): (
+            str(row.individual)
+            if row.individual is not None and not pd.isna(row.individual)
+            else str(row.sample)
+        )
+        for row in rows.itertuples(index=False)
+    }
+    fitted = fit_clock(
+        profiles,
+        ages=ages,
+        name=args.fit_clock_name,
+        groups=individuals,
+        folds=args.fit_clock_folds,
+    )
+    low = min(ages.values()) if args.window is None else args.window[0]
+    high = max(ages.values()) if args.window is None else args.window[1]
+    resolution = clock_resolution(fitted, window=(low, high))
+    verdict = (
+        "it orders the reference individuals in this window by age"
+        if resolution.resolves_the_window
+        else "**it cannot order the reference individuals in this window by age**, so a "
+        "per-individual readout from it is not measurement"
+    )
+    lines = [
+        f"## Fitted clock: {fitted.clock.name}",
+        "",
+        f"Fitted on {fitted.training_samples} reference array(s) from "
+        f"{fitted.training_groups} individual(s), folds over individuals, penalty chosen "
+        f"inside each training fold, no treated sample seen.",
+        "",
+        "| Quantity | Value |",
+        "|---|---:|",
+        f"| Held-out MAE over the training range | {fitted.cross_validated_error:.3f} |",
+        f"| The same for a mean-only predictor | {fitted.naive_error:.3f} |",
+        f"| Correlation with chronological age | {fitted.cross_validated_correlation:+.3f} |",
+        f"| Window examined | {low:g} to {high:g} |",
+        f"| Held-out MAE inside the window | {resolution.held_out_error:.3f} |",
+        f"| Age-acceleration SD inside the window | {resolution.acceleration_sd:.3f} |",
+        f"| Chronological spread inside the window | {resolution.chronological_spread:.3f} |",
+        f"| Held-out slope on true age | {resolution.slope:+.3f} "
+        f"(SE {resolution.slope_standard_error:.3f}) |",
+        "",
+        f"The age-acceleration spread is compared with the chronological spread: {verdict}.",
+        "",
+        "Smallest detectable mean shift: "
+        + ", ".join(
+            f"{count} unit(s) {resolution.detectable_effect(count):.2f}" for count in (3, 5, 10, 30)
+        )
+        + ".",
+        "",
+    ]
+    if resolution.slope <= 0:
+        lines += [
+            "The clock's held-out slope on true age in this window is not positive: inside "
+            "this band it runs backwards or not at all. No attenuation correction is "
+            "meaningful, and the retained estimates below should not be read as years.",
+            "",
+        ]
+    elif resolution.slope < MINIMUM_TRUSTWORTHY_SLOPE:
+        lines += [
+            f"A real change registers as {resolution.slope:.2f} of itself, so every estimate "
+            f"below is attenuated towards zero by roughly that factor. The correction is not "
+            f"applied: below a slope of {MINIMUM_TRUSTWORTHY_SLOPE:.2f} dividing by it "
+            f"over-corrects. Refit on reference individuals spread more widely across the "
+            f"window.",
+            "",
+        ]
+    else:
+        lines += [
+            f"A real change registers as {resolution.slope:.2f} of itself. Retained estimates "
+            f"below are on the clock's scale; divide by that slope, or call "
+            f"`correct_for_attenuation`, to put them on the scale of years.",
+            "",
+        ]
+    return fitted.clock, lines
+
+
 def reprogramming_report(args: argparse.Namespace) -> str:
     """Build the Markdown rejuvenation-versus-dedifferentiation report."""
     data = args.methylation.read_bytes()
@@ -316,7 +418,13 @@ def reprogramming_report(args: argparse.Namespace) -> str:
         raise ValueError("the sample sheet needs 'axis_origin' and 'axis_target' rows")
     rows = _contrast_rows(sheet)
     replicates, unpaired = _replicate_pairs(sheet)
-    clocks = [_load_clock_file(item) for item in args.clock]
+    clocks = [_load_clock_file(item) for item in args.clock or ()]
+    fitted_lines: list[str] = []
+    if args.fit_clock:
+        reference_clock, fitted_lines = _fit_reference_clock(profiles, sheet, args)
+        clocks.append(reference_clock)
+    if not clocks:
+        raise ValueError("give at least one --clock, or --fit-clock with reference rows")
 
     lines = [
         f"# Rejuvenation versus dedifferentiation: {args.title}",
@@ -337,15 +445,17 @@ def reprogramming_report(args: argparse.Namespace) -> str:
         "samples are given. Contrasts are averaged within unit before inference.",
         "",
     ]
+    lines += fitted_lines
     for clock in clocks:
         shared = [cpg for cpg in clock.cpgs if cpg in profiles.index]
         if len(shared) < 2:
             lines += [f"## {clock.name}", "", "Fewer than two of its CpGs are in the matrix.", ""]
             continue
+        retained = frozenset(shared)
         fitted = clock.model_copy(
             update={
                 "coefficients": tuple(
-                    (cpg, weight) for cpg, weight in clock.coefficients if cpg in set(shared)
+                    (cpg, weight) for cpg, weight in clock.coefficients if cpg in retained
                 )
             }
         )
@@ -459,7 +569,10 @@ def reprogramming_report(args: argparse.Namespace) -> str:
         "  reference target state in methylation. It is not evidence about transgene",
         "  expression, karyotype or tumourigenicity.",
         "- Only directions with reference samples are projected out. A confounder nobody",
-        "  measured is still reported as retained.",
+        "  measured reaches the retained component only to the extent that it is",
+        "  orthogonal to the directions that were measured. One correlated with them is",
+        "  partly absorbed, which biases the identity component too. Checked against a",
+        "  real culture-duration direction: 45 per cent of it reached retained.",
         "- Without replicate samples the axis length is uncorrected, which attenuates axis",
         "  progress toward zero and overstates the retained component.",
     ]
@@ -503,8 +616,28 @@ def build_parser() -> argparse.ArgumentParser:
     reprogramming.add_argument(
         "--clock",
         action="append",
-        required=True,
+        default=None,
         help="name=path[:intercept[:transform]] coefficient CSV, repeatable",
+    )
+    reprogramming.add_argument(
+        "--fit-clock",
+        action="store_true",
+        help="fit a clock on the sheet's 'reference' rows (which need an 'age' column) and "
+        "report what it can resolve; use when no published clock covers the platform",
+    )
+    reprogramming.add_argument(
+        "--fit-clock-name", default="fitted clock", help="name for the fitted clock"
+    )
+    reprogramming.add_argument(
+        "--fit-clock-folds", type=int, default=5, help="outer folds over individuals"
+    )
+    reprogramming.add_argument(
+        "--window",
+        type=float,
+        nargs=2,
+        default=None,
+        metavar=("LOW", "HIGH"),
+        help="the age band the study sits in; defaults to the reference ages' full range",
     )
     reprogramming.add_argument("--title", default="partial reprogramming", help="report title")
     reprogramming.add_argument("--max-axis-progress", type=float, default=0.1)

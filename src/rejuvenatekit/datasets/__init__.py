@@ -21,6 +21,7 @@ from rejuvenatekit.datasets.itp import (
 from rejuvenatekit.datasets.reprogramming import (
     REPROGRAMMING_SERIES,
     ReprogrammingSeries,
+    download_reprogramming_metadata,
     download_reprogramming_methylation,
     read_reprogramming_methylation,
 )
@@ -36,6 +37,7 @@ __all__ = [
     "descriptive_log2_fold_changes",
     "download_counts",
     "download_itp_lifespan",
+    "download_reprogramming_metadata",
     "download_reprogramming_methylation",
     "filtered_log2_cpm",
     "intervention_sample_table",

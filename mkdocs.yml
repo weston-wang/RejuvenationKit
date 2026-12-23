@@ -17,7 +17,18 @@ nav:
       - Lifespan and survival: survival.md
   - Biomarkers and clocks:
       - Using biolearn and pyaging clocks: clock-integration.md
+      - 'OSK evidence: the state of play': osk-evidence.md
+      - What limits detection: detection-limits.md
+      - Epigenetic age is not one direction: age-axes.md
+      - How much of the in vitro effect is real: in-vitro-axes.md
+      - Reset or subtraction: reset-vs-subtraction.md
+      - When the clock resets: reset-kinetics.md
+      - Reading clock evidence: reading-clock-evidence.md
+      - What survives correction: what-survives.md
+      - Rejuvenation or compression: intervention-direction.md
+      - Per-animal detectability: per-animal-detectability.md
       - Rejuvenation or dedifferentiation: reprogramming.md
+      - What would settle it: what-would-settle-it.md
       - Surrogate-endpoint validation: surrogate-validation.md
       - Combining evidence across assays: multimodal-fusion.md
       - Covariance-aware fusion: covariance-aware-fusion.md
@@ -46,6 +57,7 @@ nav:
       - Working with research teams: collaborate.md
       - Architecture: architecture.md
       - Roadmap: roadmap.md
+      - Releasing: releasing.md
       - Publishing and citation: publishing.md
 plugins:
   - search

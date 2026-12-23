@@ -60,6 +60,24 @@ We also quantify how many independent trials a biomarker needs before it can be 
 trial-level surrogate endpoint. For an excellent surrogate (true R²_trial = 0.81), 40 trials give
 a 66% chance of showing R²_trial > 0.5.
 
+Applied to in vivo partial reprogramming (GSE190665, OSK induced for 1, 7 and 10 months), the
+same machinery returns no estimate, and says why: the clocks fitted per tissue on that series'
+untreated animals have a held-out age-acceleration spread of 0.24 to 0.55 years inside the band of
+age the experiment occupies, exceeding those animals' chronological spread of 0.17 to 0.19 years in
+every tissue, so the design's 2 to 5 matched animals per arm could only resolve a shift of 0.4 to
+1.8 years against effects of a few tenths. The decomposition run regardless produces three
+nominally significant cells out of fifteen, with signs that contradict each other across tissues
+and durations and a wild-type control arm scattering as widely. We argue that this resolution
+check belongs before the decomposition rather than after it.
+
+Because every check above is a refusal, we also validated the chain against an effect of known
+size in real arrays, using chronological age as that effect: in 656 whole-blood arrays spanning
+ages 19 to 101, with the clock fitted on a disjoint part of the cohort and folds over plates, a
+known ten-year shift was recovered as 9.50 years once the clock's measured gain was divided out,
+against 5.77 years uncorrected. The uncorrected estimate -- what a study would publish --
+understated the known shift by 23% at ten years and 42% at five, with no fit statistic exposing
+the bias.
+
 All methods are implemented, with tests, in the open-source RejuvenateKit Python package. Its core
 estimators are also tested against independent implementations in statsmodels and scipy.
 
@@ -282,7 +300,394 @@ present in both. Substituting an axis \(v\) for the native axis \(u\) rescales t
 contrast moving along \(u\) by \(\cos(u, v)\,|u| / |v|\), which is reported as a predicted
 attenuation and checked against the observed ratio across the time course.
 
-### 2.13 Independent verification
+### 2.13 Clock fitting and within-window resolution
+
+Where no published clock covers a platform, species and tissue, one is fitted by ridge
+regression on beta values, with coefficients \(w = V\,\mathrm{diag}(d_i/(d_i^2+\lambda))\,U^{\!\top} y_c\)
+from the SVD of the column-centred design. Folds are formed over individuals rather than arrays,
+the penalty is selected inside each training fold, and only reference samples enter the fit, so
+the reported error is out of sample including the choice of penalty.
+
+A clock's error over its whole training range is not what an intervention study depends on. Let
+\(\mathcal{W}\) be the band of chronological age the study occupies. Writing \(r_i = \hat a_i - a_i\)
+for the held-out age acceleration of reference individual \(i\), the within-window noise floor is
+\(\sigma_{\mathcal{W}} = \mathrm{sd}\{r_i : a_i \in \mathcal{W}\}\), compared with the
+chronological spread \(s_{\mathcal{W}} = \mathrm{sd}\{a_i : a_i \in \mathcal{W}\}\). When
+\(\sigma_{\mathcal{W}} \ge s_{\mathcal{W}}\) the clock cannot order the reference individuals in
+the window by age, which is a necessary condition for reading a per-individual effect from it. The
+smallest mean shift detectable from \(n\) individuals follows by inverting the power of a
+two-sided one-sample \(t\) test at \(\sigma_{\mathcal{W}}\), solved numerically through the
+noncentral \(t\) distribution.
+
+A narrow reference cohort also biases the estimate, not only its variance. Ridge shrinkage and
+the poor conditioning of the age direction shrink the clock's coefficients, so a unit of real
+biological age change registers as \(\alpha < 1\) units of clock change, and every estimate read
+off that clock is attenuated by \(\alpha\). The factor is estimated as the slope of held-out
+predicted age on true age among the reference individuals inside the window, and divided out, with
+the slope's own standard error propagated through the ratio by the delta method. The correction was
+validated against a known retained effect on synthetic cohorts of 8 to 40 reference individuals and
+0.25 to 2.0 years of reference age spread, holding the treated arm fixed at eight: at \(\alpha \ge
+0.8\) the corrected estimate recovered the truth to within 8%, at \(\alpha \ge 0.6\) to within 21%,
+and at \(\alpha = 0.07\) it over-corrected by 166%. The correction therefore refuses below
+\(\alpha = 0.5\) by default, on the ground that a clock needing more than a factor of two should be
+refitted on a wider reference cohort rather than patched.
+
+### 2.15 The clock's own contribution to a study's error
+
+A retained-rejuvenation interval computed across treated individuals conditions on the clock.
+Where the clock was fitted on a reference cohort rather than published, that cohort is itself a
+sample, and its sampling error enters every contrast through the same weight vector. Writing
+\(\hat\theta(w)\) for the estimate as a function of the clock's weights, the reference cohort is
+resampled over whole individuals, \(w\) is refitted at the penalty the full fit chose, and
+\(\sigma_{\mathrm{clock}} = \mathrm{sd}\{\hat\theta(w^{(b)})\}\) is recorded. Reference and treated
+individuals are disjoint, so
+
+\[ \sigma^2_{\text{total}} = \sigma^2_{\text{donor}} + \sigma^2_{\text{clock}}, \]
+
+with degrees of freedom combined by Satterthwaite's rule. The two terms scale differently: the
+donor term falls as \(n_{\text{treated}}^{-1/2}\), while the clock term is invariant to
+\(n_{\text{treated}}\) and falls only with the size and age spread of the reference cohort. There
+is therefore a floor on a fitted-clock study's precision that no number of treated individuals
+reaches, and the count at which further treated individuals buy less than a chosen fraction of the
+remaining half-width follows in closed form.
+
+### 2.16 Known-truth validation on real arrays
+
+The clock machinery of §§2.13-2.15 was checked against an effect of known size in real data,
+using chronological age as that effect. In Hannum et al. (2013) (GEO GSE40279; 656 whole-blood
+450K arrays, ages 19-101, nine plates, four collection sites) two individuals ten years apart
+differ by exactly ten years, so no effect is planted and the array noise, batch structure and
+between-person variation are the real thing. A clock was fitted on a disjoint part of the cohort
+with folds over whole plates; a quarter of the reference cohort was withheld from the fit solely
+to measure \(\alpha\) for the clock returned. Contrast pairs were matched on plate and sex, so
+batch and sex cancel within the contrast, and blood composition was projected out through a
+composition subspace built from the GSE35069 cell-type reference (§2.10). A shift of zero years
+was carried as a negative control.
+
+This validates the clock chain, not the identity decomposition: no reprogramming takes place, so
+the identity term only removes composition. The axis machinery was validated separately in §2.12.
+
+### 2.17 Known-truth recovery of the split itself
+
+Section 2.16 validates the clock chain but says nothing about the decomposition, because the
+series it uses contains no reprogramming; and in a real reprogramming experiment the true
+division between dedifferentiation and retained rejuvenation is unobservable. We therefore
+constructed cases in which it is known, on real profiles with the real clock and a real
+measured axis.
+
+**Endpoints.** In Ohnuki's time course the established iPSC clones are fully reprogrammed by
+definition, so \(s\) must equal one for them and zero for a day-0 replicate. Building the axis
+from one clone (p1) and testing on the others makes this non-circular. Held-out clones returned
+\(s\) of 0.969 to 1.077 with retained terms of \(-0.1\) to \(+0.3\) y; day-0 replicates returned
+0.007 and \(-0.004\). H9 embryonic stem cells, which were never fibroblasts, returned 0.994,
+confirming that the axis endpoint describes pluripotency rather than the route to it. The
+retained figures between day-0 replicates, up to 1.8 y, set the in vitro noise floor for this
+series.
+
+**Axis estimation error manufactures retained rejuvenation.** Control fibroblasts were moved a
+known fraction along the axis measured from every reference array and decomposed against an axis
+measured from a disjoint half (\(\cos = +0.9927\)), so the true retained effect is exactly zero.
+
+**Table 11g. Retained years manufactured by a 0.7% axis disagreement.**
+
+| Planted \(s\) | Estimated \(s\) | Retained | Retained, with the \(\sigma^2 C^\top C\) correction |
+|---:|---:|---:|---:|
+| 0.05 | 0.049 | −0.25 y | −0.04 y |
+| 0.15 | 0.147 | −0.75 y | −0.11 y |
+| 0.40 | 0.392 | −1.80 y | −0.26 y |
+
+The artefact grows in proportion to progress, which is to say it is largest exactly where a
+successful experiment lies, and nine real replicate pairs remove seven eighths of it. This is
+the strongest argument for treating the errors-in-variables correction of §2.4 as mandatory
+rather than optional, and for not reporting a retained figure at high progress without
+replicates.
+
+**An unmeasured confounder is not simply reported as retained.** The claim that a confounder
+without reference samples still appears in the retained term holds only for a direction
+orthogonal to those that were measured. A culture-duration direction taken from the study's own
+controls (\(\cos = -0.200\) with the pluripotency axis), planted on top of \(s = 0.15\) and
+withheld from the subspace, was worth \(+2.10\) y on its own, of which 45% reached the retained
+term; the remaining 55% was absorbed by the axis, moving the identity term from \(-16.97\) to
+\(-15.81\) y. An unmeasured confounder therefore biases both halves, and the retained term
+understates it. Supplying the direction removed it exactly (retained \(0.00\) y).
+
+That split is a property of the clock, the subspace and the candidate direction alone, so it can
+be computed before an experiment: for a direction \(c\), the identity-attributable share is
+\(w^\top U G^{-1} U^\top c / w^\top c\). ``confounder_sensitivity`` returns it, and predicted a
+retained share of 0.447 and \(+0.94\) y per unit against observed values of 0.448 and
+\(+0.94\) y. It answers the question an unmeasured confounder raises with a figure rather than a
+disclaimer.
+
+### 2.18 Application: what Gill et al.'s transient arm supports
+
+We applied the whole chain to the result the field argues about. Gill et al. (2022)
+transiently reprogrammed human dermal fibroblasts from three donors; the design is crossed over
+donor, culture duration and experiment, so each reprogrammed sample was contrasted against its
+own donor's negative control at the same duration in the same experiment, making donor, duration
+and batch cancel within the contrast. The axis was corrected for sampling error with 22 replicate
+pairs (§2.4).
+
+**Table 11h. Gill transient arm, matched within donor, duration and run.**
+
+| Arm | n | Total | \(s\) | Attributable | Retained |
+|---|---:|---:|---:|---:|---:|
+| transiently reprogrammed | 13 | −10.43 y | 0.001 | −0.16 y | **−10.27 y** |
+| went through the protocol, failed to reprogram | 21 | −3.12 y | 0.002 | −0.19 y | −2.93 y |
+| control against control, across runs | 9 | -- | 0.025 | -- | −0.06 y |
+
+Axis progress of 0.001 means the pluripotency axis explains almost none of the drop: transient
+reprogramming, withdrawn before commitment, moves the clock without moving the cell toward
+pluripotency. The errors-in-variables correction changes the retained figure by 0.01 y, and at
+this progress the axis-error artefact of §2.17 is negligible; a 13-to-17-day failure of duration
+matching would be worth \(+1.55\) y and the contrast is matched on duration. The decomposition
+therefore supports the qualitative claim.
+
+It does not support a reportable figure. Donor is the unit a claim generalises over and there are
+three (\(-4.04\), \(-8.19\), \(-13.23\) y), giving \(-8.49\) y with a 95% interval of
+\((-19.93, +2.95)\) and \(p = 0.086\). Cells that went through the whole protocol and failed to
+reprogram carry \(-2.93\) y, a third of the effect, and reprogrammed against failed is
+\(-7.34\) y at \(p = 0.13\): the untreated control charges the protocol's own effects to
+reprogramming. Two replicate controls of one population differ with an SD of 5.54 y.
+
+**Table 11i. Donors required, from the observed effect and spreads.**
+
+| Question | Donors |
+|---|---:|
+| is the retained effect non-zero? (80% power) | 5 |
+| the same at 90% power | 6 |
+| does reprogramming beat failing to reprogram? (80% power, donor spread) | 8 per arm |
+| the same at the per-sample spread | 14 per arm |
+
+Gill used three donors; two more would have carried the first question. The second decides
+whether the mechanism is reprogramming or the protocol, and to our knowledge has not been run.
+
+### 2.19 Separating the intervention from its delivery
+
+A treated-against-control mean difference cannot distinguish reprogramming from the protocol
+that delivers it, since transfection, selection and culture stress are present in the treated arm
+as well. Induction duration can, because the protocol's burden is approximately constant across
+durations while reprogramming accumulates. We therefore model retained years as
+
+\[
+  r_{ijk} = \mu + \delta_i + \beta (d_k - \bar d) + \gamma T_j + \lambda (d_k - \bar d) T_j
+  + \varepsilon_{ijk},
+\]
+
+with \(\delta_i\) a donor fixed effect, \(d_k\) the induction duration and \(T_j\) an indicator for
+the arm in which reprogramming took hold. The slope is then identified from within-donor variation
+across durations rather than from a handful of donor means, and \(\lambda\) is the quantity of
+interest: a non-zero interaction attributes the effect to reprogramming, while \(\gamma \neq 0\)
+with \(\lambda = 0\) is the signature of the delivery. ``dose_response`` fits it.
+
+**Table 11j. Gill transient arm: retained years against induction duration (34 contrasts, 28 df).**
+
+| Term | Estimate | SE | \(p\) |
+|---|---:|---:|---:|
+| slope, reprogrammed arm | \(+1.353\) y/day | 1.189 | 0.265 |
+| slope, failed arm | \(-0.578\) y/day | 1.055 | -- |
+| interaction \(\lambda\) | \(+1.931\) y/day | 1.590 | 0.235 |
+| offset \(\gamma\) | \(-6.28\) y | 4.08 | 0.135 |
+
+Nothing is resolved, and the point slope in the reprogrammed arm has the wrong sign. The effect
+therefore cannot be attributed to reprogramming rather than to the protocol by any analysis of
+this series, not only by an under-powered comparison of means.
+
+``DoseResponse.samples_per_cell`` inverts the same model to answer whether the experiment was ever
+capable of the test: at the fitted residual SD of 11.18 y per array, resolving a slope of 1 y/day
+at 80% power requires 38 samples per donor per duration, or 152 arrays per donor, and 0.5 y/day
+requires 592. Gill ran two to four samples per duration across all three donors.
+
+That raises what would work instead, and the answer is not the obvious one. We decompose the
+residual spread with the study's own replicate pairs: within a pair sharing donor, arm and
+duration, every biological term is held fixed, so the squared difference estimates twice the
+technical variance, \(\hat\sigma^2_{\text{tech}} = \sum_p \Delta_p^2 / 2P\).
+``retained_variance_components`` returns this. On Gill's 13 pairs the technical SD is 12.96 y
+against a total residual of 11.18 y: within sampling error the entire spread is clock noise and
+the biological component is indistinguishable from zero, so a single-array retained-year reading
+carries essentially no reproducible information about the well it came from.
+
+That appears to argue for technical replication, and does not. Averaging \(r\) arrays reduces the
+spread by \(\sqrt{r}\) and costs exactly \(r\) arrays, so the two cancel in a budget counted in
+arrays rather than samples:
+
+**Table 11k. Arrays per donor to resolve 1 y/day, by how the budget is spent.**
+
+| Replicates averaged | Effective SD | Arrays per donor | | Clock precision | Effective SD | Arrays per donor |
+|---:|---:|---:|---|---|---:|---:|
+| 1 | 12.96 y | 200 | | as fitted | 12.96 y | 200 |
+| 2 | 9.16 y | 208 | | \(2\times\) | 6.48 y | 52 |
+| 4 | 6.48 y | 208 | | \(3\times\) | 4.32 y | 28 |
+| 8 | 4.58 y | 224 | | \(4\times\) | 3.24 y | 16 |
+| 16 | 3.24 y | 256 | | | | |
+
+The array budget is flat in \(r\) and then rises as the duration regression loses degrees of
+freedom, so replication is a net loss even at a technical share of 100%, which is the most
+favourable case it can have. ``VarianceComponents.arrays_per_donor`` counts arrays for this
+reason: a planner counting samples recommends replication and is wrong.
+
+Per-array precision is the only lever and it enters quadratically, since the requirement scales
+with the square of the spread. Halving a clock's noise quarters the experiment. For a study
+seeking mechanism rather than existence the budget therefore belongs in a clock resolved for the
+window in hand (§2.13), not in additional donors, animals or wells -- a conclusion from the
+measurement model, and the opposite of how such experiments are usually scaled.
+
+### 2.20 Age prediction and contrast precision are different objectives
+
+Section 2.19 identifies per-array clock precision as the lever, which invites the direct test.
+We fitted a ridge clock (§2.13) on the age reference over the 18,711 probes it shares with the
+Gill arrays and measured both clocks on the same replicate pairs of the same fibroblast
+material.
+
+For a linear clock the per-array noise of a contrast goes as \(\lVert w \rVert \sigma\) while the
+signal goes as \(w^\top d\), so spreading a given age sensitivity over more probes improves the
+ratio, while fitting for a tight age prediction concentrates weight and does the opposite. The
+comparable figure of merit is the technical spread divided by the slope against true age, since
+an estimate must be divided by that slope to be read in years (§2.14); ``contrast_precision``
+returns it.
+
+**Table 11m. The same two clocks as age predictors and as instruments.**
+
+| Clock | Probes | Age MAE | Slope | Technical SD | SD / slope |
+|---|---:|---:|---:|---:|---:|
+| Horvath multi-tissue | 353 | 4.77 y | 0.797 | 12.81 y | 16.08 y |
+| wide ridge clock | 18,711 | 6.99 y | 0.613 | 3.68 y | 6.00 y |
+
+Horvath predicts chronological age substantially better and measures a contrast 2.7 times worse.
+A slope read from a subset of a clock's probes describes a different clock: the age reference's
+20,000-probe prefix carries only eight of Horvath's CpGs and yields a slope of 0.011 rather than
+0.797, so each clock's slope must be measured over its own probe set.
+
+**Two bottlenecks.** Reading Gill's transient arm with the better instrument widens the
+intervals rather than narrowing them: \(-10.71\) y with 95% CI \((-30.73, +9.31)\) against an
+untreated control, and \(-9.46\) y with \((-33.69, +14.77)\) against the failed arm, compared with
+\((-25.01, +3.71)\) and \((-22.13, +9.25)\) under Horvath. A 3.5-fold reduction in per-array noise
+buys nothing there, because a donor-level interval formed from three donor means is dominated by
+between-donor variation, which no instrument affects. The within-donor residual that blocks the
+dose-response is entirely technical (§2.19); the between-donor standard error underlying the
+published existence claims is not.
+
+The lever therefore depends on the question. For mechanism -- a dose-response -- the binding
+constraint is per-array clock noise, and 2.7 times the precision is roughly seven times fewer
+arrays. For existence, the binding constraint is between-donor variation and the clock is
+irrelevant; only donors help. This qualifies §2.19's conclusion, which addressed the first case
+only, and it is the structural reason no analysis in this corpus resolves: three donors cannot
+be repaired by any instrument or correction.
+
+### 2.21 What the published human corpus establishes
+
+Sections 2.18 and 2.19 analyse one arm. We finally ask what the public human data supports
+taken together, analysed as the preceding sections require: against comparators that received
+the same protocol, on axes rebuilt with the donor under test excluded (§2.17), and clustered on
+donor with \(t\) intervals.
+
+The continuous arm holds the corpus's cleanest design. Its SSEA4\(^+\) and CD13\(^+\) fractions
+are sorted from the same donor, day and culture and differ only in whether the cell entered the
+reprogramming trajectory, so transduction, selection and culture stress are identical on both
+sides of the contrast -- the confound an untreated control cannot remove. Axis progress there
+averages 0.407, high enough that §2.17's artefact matters, so the axis excludes the donor.
+
+**Table 11l. Retained rejuvenation against protocol-matched comparators.**
+
+| Arm | Comparator | Donors | Estimate | 95% CI | \(p\) |
+|---|---|---:|---:|---|---:|
+| continuous | CD13\(^+\), same culture | 4 | −1.96 y | (−4.36, +0.45) | 0.081 |
+| transient | failed to reprogram, same run | 3 | −5.13 y | (−17.63, +7.37) | 0.220 |
+
+Decomposing the same 13 treated arrays against both comparators gives −10.27 y against untreated
+controls and −6.91 y against protocol-matched cells; the paired difference is −3.35 y (95% CI
+−6.82 to +0.11, \(p = 0.057\) across arrays; −3.36 y, \(p = 0.125\) clustered on donor). Being
+paired within the treated samples, this is the best-powered quantity in the corpus, and its point
+estimate assigns a third of the published effect to the protocol rather than to reprogramming.
+
+The two arms are not independent studies: donors O1 and O2 appear in both at the same donor
+age, so a random-effects meta-analysis over the arms violates independence as well as resting on
+two studies. The correct unit is the donor. Each unique donor contributes one estimate, averaged
+over whichever arms it appears in, and the corpus becomes a single sample of donors.
+
+**Table 11n. Donor-level estimates, protocol-matched comparators, each donor counted once.**
+
+| Donor | Age | Retained |
+|---|---:|---:|
+| O1 | 53 | −1.18 y |
+| O2 | 53 | −1.78 y |
+| O3 | 38 | −10.94 y |
+| Y1 | 29 | −3.42 y |
+| Y2 | 35 | −2.96 y |
+| **pooled** | | **−4.05 y, 95% CI (−8.96, +0.85), \(p = 0.084\)** |
+
+This is the best estimate the public human corpus supports. O3 is a clear outlier carrying most
+of it, the remaining four lying between −1.18 and −3.42 y. Pooling the arms instead, as if they
+were independent, gives −2.30 y with DerSimonian-Laird at (−4.23, −0.37) and Hartung-Knapp at
+(−14.80, +10.20); both are inadmissible and they disagree about whether the effect is resolved.
+
+Two statements survive. The best available estimate is −4.05 y with an interval that includes
+zero and excludes anything beyond about nine years, so published figures of twenty to thirty
+years lie outside it; and no published human arm, alone or pooled, resolves such an effect at
+donor level. Five donors at four distinct ages, all from one laboratory, is the whole of the
+public human evidence, and §2.20 shows that no instrument repairs it.
+
+### 2.22 In vivo OSK reported as a corrected grid
+
+Section 2.21's companion analysis of GSE190665 reports no in vivo estimate, on the grounds that
+six tissue clocks fail the resolution check of §2.13. That is the correct default and an
+incomplete final answer: resolution licenses reading a contrast in years, but is not required to
+ask whether a contrast differs from zero, and where the slope cannot safely be divided out the
+observed and over-corrected estimates bracket the truth (§2.14). The series is also the one place
+where the donor limitation of §2.21 does not bind, since it carries many animals per tissue.
+
+Two protocol-matched comparators are available and isolate different things: 4F Control animals
+carry the transgene and were never dosed, isolating drug plus induction; WT Treated (+Dox)
+animals received doxycycline and carry no transgene, isolating induction given the drug and
+serving as the in vivo analogue of a failed-to-reprogram arm. Twelve cells are tested across six
+tissues, so \(p\)-values are corrected by Holm and Benjamini-Hochberg over the grid.
+
+Four of the twelve cells are withheld before any test is run. The Liver and Spleen clocks have
+negative slope against age (\(-0.766\) and \(-0.499\)): they read backwards, so a contrast read
+through them has its sign reversed rather than merely its scale shrunk, and a negative reading
+means the tissue aged. ``ClockResolution.reads_backwards`` reports this and
+``resolves_the_window`` is false whenever it holds -- a condition that was not previously
+enforced, so an inverted clock whose age-acceleration spread happened to be small was certified
+as resolving its window. No sample size rescues a sign error, so those cells are excluded from
+the grid and from the multiplicity correction rather than reported without a bracket.
+
+**Table 11o. In vivo OSK, the eight interpretable cells, ranked by raw \(p\).**
+
+| Tissue | Comparator | Treated | Control | Observed | \(p\) | Holm | BH | Slope | Bracket |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Skin | transgene, no dox | 10 | 7 | −0.356 y | 0.021 | 0.165 | 0.165 | 0.278 | −1.28 to −0.36 |
+| Muscle | transgene, no dox | 11 | 5 | −0.237 y | 0.045 | 0.318 | 0.182 | 0.737 | −0.32 to −0.24 |
+| Lung | dox, no transgene | 6 | 2 | −0.123 y | 0.208 | 1.000 | 0.380 | 0.678 | −0.18 to −0.12 |
+| Lung | transgene, no dox | 10 | 6 | −0.141 y | 0.235 | 1.000 | 0.380 | 0.678 | −0.21 to −0.14 |
+| Muscle | dox, no transgene | 6 | 2 | −0.236 y | 0.237 | 1.000 | 0.380 | 0.737 | −0.32 to −0.24 |
+| Kidney | transgene, no dox | 11 | 6 | −0.071 y | 0.427 | 1.000 | 0.490 | 0.206 | −0.35 to −0.07 |
+| Skin | dox, no transgene | 5 | 2 | −0.185 y | 0.428 | 1.000 | 0.490 | 0.278 | −0.67 to −0.19 |
+| Kidney | dox, no transgene | 6 | 2 | −0.081 y | 0.644 | 1.000 | 0.644 | 0.206 | −0.39 to −0.08 |
+
+No cell survives either correction, and only two of the twelve clocks resolve their window.
+
+The per-cell tests miss the one visible pattern: every interpretable point estimate is negative, and
+against the transgene-matched comparator all six tissues were before the inverted clocks were
+removed (sign test \(p = 0.031\); \(p = 0.125\) across the four forward-running clocks, which is
+the figure to quote). Tissues share animals and the two
+comparators share the treated arm, so these are anti-conservative and we report them as a
+pattern rather than a result.
+
+The binding constraint here is identifiable and, unlike §2.21's, fixable: the dox-matched arm
+carries two animals per tissue, against five to seven for the transgene-matched comparator, where
+both of the smallest \(p\)-values sit. What this design wants is more WT+Dox animals, not a
+better clock.
+
+### 2.23 In vivo partial reprogramming
+
+Browder et al. (2022) induced OSK in 4F mice for 1, 7 and 10 months (GEO GSE190665; 168
+mammalian-array profiles, six tissues, 95 untreated and 73 induced arrays). A clock was fitted per
+tissue on untreated animals as in §2.13, and each induced animal was contrasted against the
+untreated 4F animals of the same tissue within a 0.25 y age window, projected onto a tissue-identity
+subspace built by §2.10's composition route. Age matching is load-bearing: the untreated pool spans
+0.25 y and 1.75-2.25 y, so a contrast against its mean reads chronological age rather than
+treatment.
+
+### 2.24 Independent verification
 
 Random-effects fusion, Welch degrees of freedom, Holm and Benjamini–Hochberg adjustment, OLS with
 classical and HC3 covariance, the Kalman filter and RTS smoother, and the stratified log-rank test
@@ -427,6 +832,103 @@ rapamycin-alone arm inside C2011 would have given equal precision with 720 rathe
 | Transient | Horvath skin & blood | −8.5 y | 0.006 | −0.9 y | −7.6 (−21.2, +6.1) | 10% |
 | Transient | PhenoAge | −7.0 y | −0.001 | +0.1 y | −7.1 (−53.4, +39.2) | −1% |
 
+**Table 11b. In vivo (GSE190665): what the fitted clocks can resolve among old animals.**
+
+| Tissue | Held-out MAE, full range | Within-window MAE | Age-acceleration SD | Chronological spread | Detectable shift, n = 5 |
+|---|---:|---:|---:|---:|---:|
+| Kidney | 0.178 y | 0.154 y | 0.244 y | 0.186 y | 0.41 y |
+| Liver | 0.215 y | 0.233 y | 0.275 y | 0.181 y | 0.46 y |
+| Lung | 0.413 y | 0.411 y | 0.546 y | 0.186 y | 0.92 y |
+| Muscle | 0.208 y | 0.207 y | 0.249 y | 0.181 y | 0.42 y |
+| Skin | 0.354 y | 0.338 y | 0.425 y | 0.180 y | 0.71 y |
+| Spleen | 0.317 y | 0.346 y | 0.395 y | 0.168 y | 0.67 y |
+
+Every tissue fails the necessary condition: the held-out age-acceleration spread among the old
+untreated animals exceeds their chronological spread, so those clocks cannot order the reference
+animals by age inside the window the experiment occupies. The correlations with chronological age
+over the full training range are +0.77 to +0.94, and are produced by the 1.5 y gap between the
+young and old cohorts, which no part of this design fills.
+
+**Table 11c. In vivo (GSE190665): retained years anyway, against age-matched untreated 4F animals.**
+
+| Tissue | 1 month | 7 months | 10 months | Wild-type + doxycycline |
+|---|---:|---:|---:|---:|
+| Kidney | −0.31 (p 0.046) | +0.08 (p 0.21) | +0.10 (p 0.025) | −0.15 (p 0.43) |
+| Liver | — | −0.21 (p 0.052) | +0.12 (p 0.088) | −0.11 (p 0.11) |
+| Lung | −0.35 (p 0.095) | −0.13 (p 0.32) | +0.12 (p 0.22) | +0.09 (p 0.43) |
+| Muscle | — | −0.34 (p 0.013) | −0.02 (p 0.39) | +0.00 (p 0.99) |
+| Skin | −0.20 (p 0.46) | −0.23 (p 0.11) | −0.47 (p 0.031) | −0.05 (p 0.077) |
+
+Three of fifteen cells clear p < 0.05 and they contradict each other: kidney reads rejuvenation at
+one month and ageing at ten, muscle the reverse, and no tissue orders by duration. The
+wild-type-plus-doxycycline arm scatters over the same range. Every estimate lies below the
+detectable shift of Table 11b. We report no in vivo rejuvenation estimate from this series. For
+contrast, comparing each induced animal against the mean of *all* untreated arrays -- the pool that
+contains the 0.25 y animals -- gives +0.14 y (skin) to +0.43 y (kidney) at p = 0.000, which is
+chronological age entering as a treatment effect.
+
+**Table 11e. Attenuation: the same eight treated animals, the same effect, different reference cohorts.**
+
+| Reference n | Reference age spread | Slope \(\alpha\) | Observed | Corrected | Error against truth |
+|---:|---:|---:|---:|---:|---:|
+| 8 | 0.25 y | 0.069 | −0.111 y | −1.598 y | 166% |
+| 8 | 1.00 y | 0.709 | −0.495 y | −0.698 y | 16% |
+| 14 | 0.50 y | 0.576 | −0.381 y | −0.662 y | 10% |
+| 14 | 1.00 y | 0.846 | −0.513 y | −0.606 y | 1% |
+| 24 | 2.00 y | 0.973 | −0.616 y | −0.634 y | 6% |
+| 40 | 0.25 y | 0.496 | −0.310 y | −0.625 y | 4% |
+| 40 | 1.00 y | 0.936 | −0.562 y | −0.600 y | 0% |
+
+The true retained effect is −0.60 y throughout and the treated arm is the same eight animals
+throughout; only the cohort the clock was fitted on changes. The observed estimate ranges over a
+factor of five. This is instrument gain, not biology, and it is invisible in the fit statistics:
+the clustered-cohort clock in the first row correlates with chronological age at +0.99 over its
+training range.
+
+In GSE190665 the within-window slopes are +0.19 (kidney), −0.16 (liver), +0.70 (lung), +0.70
+(muscle), −0.23 (skin) and −0.57 (spleen), with standard errors of 0.31 to 0.88 — each larger than
+its estimate, and three of the six negative, meaning those clocks run backwards inside the band.
+The correction refuses in every tissue, which reproduces §2.13's verdict from the bias side rather
+than the variance side.
+
+**Table 11d. In vivo (GSE190665, 7-month arm): the clock's share of the error.**
+
+| Tissue | Donor SE | Clock SE | Clock's share of variance | Donor interval | Combined interval | Treated animals worth adding |
+|---|---:|---:|---:|---|---|---:|
+| Kidney | 0.054 | 0.124 | 84% | +0.08 (−0.07, +0.23), p 0.21 | +0.08 (−0.19, +0.35), p 0.55 | 5 |
+| Muscle | 0.080 | 0.109 | 65% | −0.34 (−0.56, −0.12), p 0.013 | −0.34 (−0.62, −0.06), p 0.018 | 13 |
+| Skin | 0.113 | 0.213 | 78% | −0.23 (−0.55, +0.08), p 0.11 | −0.23 (−0.72, +0.25), p 0.33 | 7 |
+
+In each tissue the fitted clock contributes more of the variance than the animals do, and the
+design already sits at or past the count beyond which treating more animals buys less than a tenth
+of the remaining half-width. Two of the three p-values move by more than a factor of three once
+the clock is accounted for. This reverses the usual instinct about where a reprogramming study's
+marginal animal belongs: for an in-house clock it belongs in the reference cohort, and preferably
+spread across the age window, which is the same spread §2.13's resolution check reads.
+
+**Table 11f. Known-truth validation on GSE40279: a real shift, recovered.**
+
+Clock: held-out MAE 7.91 y against a mean-only 11.82 y, \(r = +0.720\), folds over plates; inside
+45-85 y an age-acceleration SD of 8.64 y against a chronological spread of 10.73 y. Cross-validated
+slope \(\alpha = 0.545\); gain of the clock returned, measured on 70 withheld individuals,
+\(\alpha = 0.608\).
+
+| True shift | Pairs | Observed | Corrected by CV slope | Corrected by measured gain | Error | Bracket |
+|---:|---:|---:|---:|---:|---:|---|
+| +0.1 y | 77 | −0.60 y | −1.09 y | −0.98 y | 1.03 y | −1.09 to −0.60 |
+| −5.1 y | 82 | −3.93 y | −7.20 y | −6.47 y | 1.38 y | −7.20 to −3.93 |
+| −9.9 y | 57 | −5.77 y | −10.58 y | −9.50 y | 0.45 y | −10.58 to −5.77 |
+
+The uncorrected estimate -- what a study would publish -- understates the known shift by 23% at ten
+years and 42% at five, while the clock correlates with chronological age at +0.720 and passes the
+resolution check: no fit statistic exposes the bias. Correcting by the gain of the clock returned
+recovers the shift to 0.45 y at ten years. Correcting by the cross-validated slope over-corrects,
+which is how we found that the cross-validated slope describes the fold clocks -- fitted on a
+fraction of the cohort, and so more shrunk -- rather than the clock in hand; on this cohort the two
+differed by 0.545 against 0.608, and in a larger reference split by 0.523 against 0.679. Where a
+study cannot withhold individuals to measure the gain, the uncorrected and over-corrected estimates
+bracket the truth, which they did at both non-zero shifts.
+
 **Table 12. Adding a vector-exposure direction (Horvath multi-tissue).**
 
 | Arm | Directions | Total | Identity-attributable | Retained (95% CI) |
@@ -533,6 +1035,11 @@ the one to report, and the gap between it and the in-sample estimate should be r
 
 ## 5. Limitations
 
+- The in vivo analysis is limited by the public series available. Two-timepoint designs cannot
+  support a within-cohort clock, so the resolution check reported here will fail for any clock
+  fitted on them; it is a statement about that design, not about whether in vivo partial
+  reprogramming rejuvenates tissue. The check itself needs reference individuals spread across the
+  window, which a study must plan for.
 - Simulations use Gaussian data and linear effects. Heavier tails and nonlinearity would
   generally worsen the failures of asymptotic methods.
 - The concordance correction removes shared-*animal* noise. It cannot remove batch effects shared
@@ -548,7 +1055,12 @@ the one to report, and the gap between it and the in-sample estimate should be r
 - Lifespan comparisons and randomized longitudinal effects resample whole cages, but the
   combination-interaction analyses still treat animals as independent.
 - The reprogramming decomposition can only project out directions with their own reference
-  transitions: a confounder nobody measured is still reported as retained. Clocks with no
+  transitions. A confounder nobody measured reaches the retained term only to the extent
+  that it is orthogonal to the directions that were measured; one correlated with them is
+  partly absorbed by the identity term, which biases both halves. Measured against a real
+  culture-duration direction (\(\cos = -0.200\) with the pluripotency axis), 45% of its
+  effect reached the retained term and 55% was absorbed (§2.17). ``confounder_sensitivity``
+  computes that split in advance for any candidate direction. Clocks with no
   weight vector are handled by the counterfactual route, which assumes instead that the clock
   reads counterfactual profiles sensibly; values outside the unit interval are clipped and
   counted rather than trusted. Low axis progress is evidence about methylation only, not about transgene expression,
@@ -573,7 +1085,7 @@ the one to report, and the gap between it and the in-sample estimate should be r
   - `rejuvenatekit.reprogramming` and `rejuvenatekit.datasets.reprogramming` (§2.10, §2.11, §2.12).
 - Reproduction: `paper/reproduce.py`;
   `examples/reprogramming_identity_adjusted.py` for §2.11, which streams both GEO matrices and
-  verifies their checksums; and `examples/reprogramming_axis_transfer.py` for §2.12.
+  verifies their checksums; `examples/reprogramming_axis_transfer.py` for §2.12; and `examples/fitted_clock_resolution.py` for §2.13 and `examples/clock_calibration_error.py` for §2.15 and `examples/attenuation_correction.py` for §2.14; and `examples/age_shift_positive_control.py` for §2.16 and `examples/known_split_recovery.py` for §2.17, `examples/transient_reprogramming_verdict.py` for §§2.18-2.19 and `examples/published_corpus_assessment.py` for §2.20, which stream their series from GEO and verify their checksums.
 - Public data: GEO GSE165178 and GSE165179 (Gill et al. 2022) and GSE54848 (Ohnuki et al. 2014),
   each pinned by SHA-256 in the adapters.
 

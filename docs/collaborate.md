@@ -26,6 +26,33 @@ code and outputs, so the results can be checked and rerun.
 - **Molecular concordance between interventions**, with the shared-control artifact removed
   ([GSE131754 example](gse131754-concordance-reanalysis.md)).
 
+## If a clock is one of your endpoints
+
+A clock returns one number, and five separate analyses here found cases where it moved for a
+reason other than the one it would be read as
+([the argument in one place](reading-clock-evidence.md)). These checks are cheap, and each needs
+something from the design rather than from the analysis:
+
+- **Is the change along the aging direction, or off it?** Two drugs in one published cohort give
+  nearly identical clock reductions (−0.129 and −0.123); decomposing each effect against its
+  tissue's aging direction separates them, and in the direction the independent lifespan evidence
+  points. Needs: a young control group, and arrays from more than one tissue.
+- **Rejuvenation, or compression toward a drug-specific state?** An aged-treated-against-aged-control
+  design cannot tell these apart. Needs: **a young treated arm** — the cheapest addition to such a
+  study, and almost nobody includes one (`assess_intervention_direction`).
+- **Reset or subtraction?** Whether subjects keep their ordering decides whether a reduction is
+  age removed or a move to a shared destination. Needs: a paired before-and-after reading per
+  subject (`classify_age_change`).
+- **Where does your protocol sit on the reset curve?** The reset is a sigmoid, so duration is not a
+  dose across the transition. Needs: a methylation time course on the system you actually intend to
+  use (`fit_reset_kinetics`).
+- **Chip and batch.** Reporting sentrix identifiers with the arrays is what let the strongest result
+  here survive a within-chip paired control. Most deposited datasets omit them, and the analyses
+  that need them cannot be done afterwards.
+
+If you are planning a study with a clock endpoint, the young treated arm and the chip identifiers
+are the two things that cost almost nothing now and cannot be recovered later.
+
 ## What we need
 
 - **Data.** A de-identified, public or simulated dataset with the same structure as your study:

@@ -529,14 +529,50 @@ def test_pinned_series_checksums_are_recorded() -> None:
     from rejuvenatekit.datasets import REPROGRAMMING_SERIES
 
     assert set(REPROGRAMMING_SERIES) == {
+        "age_reference",
         "blood_reference",
         "continuous",
+        "insc_conversion",
+        "mammalian_reference",
+        "mouse_in_vivo",
+        "mrna_transient",
         "time_course",
         "transient",
     }
+    prefix = "https://ftp.ncbi.nlm.nih.gov/geo/series/"
     for series in REPROGRAMMING_SERIES.values():
-        assert re.fullmatch(r"[0-9a-f]{64}", series.sha256)
-        assert series.url.startswith("https://ftp.ncbi.nlm.nih.gov/geo/series/")
+        assert series.layout in {
+            "beta",
+            "beta_parts",
+            "signal_intensities",
+            "series_matrix",
+        }
+        if series.parts:
+            # A split series pins every part, so a reprocessed block cannot slip through
+            # on the strength of its siblings still matching.
+            assert not series.url and not series.sha256
+            assert series.layout == "beta_parts"
+            for url, digest in series.parts:
+                assert re.fullmatch(r"[0-9a-f]{64}", digest)
+                assert url.startswith(prefix)
+            assert len({digest for _, digest in series.parts}) == len(series.parts)
+        else:
+            assert re.fullmatch(r"[0-9a-f]{64}", series.sha256)
+            assert series.url.startswith(prefix)
+
+
+def test_a_series_must_pin_exactly_one_kind_of_source() -> None:
+    """Neither source, or both at once, would leave a download silently unverified."""
+    from rejuvenatekit.datasets.reprogramming import ReprogrammingSeries
+
+    with pytest.raises(ValueError, match="either url and sha256, or parts"):
+        ReprogrammingSeries(accession="X", description="d")
+    with pytest.raises(ValueError, match="either url and sha256, or parts"):
+        ReprogrammingSeries(
+            accession="X", description="d", url="u", sha256="s", parts=(("a", "b"),)
+        )
+    with pytest.raises(ValueError, match="needs layout 'beta_parts'"):
+        ReprogrammingSeries(accession="X", description="d", parts=(("a", "b"),))
 
 
 def subspace_frame(
@@ -1397,3 +1433,519 @@ def test_borrowed_axis_bias_is_exact_for_a_pure_axis_contrast() -> None:
     no_exposure = agreement.model_copy(update={"clock_exposure_ratio": 0.0})
     with pytest.raises(ValueError, match="no clock exposure"):
         borrowed_axis_bias(no_exposure, estimated_attributable_linear=borrowed_linear)
+
+
+def test_metadata_fetcher_parses_sample_characteristics(monkeypatch) -> None:
+    import io
+
+    from rejuvenatekit.datasets import reprogramming as adapter
+
+    brief = (
+        b"^SAMPLE = GSM1\n"
+        b"!Sample_title = Sample1.Mouse.204529320080_R01C01\n"
+        b"!Sample_characteristics_ch1 = genotype: WT\n"
+        b"!Sample_characteristics_ch1 = condition: Control\n"
+        b"!Sample_characteristics_ch1 = mouse strain: c57/B6\n"
+        b"!Sample_characteristics_ch1 = malformed line without a colon\n"
+        b"^SAMPLE = GSM2\n"
+        b"!Sample_title = Sample2.Mouse.204529320080_R02C01\n"
+        b"!Sample_characteristics_ch1 = genotype: 4F\n"
+        b"!Sample_characteristics_ch1 = condition: Treated (+Dox)\n"
+        b"^SAMPLE = GSM3\n"
+        b"!Sample_title = a title with no chip position\n"
+        b"!Sample_characteristics_ch1 = genotype: 4F\n"
+    )
+
+    class FakeResponse(io.BytesIO):
+        def __enter__(self) -> FakeResponse:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            self.close()
+
+    monkeypatch.setattr(adapter, "urlopen", lambda *a, **k: FakeResponse(brief))
+    frame = adapter.download_reprogramming_metadata("mouse_in_vivo")
+    assert list(frame["accession"]) == ["GSM1", "GSM2", "GSM3"]
+    assert list(frame["genotype"]) == ["WT", "4F", "4F"]
+    assert frame.loc[0, "mouse_strain"] == "c57/B6"
+    # The matrix column comes from the chip position in the title, where there is one,
+    # and falls back to the accession where the title carries none -- which is how a GEO
+    # series matrix names its columns.
+    assert frame.loc[0, "column"] == "X204529320080_R01C01"
+    assert frame.loc[2, "column"] == "GSM3"
+    assert "malformed line without a colon" not in frame.columns
+
+    with pytest.raises(ValueError, match="unknown arm"):
+        adapter.download_reprogramming_metadata("nowhere")
+
+    monkeypatch.setattr(adapter, "urlopen", lambda *a, **k: FakeResponse(b"nothing here\n"))
+    with pytest.raises(ValueError, match="no samples"):
+        adapter.download_reprogramming_metadata("mouse_in_vivo")
+
+
+def test_beta_adapter_accepts_quoted_probe_identifiers(tmp_path, monkeypatch) -> None:
+    import gzip
+    import hashlib
+    import io
+
+    from rejuvenatekit.datasets import reprogramming as adapter
+
+    body = (
+        b'"CGid","X1_R01C01","X1_R02C01"\n'
+        b'"cg00000165",0.49,0.48\n'
+        b'"cg99999999",0.10,0.20\n'
+        b'"cg00001209",0.92,0.93\n'
+    )
+    payload = gzip.compress(body)
+    series = adapter.ReprogrammingSeries(
+        accession="GSETEST",
+        url="https://example.invalid/b.csv.gz",
+        sha256=hashlib.sha256(payload).hexdigest(),
+        description="test",
+    )
+    monkeypatch.setitem(adapter.REPROGRAMMING_SERIES, "mouse_in_vivo", series)
+
+    class FakeResponse(io.BytesIO):
+        def __enter__(self) -> FakeResponse:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            self.close()
+
+    monkeypatch.setattr(adapter, "urlopen", lambda *a, **k: FakeResponse(payload))
+    target = tmp_path / "mouse.csv"
+    adapter.download_reprogramming_methylation(
+        "mouse_in_vivo", ["cg00000165", "cg00001209"], target
+    )
+    frame = adapter.read_reprogramming_methylation(target)
+    assert list(frame.index) == ["cg00000165", "cg00001209"]
+    assert list(frame.columns) == ["X1_R01C01", "X1_R02C01"]
+    assert frame.loc["cg00001209", "X1_R02C01"] == pytest.approx(0.93)
+
+
+def test_pinned_mouse_series() -> None:
+    from rejuvenatekit.datasets import REPROGRAMMING_SERIES
+
+    series = REPROGRAMMING_SERIES["mouse_in_vivo"]
+    assert series.accession == "GSE190665"
+    assert series.layout == "beta"
+    assert re.fullmatch(r"[0-9a-f]{64}", series.sha256)
+
+
+def test_series_matrix_adapter_finds_a_header_of_unknown_length(tmp_path, monkeypatch) -> None:
+    """A GEO series matrix header runs to its ID_REF line, however long it is."""
+    import gzip
+    import io
+
+    from rejuvenatekit.datasets import reprogramming as adapter
+
+    body = (
+        b'!Series_title\t"Something"\n'
+        b'!Sample_geo_accession\t"GSM1"\t"GSM2"\n'
+        b'!Sample_characteristics_ch1\t"age (y): 40"\t"age (y): 80"\n'
+        b"!series_matrix_table_begin\n"
+        b'"ID_REF"\t"GSM1"\t"GSM2"\n'
+        b'"cg00000001"\t0.1\t0.2\n'
+        b'"cg00000002"\t0.3\t0.4\n'
+        b'"cg00000003"\tnull\t0.5\n'
+        b'"cg00000004"\t0.6\t0.7\n'
+        b"!series_matrix_table_end\n"
+    )
+
+    class FakeResponse(io.BytesIO):
+        def __enter__(self) -> FakeResponse:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            self.close()
+
+    compressed = io.BytesIO()
+    with gzip.GzipFile(fileobj=compressed, mode="wb") as handle:
+        handle.write(body)
+    payload = compressed.getvalue()
+    monkeypatch.setattr(adapter, "urlopen", lambda *a, **k: FakeResponse(payload))
+    destination = tmp_path / "filtered.csv"
+    adapter.download_reprogramming_methylation(
+        "age_reference",
+        ["cg00000001", "cg00000003", "cg00000004"],
+        destination,
+        verify_checksum=False,
+    )
+    frame = adapter.read_reprogramming_methylation(destination)
+    # The header's own length is not pinned, the columns are the accessions, and the
+    # probe with a missing value is dropped rather than carried as a gap.
+    assert list(frame.columns) == ["GSM1", "GSM2"]
+    assert list(frame.index) == ["cg00000001", "cg00000004"]
+    assert frame.loc["cg00000004", "GSM2"] == pytest.approx(0.7)
+
+
+def test_confounder_sensitivity_predicts_how_a_hidden_direction_would_split() -> None:
+    """The predicted split must match what decomposing such a contrast actually does."""
+    from rejuvenatekit.reprogramming import confounder_sensitivity
+
+    random = np.random.default_rng(811)
+    cpgs = [f"cg{index:08d}" for index in range(120)]
+    origin = random.uniform(0.3, 0.7, len(cpgs))
+    axis = random.normal(0, 0.05, len(cpgs))
+    # A confounder deliberately correlated with the axis, so it cannot simply pass through.
+    confounder = 0.4 * axis + 0.6 * random.normal(0, 0.05, len(cpgs))
+    frame = pd.DataFrame(
+        {
+            "origin": origin,
+            "target": origin + axis,
+            "control": origin + random.normal(0, 0.002, len(cpgs)),
+        },
+        index=cpgs,
+    )
+    clock = LinearClock(
+        name="clock",
+        coefficients=tuple(zip(cpgs, random.normal(0, 0.3, len(cpgs)), strict=True)),
+        intercept=0.0,
+    )
+    subspace = identity_subspace(
+        frame,
+        directions=[{"name": "axis", "origin": ["origin"], "target": ["target"]}],
+        cpgs=cpgs,
+        name="axis only",
+    )
+    sensitivity = confounder_sensitivity(
+        clock,
+        subspace,
+        pd.Series(confounder, index=cpgs),
+        name="hidden direction",
+        reference_profile=frame["control"],
+    )
+    assert sensitivity.shared_cpgs == len(cpgs)
+    assert sensitivity.identity_share + sensitivity.retained_share == pytest.approx(1.0)
+    assert abs(dict(sensitivity.cosines)["axis"]) > 0.2
+
+    # Decompose a contrast that is nothing but one unit of the confounder, and check the
+    # prediction against it. The split is a property of the geometry, so it must be exact.
+    contrast = decompose_contrast_subspace(
+        clock,
+        subspace,
+        control=frame["control"],
+        treated=frame["control"] + pd.Series(confounder, index=cpgs),
+        label="one",
+        unit="one",
+    )
+    assert contrast.retained_years == pytest.approx(sensitivity.retained_years_per_unit, abs=1e-9)
+    assert contrast.identity_years == pytest.approx(sensitivity.identity_years_per_unit, abs=1e-9)
+    # Scaling the confounder scales the years but not the shares, which is what makes the
+    # shares usable before an experiment, when the size of the confounder is unknown.
+    doubled = confounder_sensitivity(
+        clock, subspace, pd.Series(2.0 * confounder, index=cpgs), name="twice"
+    )
+    assert doubled.retained_share == pytest.approx(sensitivity.retained_share)
+    assert doubled.linear_effect == pytest.approx(2.0 * sensitivity.linear_effect)
+
+
+def test_confounder_sensitivity_passes_an_orthogonal_direction_straight_through() -> None:
+    from rejuvenatekit.reprogramming import confounder_sensitivity
+
+    random = np.random.default_rng(821)
+    cpgs = [f"cg{index:08d}" for index in range(80)]
+    origin = random.uniform(0.3, 0.7, len(cpgs))
+    axis = random.normal(0, 0.05, len(cpgs))
+    other = random.normal(0, 0.05, len(cpgs))
+    orthogonal = other - axis * float(other @ axis) / float(axis @ axis)
+    frame = pd.DataFrame({"origin": origin, "target": origin + axis}, index=cpgs)
+    clock = LinearClock(
+        name="clock",
+        coefficients=tuple(zip(cpgs, random.normal(0, 0.3, len(cpgs)), strict=True)),
+        intercept=0.0,
+    )
+    subspace = identity_subspace(
+        frame,
+        directions=[{"name": "axis", "origin": ["origin"], "target": ["target"]}],
+        cpgs=cpgs,
+        name="axis only",
+    )
+    sensitivity = confounder_sensitivity(
+        clock, subspace, pd.Series(orthogonal, index=cpgs), name="orthogonal"
+    )
+    # This is the case the documentation's claim is true in, and only this case.
+    assert sensitivity.retained_share == pytest.approx(1.0)
+    assert not sensitivity.absorbed_by_the_subspace
+    with pytest.raises(ValueError, match="nothing to split"):
+        confounder_sensitivity(
+            clock, subspace, pd.Series(np.zeros(len(cpgs)), index=cpgs), name="nothing"
+        )
+    with pytest.raises(ValueError, match="shares must sum to one"):
+        sensitivity.model_copy(update={"identity_share": 0.4}).validate_shares()
+
+
+def dose_contrasts(
+    slope: float, *, offset: float = 0.0, comparator_slope: float = 0.0, seed: int = 404
+) -> tuple[list[object], dict[str, float], dict[str, str], dict[str, str]]:
+    """Contrasts whose retained years follow a known slope per day of induction."""
+    from rejuvenatekit.reprogramming import ReprogrammingContrast
+
+    random = np.random.default_rng(seed)
+    contrasts, durations, donors, arms = [], {}, {}, {}
+    for donor_index, donor in enumerate(("D1", "D2", "D3")):
+        for day in (10.0, 13.0, 15.0, 17.0):
+            for arm, arm_slope in (("treated", slope), ("failed", comparator_slope)):
+                for replicate in range(2):
+                    unit = f"{donor}_{day:.0f}_{arm}_{replicate}"
+                    retained = (
+                        arm_slope * (day - 13.75)
+                        + (offset if arm == "treated" else 0.0)
+                        + 2.0 * donor_index
+                        + random.normal(0, 0.4)
+                    )
+                    contrasts.append(
+                        ReprogrammingContrast(
+                            label=unit,
+                            unit=unit,
+                            control_age=50.0,
+                            treated_age=50.0 + retained,
+                            total_years=retained,
+                            axis_progress=0.0,
+                            dedifferentiation_years=0.0,
+                            retained_years=retained,
+                            shared_cpgs=100,
+                        )
+                    )
+                    durations[unit] = day
+                    donors[unit] = donor
+                    arms[unit] = arm
+    return contrasts, durations, donors, arms
+
+
+def test_dose_response_recovers_a_planted_slope_within_donors() -> None:
+    """Donor offsets must not leak into the slope, and the interaction must be found."""
+    from rejuvenatekit.reprogramming import dose_response
+
+    contrasts, durations, donors, arms = dose_contrasts(-1.2, offset=-5.0)
+    result = dose_response(contrasts, durations=durations, donors=donors, arms=arms, name="planted")
+    assert result.contrasts == 48
+    assert result.treated_slope == pytest.approx(-1.2, abs=0.15)
+    assert result.comparator_slope == pytest.approx(0.0, abs=0.15)
+    assert result.interaction == pytest.approx(-1.2, abs=0.2)
+    assert result.offset == pytest.approx(-5.0, abs=0.3)
+    assert result.shows_a_dose_response
+    assert result.treated_slope_p_value < 0.001
+    interaction_p = result.interaction_p_value
+    assert interaction_p is not None and interaction_p < 0.001
+
+
+def test_dose_response_reports_a_protocol_offset_as_no_dose_response() -> None:
+    """A flat shift in both arms is the protocol, not the intervention, and must read so."""
+    from rejuvenatekit.reprogramming import dose_response
+
+    # Both arms carry the same offset and neither has a slope: the signature of a burden
+    # the protocol imposes regardless of whether the intervention took hold.
+    contrasts, durations, donors, arms = dose_contrasts(0.0, offset=-6.0, seed=77)
+    result = dose_response(contrasts, durations=durations, donors=donors, arms=arms)
+    assert not result.shows_a_dose_response
+    assert result.treated_slope == pytest.approx(0.0, abs=0.2)
+    assert result.offset == pytest.approx(-6.0, abs=0.3)
+
+    # The design question a null answer raises: could it have seen a real slope?
+    days = [10.0, 13.0, 15.0, 17.0]
+    needed = result.samples_per_cell(1.0, durations=days)
+    assert needed >= 1
+    # A study with twenty times the residual spread needs more samples for the same slope;
+    # the requirement grows with the square of the spread, so this is a wide margin.
+    noisier = result.model_copy(update={"residual_sd": result.residual_sd * 20.0})
+    assert noisier.samples_per_cell(1.0, durations=days) > needed
+    # A slope ten times larger is cheaper to resolve than one ten times smaller.
+    assert noisier.samples_per_cell(10.0, durations=days) < noisier.samples_per_cell(
+        0.1, durations=days
+    )
+    # Spreading the durations wider resolves the same slope with fewer samples.
+    assert noisier.samples_per_cell(1.0, durations=[5.0, 13.0, 21.0]) < noisier.samples_per_cell(
+        1.0, durations=[12.0, 13.0, 14.0]
+    )
+
+
+def test_dose_response_guards_its_inputs() -> None:
+    from rejuvenatekit.reprogramming import dose_response
+
+    contrasts, durations, donors, arms = dose_contrasts(-1.0)
+    with pytest.raises(ValueError, match="at least four contrasts"):
+        dose_response(contrasts[:3], durations=durations, donors=donors, arms=arms)
+    with pytest.raises(ValueError, match="no duration or donor"):
+        dose_response(contrasts, durations={}, donors=donors, arms=arms)
+    flat = dict.fromkeys(durations, 12.0)
+    with pytest.raises(ValueError, match="must not all be equal"):
+        dose_response(contrasts, durations=flat, donors=donors, arms=arms)
+    with pytest.raises(ValueError, match="no contrast belongs"):
+        dose_response(
+            contrasts, durations=durations, donors=donors, arms=arms, treated_arm="absent"
+        )
+    single = dose_response(contrasts, durations=durations, donors=donors)
+    assert single.comparator_slope is None
+    assert single.interaction_p_value is None
+    with pytest.raises(ValueError, match="slope of zero"):
+        single.samples_per_cell(0.0, durations=[10.0, 13.0, 15.0])
+    with pytest.raises(ValueError, match="at least three durations"):
+        single.samples_per_cell(1.0, durations=[10.0, 13.0])
+
+
+def test_variance_components_separate_clock_noise_from_biology() -> None:
+    """Replicate pairs must recover a planted technical spread and leave biology behind."""
+    from rejuvenatekit.reprogramming import ReprogrammingContrast, retained_variance_components
+
+    random = np.random.default_rng(515)
+    technical, biological = 3.0, 4.0
+    contrasts, pairs = [], []
+    for index in range(400):
+        # Both members of a pair share the biological draw and differ only in clock noise.
+        shared = random.normal(0, biological)
+        units = []
+        for replicate in range(2):
+            unit = f"sample{index}_run{replicate}"
+            retained = shared + random.normal(0, technical)
+            contrasts.append(
+                ReprogrammingContrast(
+                    label=unit,
+                    unit=unit,
+                    control_age=50.0,
+                    treated_age=50.0 + retained,
+                    total_years=retained,
+                    axis_progress=0.0,
+                    dedifferentiation_years=0.0,
+                    retained_years=retained,
+                    shared_cpgs=100,
+                )
+            )
+            units.append(unit)
+        pairs.append((units[0], units[1]))
+    total = float(np.sqrt(technical**2 + biological**2))
+    components = retained_variance_components(
+        contrasts, replicate_pairs=pairs, total_sd=total, name="planted"
+    )
+    assert components.pairs == 400
+    assert components.technical_sd == pytest.approx(technical, rel=0.1)
+    assert components.biological_sd == pytest.approx(biological, rel=0.2)
+    assert components.technical_share == pytest.approx(technical**2 / total**2, rel=0.2)
+    assert not components.dominated_by_clock_noise
+    # Averaging arrays shrinks only the technical half, towards the biological floor.
+    assert components.effective_sd(1) == pytest.approx(total, rel=0.05)
+    assert components.effective_sd(10_000) == pytest.approx(components.biological_sd, rel=0.05)
+    assert components.effective_sd(4) < components.effective_sd(2) < components.effective_sd(1)
+
+
+def test_variance_components_show_replication_does_not_pay_for_itself() -> None:
+    """Averaging r arrays costs r arrays, so the array budget must not fall with r."""
+    from rejuvenatekit.reprogramming import VarianceComponents
+
+    # A design whose spread is entirely the clock, which is the best case for replication.
+    components = VarianceComponents(name="all clock", pairs=20, total_sd=12.0, technical_sd=12.0)
+    assert components.dominated_by_clock_noise
+    assert components.biological_sd == pytest.approx(0.0, abs=1e-9)
+    days = [10.0, 13.0, 15.0, 17.0]
+    budgets = [components.arrays_per_donor(1.0, durations=days, replicates=r) for r in (1, 2, 4, 8)]
+    # The 1/sqrt(r) gain in spread is exactly cancelled by the r-fold price in arrays, and
+    # the regression loses degrees of freedom on top, so heavy replication is a net loss.
+    assert min(budgets) == budgets[0]
+    assert budgets[-1] > budgets[0]
+
+    # Per-array precision is the lever instead, and the requirement scales with its square.
+    halved = components.model_copy(update={"total_sd": 6.0, "technical_sd": 6.0})
+    assert (
+        halved.arrays_per_donor(1.0, durations=days)
+        < components.arrays_per_donor(1.0, durations=days) / 3
+    )
+
+
+def test_variance_components_guard_their_inputs() -> None:
+    from rejuvenatekit.reprogramming import ReprogrammingContrast, retained_variance_components
+
+    def contrast(unit: str, years: float) -> ReprogrammingContrast:
+        return ReprogrammingContrast(
+            label=unit,
+            unit=unit,
+            control_age=50.0,
+            treated_age=50.0 + years,
+            total_years=years,
+            axis_progress=0.0,
+            dedifferentiation_years=0.0,
+            retained_years=years,
+            shared_cpgs=100,
+        )
+
+    items = [contrast("a", 1.0), contrast("b", 2.0), contrast("c", 3.0), contrast("d", 5.0)]
+    with pytest.raises(ValueError, match="two replicate pairs"):
+        retained_variance_components(items, replicate_pairs=[("a", "b")], total_sd=4.0)
+    with pytest.raises(ValueError, match="must be positive"):
+        retained_variance_components(items, replicate_pairs=[("a", "b"), ("c", "d")], total_sd=0.0)
+    with pytest.raises(ValueError, match="no contrast for the replicate pair"):
+        retained_variance_components(
+            items, replicate_pairs=[("a", "b"), ("c", "missing")], total_sd=4.0
+        )
+    with pytest.raises(ValueError, match="two different contrasts"):
+        retained_variance_components(items, replicate_pairs=[("a", "b"), ("c", "c")], total_sd=4.0)
+    good = retained_variance_components(
+        items, replicate_pairs=[("a", "b"), ("c", "d")], total_sd=4.0
+    )
+    with pytest.raises(ValueError, match="at least one"):
+        good.effective_sd(0)
+    with pytest.raises(ValueError, match="slope of zero"):
+        good.arrays_per_donor(0.0, durations=[1.0, 2.0, 3.0])
+    with pytest.raises(ValueError, match="at least three durations"):
+        good.arrays_per_donor(1.0, durations=[1.0, 2.0])
+    with pytest.raises(ValueError, match="must not all be equal"):
+        good.arrays_per_donor(1.0, durations=[2.0, 2.0, 2.0])
+
+
+def test_contrast_precision_ranks_clocks_by_what_a_study_needs() -> None:
+    """A worse age predictor can be the better instrument, and the ratio must say so."""
+    from rejuvenatekit.reprogramming import ContrastPrecision, contrast_precision
+
+    random = np.random.default_rng(99)
+
+    # Two clocks measuring the same material twice. The first is noisier per array but
+    # steeper against age; the second is quieter but shallower.
+    def contrasts_for(noise: float, seed: int) -> tuple[list[object], list[tuple[str, str]]]:
+        from rejuvenatekit.reprogramming import ReprogrammingContrast
+
+        draw = np.random.default_rng(seed)
+        items, pairs = [], []
+        for index in range(60):
+            shared = random.normal(0, 1.0)
+            units = []
+            for replicate in range(2):
+                unit = f"{seed}_sample{index}_run{replicate}"
+                value = shared + draw.normal(0, noise)
+                items.append(
+                    ReprogrammingContrast(
+                        label=unit,
+                        unit=unit,
+                        control_age=50.0,
+                        treated_age=50.0 + value,
+                        total_years=value,
+                        axis_progress=0.0,
+                        dedifferentiation_years=0.0,
+                        retained_years=value,
+                        shared_cpgs=100,
+                    )
+                )
+                units.append(unit)
+            pairs.append((units[0], units[1]))
+        return items, pairs
+
+    loud, loud_pairs = contrasts_for(12.0, 1)
+    quiet, quiet_pairs = contrasts_for(4.0, 2)
+    predictor = contrast_precision(
+        loud, replicate_pairs=loud_pairs, slope=0.8, probes=350, clock="good predictor"
+    )
+    instrument = contrast_precision(
+        quiet, replicate_pairs=quiet_pairs, slope=0.6, probes=18_000, clock="good instrument"
+    )
+    assert predictor.technical_sd > instrument.technical_sd
+    assert predictor.slope > instrument.slope
+    # The steeper slope does not save it: precision is noise over slope.
+    assert instrument.precision < predictor.precision
+    # And the array requirement scales with the square of precision.
+    ratio = predictor.arrays_relative_to(instrument)
+    assert ratio == pytest.approx((predictor.precision / instrument.precision) ** 2)
+    assert ratio > 3.0
+    assert instrument.arrays_relative_to(predictor) == pytest.approx(1.0 / ratio)
+
+    with pytest.raises(ValueError, match="zero slope"):
+        ContrastPrecision(
+            name="dead", clock="c", probes=10, pairs=5, technical_sd=1.0, slope=0.0
+        ).validate_slope()

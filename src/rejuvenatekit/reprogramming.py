@@ -57,8 +57,11 @@ __all__ = [
     "ClockExposure",
     "ClockFunction",
     "CompositionSubspaceFit",
+    "ConfounderSensitivity",
+    "ContrastPrecision",
     "ControlSubspaceFit",
     "DedifferentiationAxis",
+    "DoseResponse",
     "IdentitySubspace",
     "InductionWindow",
     "LinearClock",
@@ -67,10 +70,13 @@ __all__ = [
     "RetainedRejuvenationReport",
     "SubspaceContrast",
     "SubspaceDirection",
+    "VarianceComponents",
     "axis_agreement",
     "borrowed_axis_bias",
     "clock_exposure",
     "composition_subspace",
+    "confounder_sensitivity",
+    "contrast_precision",
     "contrasts_from_frame",
     "contrasts_from_frame_subspace",
     "control_subspace",
@@ -80,9 +86,11 @@ __all__ = [
     "decompose_contrasts_held_out_controls",
     "dedifferentiation_axis",
     "donors_needed_for_retained_rejuvenation",
+    "dose_response",
     "identity_subspace",
     "recommend_induction_window",
     "retained_noise_budget",
+    "retained_variance_components",
     "summarize_retained_rejuvenation",
     "summarize_subspace_contrasts",
 ]
@@ -241,6 +249,16 @@ class DedifferentiationAxis(BaseModel):
         return np.asarray([lookup[item] for item in cpgs], dtype=np.float64)
 
 
+def _ordered_intersection(wanted: Sequence[str], offered: Sequence[str]) -> list[str]:
+    """``wanted``'s members that ``offered`` also carries, in ``wanted``'s order.
+
+    The membership set is built once rather than per item: at array scale the naive
+    comprehension is quadratic and dominates a decomposition's whole running time.
+    """
+    available = frozenset(offered)
+    return [item for item in wanted if item in available]
+
+
 def _shared_cpgs(
     available: pd.Index,
     wanted: Sequence[str],
@@ -248,7 +266,8 @@ def _shared_cpgs(
     *,
     minimum: int = 2,
 ) -> tuple[str, ...]:
-    present = [item for item in wanted if item in set(available)]
+    offered = set(available)
+    present = [item for item in wanted if item in offered]
     if len(present) < minimum:
         raise ValueError(
             f"only {len(present)} {role} CpGs are present in the methylation frame; "
@@ -390,7 +409,8 @@ def axis_agreement(
     ratio near 1 means the clock-exposure diagnostic is a property of the clock rather
     than of the dataset it was measured in, and can be quoted once per clock.
     """
-    shared = [cpg for cpg in native.cpgs if cpg in set(substitute.cpgs)]
+    offered = set(substitute.cpgs)
+    shared = [cpg for cpg in native.cpgs if cpg in offered]
     if len(shared) < 2:
         raise ValueError("the axes share fewer than two CpGs")
     first = native.restricted(shared)
@@ -593,8 +613,8 @@ def decompose_contrast(
     sit at similar predicted ages.
     """
     shared = _shared_cpgs(
-        pd.Index([item for item in control.index if item in set(treated.index)]),
-        [item for item in clock.cpgs if item in set(axis.cpgs)],
+        control.index.intersection(treated.index),
+        _ordered_intersection(clock.cpgs, axis.cpgs),
         "shared",
     )
     weights = clock.weights(shared)
@@ -1381,8 +1401,8 @@ def decompose_contrast_subspace(
     directions the total is stable but its division between them is not.
     """
     shared = _shared_cpgs(
-        pd.Index([item for item in control.index if item in set(treated.index)]),
-        [item for item in clock.cpgs if item in set(subspace.cpgs)],
+        control.index.intersection(treated.index),
+        _ordered_intersection(clock.cpgs, subspace.cpgs),
         "shared",
     )
     weights = clock.weights(shared)
@@ -1454,8 +1474,8 @@ def decompose_contrast_counterfactual(
     directions one at a time, so they sum exactly to ``identity_years``.
     """
     shared = _shared_cpgs(
-        pd.Index([item for item in control.index if item in set(treated.index)]),
-        [item for item in clock.cpgs if item in set(subspace.cpgs)],
+        control.index.intersection(treated.index),
+        _ordered_intersection(clock.cpgs, subspace.cpgs),
         "shared",
     )
     matrix = subspace.matrix(shared)
@@ -1502,6 +1522,535 @@ def decompose_contrast_counterfactual(
         condition_number=subspace.condition_number,
         shared_cpgs=len(shared),
         clipped_values=outside,
+    )
+
+
+class ConfounderSensitivity(BaseModel):
+    """How a direction the subspace does not contain would split if it were present.
+
+    The usual claim about this decomposition is that a confounder nobody measured is
+    reported as retained. That holds only for a direction orthogonal to the measured
+    ones. A confounder correlated with them is partly absorbed by the identity term, so
+    it biases *both* halves: the identity term moves by its projection, and only the
+    remainder reaches the retained term.
+
+    ``retained_share`` is the fraction of the direction's clock effect that would reach
+    the retained term, and ``retained_years_per_unit`` puts it in years at a reference
+    operating point. Use it to answer a reviewer who asks what an unmeasured confounder
+    could do: a direction worth ten years, two thirds absorbed by the axis, still puts
+    three years into the number being reported.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str
+    clock: str = Field(min_length=1)
+    subspace: str = Field(min_length=1)
+    shared_cpgs: int = Field(ge=2)
+    linear_effect: float
+    identity_share: float
+    retained_share: float
+    cosines: tuple[tuple[str, float], ...]
+    identity_years_per_unit: float | None = None
+    retained_years_per_unit: float | None = None
+
+    @model_validator(mode="after")
+    def validate_shares(self) -> ConfounderSensitivity:
+        """Require the two shares to account for the whole effect."""
+        if not np.isclose(self.identity_share + self.retained_share, 1.0, atol=1e-9):
+            raise ValueError("the identity and retained shares must sum to one")
+        return self
+
+    @property
+    def absorbed_by_the_subspace(self) -> bool:
+        """Whether the subspace would hide most of this direction's effect."""
+        return self.identity_share > 0.5
+
+
+class DoseResponse(BaseModel):
+    """Whether a retained effect grows with induction, and whether only where it worked.
+
+    A treated-against-control mean difference cannot tell reprogramming apart from the
+    protocol that delivers it -- transfection, selection, culture stress all land in the
+    treated arm too. Induction *duration* can, because the protocol's burden is roughly
+    constant across durations while reprogramming accumulates. If the effect is
+    reprogramming, retained years grow with duration where reprogramming succeeded and not
+    where it failed, which is an arm-by-duration interaction.
+
+    Donor enters as a fixed effect, so the slope is estimated from within-donor variation
+    across durations rather than from a handful of donor means. That is both better powered
+    and a different question: a dose-response holds within a donor.
+
+    ``interaction`` is the difference in slope between the arms, in units per unit of
+    duration. A flat slope in both arms with a non-zero offset is the signature of the
+    protocol rather than the intervention.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str
+    contrasts: int = Field(ge=4)
+    residual_degrees_of_freedom: int = Field(ge=1)
+    residual_sd: float = Field(gt=0.0)
+    treated_slope: float
+    treated_slope_standard_error: float = Field(gt=0.0)
+    treated_contrasts: int = Field(ge=2)
+    comparator_slope: float | None = None
+    comparator_slope_standard_error: float | None = None
+    comparator_contrasts: int | None = None
+    interaction: float | None = None
+    interaction_standard_error: float | None = None
+    offset: float | None = None
+    offset_standard_error: float | None = None
+
+    def _probability(self, estimate: float, error: float) -> float:
+        return float(2.0 * student_t.sf(abs(estimate / error), self.residual_degrees_of_freedom))
+
+    @property
+    def treated_slope_p_value(self) -> float:
+        """Two-sided p-value for the treated arm's slope being zero."""
+        return self._probability(self.treated_slope, self.treated_slope_standard_error)
+
+    @property
+    def interaction_p_value(self) -> float | None:
+        """Two-sided p-value for the two arms sharing one slope."""
+        if self.interaction is None or self.interaction_standard_error is None:
+            return None
+        return self._probability(self.interaction, self.interaction_standard_error)
+
+    @property
+    def shows_a_dose_response(self) -> bool:
+        """Whether the treated slope is resolved and points the way the effect does."""
+        return (
+            self.treated_slope_p_value < 0.05
+            and abs(self.treated_slope) > self.treated_slope_standard_error
+        )
+
+    def samples_per_cell(
+        self, slope: float, *, durations: Sequence[float], power: float = 0.8, alpha: float = 0.05
+    ) -> int:
+        """Return the samples per donor per duration needed to resolve ``slope``.
+
+        Uses this study's own residual spread, so it answers the design question a null
+        result raises: was the experiment capable of seeing a dose-response at all?
+        """
+        if slope == 0.0:
+            raise ValueError("a slope of zero cannot be detected")
+        values = np.asarray(durations, dtype=np.float64)
+        if values.size < 3:
+            raise ValueError("a dose-response needs at least three durations")
+        spread = float(((values - values.mean()) ** 2).sum())
+        if spread <= 0.0:
+            raise ValueError("the durations must not all be equal")
+        for count in range(1, 10001):
+            error = self.residual_sd / np.sqrt(count * spread)
+            degrees = count * values.size - values.size
+            if degrees < 1:
+                continue
+            critical = float(student_t.ppf(1.0 - alpha / 2.0, degrees))
+            noncentrality = abs(slope) / error
+            attained = float(
+                1.0
+                - nct.cdf(critical, degrees, noncentrality)
+                + nct.cdf(-critical, degrees, noncentrality)
+            )
+            if attained >= power:
+                return count
+        raise ValueError("no practical sample size reaches that power")
+
+
+def dose_response(
+    contrasts: Sequence[ReprogrammingContrast] | Sequence[SubspaceContrast],
+    *,
+    durations: Mapping[str, float],
+    donors: Mapping[str, str],
+    arms: Mapping[str, str] | None = None,
+    treated_arm: str = "treated",
+    name: str = "dose-response",
+) -> DoseResponse:
+    """Regress retained years on induction duration, within donor, by arm.
+
+    ``durations``, ``donors`` and ``arms`` map each contrast's ``unit`` to its induction
+    duration, its donor, and which arm it belongs to. With ``arms`` omitted every contrast
+    is treated as the treated arm and only its slope is returned.
+
+    The comparator arm should be samples that received the same protocol without the
+    intervention taking hold -- cells that failed to reprogram, vector-only controls -- not
+    untreated cells, which differ by the protocol as well as by the intervention.
+    """
+    if len(contrasts) < 4:
+        raise ValueError("a dose-response needs at least four contrasts")
+    units = [contrast.unit for contrast in contrasts]
+    missing = sorted({unit for unit in units if unit not in durations or unit not in donors})
+    if missing:
+        raise ValueError(f"no duration or donor for {missing[:3]}")
+    labels = [arms.get(unit, treated_arm) if arms else treated_arm for unit in units]
+    if treated_arm not in labels:
+        raise ValueError(f"no contrast belongs to the treated arm {treated_arm!r}")
+    values = np.array([float(contrast.retained_years) for contrast in contrasts])
+    day = np.array([float(durations[unit]) for unit in units])
+    if float(((day - day.mean()) ** 2).sum()) <= 0.0:
+        raise ValueError("the induction durations must not all be equal")
+    centred = day - day.mean()
+    treated = np.array([1.0 if label == treated_arm else 0.0 for label in labels], dtype=np.float64)
+    blocks: list[npt.NDArray[np.float64]] = [np.ones(len(values), dtype=np.float64)]
+    names = ["intercept"]
+    for donor in sorted({donors[unit] for unit in units})[1:]:
+        blocks.append(
+            np.array([1.0 if donors[unit] == donor else 0.0 for unit in units], dtype=np.float64)
+        )
+        names.append(f"donor[{donor}]")
+    two_arms = bool(arms) and len(set(labels)) > 1
+    blocks.append(centred)
+    names.append("duration")
+    if two_arms:
+        blocks += [treated, centred * treated]
+        names += ["treated", "duration x treated"]
+    matrix = np.column_stack(blocks)
+    coefficients, _, rank, _ = np.linalg.lstsq(matrix, values, rcond=None)
+    degrees = len(values) - rank
+    if degrees < 1:
+        raise ValueError("too few contrasts for the donors and arms given")
+    residual = values - matrix @ coefficients
+    variance = float((residual**2).sum()) / degrees
+    if variance <= 0.0:
+        raise ValueError("the contrasts are fitted exactly: nothing is left to test against")
+    covariance = variance * np.linalg.pinv(matrix.T @ matrix)
+
+    def term(label: str) -> tuple[float, float]:
+        index = names.index(label)
+        return float(coefficients[index]), float(np.sqrt(covariance[index, index]))
+
+    duration_estimate, duration_error = term("duration")
+    if two_arms:
+        interaction, interaction_error = term("duration x treated")
+        offset, offset_error = term("treated")
+        treated_slope = duration_estimate + interaction
+        # Variance of a sum of two coefficients, covariance included.
+        first, second = names.index("duration"), names.index("duration x treated")
+        treated_error = float(
+            np.sqrt(
+                covariance[first, first]
+                + covariance[second, second]
+                + 2.0 * covariance[first, second]
+            )
+        )
+        return DoseResponse(
+            name=name,
+            contrasts=len(values),
+            residual_degrees_of_freedom=degrees,
+            residual_sd=float(np.sqrt(variance)),
+            treated_slope=treated_slope,
+            treated_slope_standard_error=treated_error,
+            treated_contrasts=int(treated.sum()),
+            comparator_slope=duration_estimate,
+            comparator_slope_standard_error=duration_error,
+            comparator_contrasts=int(len(values) - treated.sum()),
+            interaction=interaction,
+            interaction_standard_error=interaction_error,
+            offset=offset,
+            offset_standard_error=offset_error,
+        )
+    return DoseResponse(
+        name=name,
+        contrasts=len(values),
+        residual_degrees_of_freedom=degrees,
+        residual_sd=float(np.sqrt(variance)),
+        treated_slope=duration_estimate,
+        treated_slope_standard_error=duration_error,
+        treated_contrasts=len(values),
+    )
+
+
+class VarianceComponents(BaseModel):
+    r"""The residual spread of a set of contrasts, split into clock noise and biology.
+
+    A residual spread decides an experiment's budget, but only once it is broken apart.
+    A technical component -- the clock reading the same material twice and disagreeing --
+    falls as :math:`1/\sqrt{r}` when ``r`` arrays are averaged. A biological component,
+    well-to-well and donor-to-donor variation in the response itself, does not.
+
+    Replicate pairs measure the technical part directly: in a pair that shares donor, arm
+    and duration, everything biological is held fixed, so the difference between the two
+    readings is twice the technical variance and nothing else.
+
+    The trap this exists to expose is that averaging ``r`` arrays *costs* ``r`` arrays. The
+    :math:`1/\sqrt{r}` gain in spread is exactly cancelled by the r-fold price, so
+    replication does not reduce the arrays a design needs -- ``arrays_per_donor`` shows it
+    flat or rising. Per-array precision does, and quadratically, because the requirement
+    scales with the square of the spread. Halving a clock's noise is worth four times as
+    many arrays; no amount of replication is worth any.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str
+    pairs: int = Field(ge=2)
+    total_sd: float = Field(gt=0.0)
+    technical_sd: float = Field(ge=0.0)
+
+    @property
+    def biological_sd(self) -> float:
+        """What is left once clock noise is removed, floored at zero."""
+        return float(np.sqrt(max(self.total_sd**2 - self.technical_sd**2, 0.0)))
+
+    @property
+    def technical_share(self) -> float:
+        """The fraction of the residual variance the clock itself contributes."""
+        return float(min(self.technical_sd**2 / self.total_sd**2, 1.0))
+
+    @property
+    def dominated_by_clock_noise(self) -> bool:
+        """Whether the clock, not the biology, is what limits this design."""
+        return self.technical_share >= 0.5
+
+    def effective_sd(self, replicates: int = 1) -> float:
+        """Return the spread of a mean of ``replicates`` arrays of one material."""
+        if replicates < 1:
+            raise ValueError("replicates must be at least one")
+        return float(np.sqrt(self.biological_sd**2 + self.technical_sd**2 / replicates))
+
+    def arrays_per_donor(
+        self,
+        slope: float,
+        *,
+        durations: Sequence[float],
+        replicates: int = 1,
+        power: float = 0.8,
+        alpha: float = 0.05,
+    ) -> int:
+        """Total arrays one donor must contribute to resolve ``slope`` per unit duration.
+
+        This counts arrays, not samples, so it charges replication its real price. Compare
+        it across ``replicates`` to see that the price cancels the benefit, and across
+        clocks of different precision to see that precision does not.
+        """
+        if slope == 0.0:
+            raise ValueError("a slope of zero cannot be detected")
+        values = np.asarray(durations, dtype=np.float64)
+        if values.size < 3:
+            raise ValueError("a dose-response needs at least three durations")
+        spread = float(((values - values.mean()) ** 2).sum())
+        if spread <= 0.0:
+            raise ValueError("the durations must not all be equal")
+        deviation = self.effective_sd(replicates)
+        if deviation <= 0.0:
+            raise ValueError("there is no residual spread left to power against")
+        for count in range(1, 100001):
+            degrees = count * values.size - values.size
+            if degrees < 1:
+                continue
+            error = deviation / np.sqrt(count * spread)
+            critical = float(student_t.ppf(1.0 - alpha / 2.0, degrees))
+            noncentrality = abs(slope) / error
+            attained = float(
+                1.0
+                - nct.cdf(critical, degrees, noncentrality)
+                + nct.cdf(-critical, degrees, noncentrality)
+            )
+            if attained >= power:
+                return int(count * replicates * values.size)
+        raise ValueError("no practical number of arrays reaches that power")
+
+
+def retained_variance_components(
+    contrasts: Sequence[ReprogrammingContrast] | Sequence[SubspaceContrast],
+    *,
+    replicate_pairs: Sequence[tuple[str, str]],
+    total_sd: float,
+    name: str = "residual spread",
+) -> VarianceComponents:
+    """Split a residual spread into clock noise and biology using replicate pairs.
+
+    ``replicate_pairs`` names pairs of contrast ``unit`` values that share donor, arm and
+    induction duration and differ only in which run measured them. ``total_sd`` is the
+    residual spread the design's own model reports -- :attr:`DoseResponse.residual_sd`, for
+    instance -- so that the two numbers refer to the same quantity.
+    """
+    if len(replicate_pairs) < 2:
+        raise ValueError("at least two replicate pairs are required")
+    if total_sd <= 0.0:
+        raise ValueError("the total spread must be positive")
+    retained = {contrast.unit: float(contrast.retained_years) for contrast in contrasts}
+    differences = []
+    for first, second in replicate_pairs:
+        if first not in retained or second not in retained:
+            raise ValueError(f"no contrast for the replicate pair ({first!r}, {second!r})")
+        if first == second:
+            raise ValueError("a replicate pair must name two different contrasts")
+        differences.append(retained[first] - retained[second])
+    values = np.asarray(differences, dtype=np.float64)
+    technical = float(np.sqrt(float((values**2).sum()) / (2.0 * values.size)))
+    return VarianceComponents(
+        name=name, pairs=values.size, total_sd=float(total_sd), technical_sd=technical
+    )
+
+
+class ContrastPrecision(BaseModel):
+    r"""How well a clock measures a contrast, as opposed to how well it predicts age.
+
+    These are different objectives and the field selects on the wrong one. A clock's
+    error against chronological age rewards a tight fit in a reference cohort. What an
+    intervention study needs is the noise of a *contrast* once it has been put on a years
+    scale, which is the per-array technical spread divided by the clock's slope against
+    true age -- both scale together, so neither alone is comparable across clocks.
+
+    The per-array noise of a linear clock goes as :math:`\lVert w \rVert \sigma` while
+    its signal goes as :math:`w^\top d`, so spreading the same age sensitivity over more
+    probes improves the ratio. A clock with a worse age error can therefore be a markedly
+    better instrument, and on real fibroblast replicates one is: Horvath's multi-tissue
+    clock predicts age better than a wide ridge clock and measures contrasts 2.7 times
+    worse.
+
+    ``precision`` is in years and is directly comparable between clocks: it is the standard
+    deviation of a single contrast's retained estimate after attenuation correction.
+    """
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    name: str
+    clock: str = Field(min_length=1)
+    probes: int = Field(ge=1)
+    pairs: int = Field(ge=2)
+    technical_sd: float = Field(gt=0.0)
+    slope: float
+
+    @model_validator(mode="after")
+    def validate_slope(self) -> ContrastPrecision:
+        """Reject a clock with no age sensitivity, which cannot measure anything."""
+        if self.slope == 0.0:
+            raise ValueError("a clock with zero slope against age measures nothing")
+        return self
+
+    @property
+    def precision(self) -> float:
+        """The spread of one contrast in corrected years: the figure to compare."""
+        return float(self.technical_sd / abs(self.slope))
+
+    def arrays_relative_to(self, other: ContrastPrecision) -> float:
+        """How many arrays this clock needs for every one ``other`` needs.
+
+        The requirement scales with the square of the precision, so a clock twice as
+        precise needs a quarter of the arrays. Below one, this clock is the cheaper
+        instrument.
+        """
+        return float((self.precision / other.precision) ** 2)
+
+
+def contrast_precision(
+    contrasts: Sequence[ReprogrammingContrast] | Sequence[SubspaceContrast],
+    *,
+    replicate_pairs: Sequence[tuple[str, str]],
+    slope: float,
+    probes: int,
+    clock: str,
+    name: str = "contrast precision",
+) -> ContrastPrecision:
+    """Measure a clock as an instrument for contrasts rather than as an age predictor.
+
+    ``replicate_pairs`` names contrast ``unit`` values measuring the same material twice,
+    so their disagreement is the clock's own noise. ``slope`` is the clock's slope against
+    true age, from :func:`clock_resolution` or :func:`clock_gain`, measured on a reference
+    cohort over the clock's own probe set -- a slope read from a subset of its probes
+    describes a different clock and makes the comparison meaningless.
+    """
+    components = retained_variance_components(
+        contrasts,
+        replicate_pairs=replicate_pairs,
+        # Only the technical half is wanted here, so the total is set to match it; the
+        # biological half plays no part in an instrument's precision.
+        total_sd=max(
+            float(
+                np.sqrt(
+                    sum(
+                        (
+                            float(
+                                {c.unit: c.retained_years for c in contrasts}[first]
+                                - {c.unit: c.retained_years for c in contrasts}[second]
+                            )
+                            ** 2
+                        )
+                        for first, second in replicate_pairs
+                    )
+                    / (2.0 * len(replicate_pairs))
+                )
+            ),
+            1e-12,
+        ),
+        name=name,
+    )
+    return ContrastPrecision(
+        name=name,
+        clock=clock,
+        probes=probes,
+        pairs=components.pairs,
+        technical_sd=components.technical_sd,
+        slope=float(slope),
+    )
+
+
+def confounder_sensitivity(
+    clock: LinearClock,
+    subspace: IdentitySubspace,
+    direction: pd.Series,
+    *,
+    name: str = "candidate confounder",
+    reference_profile: pd.Series | None = None,
+) -> ConfounderSensitivity:
+    """Split a candidate confounder's clock effect the way a contrast would be split.
+
+    ``direction`` is one unit of the confounder, as a CpG-indexed series -- the
+    difference between two states, on the same scale as the profiles. Supply
+    ``reference_profile`` to get the split in years as well as on the linear scale; the
+    transform is nonlinear, so years depend on where the clock is reading.
+
+    Nothing about the treated samples enters this: it is a property of the clock, the
+    subspace and the direction, so it can be computed before an experiment runs.
+    """
+    shared = _shared_cpgs(
+        direction.index, _ordered_intersection(clock.cpgs, subspace.cpgs), "shared"
+    )
+    weights = clock.weights(shared)
+    matrix = subspace.matrix(shared)
+    vector = direction.loc[list(shared)].to_numpy(dtype=np.float64)
+    gram = np.asarray(subspace.gram, dtype=np.float64)
+    coordinates = np.linalg.solve(gram, matrix.T @ vector)
+    projected = matrix @ coordinates
+    total = float(vector @ weights)
+    if total == 0.0:
+        raise ValueError(
+            f"the direction has no effect on {clock.name!r}: there is nothing to split"
+        )
+    identity = float(projected @ weights)
+    identity_share = identity / total
+    cosines = tuple(
+        (
+            name_of_direction,
+            float(column @ vector / np.sqrt(float(column @ column) * float(vector @ vector))),
+        )
+        for name_of_direction, column in zip(subspace.direction_names, matrix.T, strict=True)
+    )
+    identity_years: float | None = None
+    retained_years: float | None = None
+    if reference_profile is not None:
+        base = reference_profile.loc[list(shared)].to_numpy(dtype=np.float64)
+        start = float(base @ weights) + clock.intercept
+        at_identity = float(clock.to_years(start + identity))
+        at_total = float(clock.to_years(start + total))
+        baseline = float(clock.to_years(start))
+        identity_years = at_identity - baseline
+        retained_years = at_total - at_identity
+    return ConfounderSensitivity(
+        name=name,
+        clock=clock.name,
+        subspace=subspace.name,
+        shared_cpgs=len(shared),
+        linear_effect=total,
+        identity_share=identity_share,
+        retained_share=1.0 - identity_share,
+        cosines=cosines,
+        identity_years_per_unit=identity_years,
+        retained_years_per_unit=retained_years,
     )
 
 
