@@ -66,6 +66,33 @@ beyond the protocol. How much is not settled here: those contrasts run from p = 
 across splits, 18 pairs is not many, and the reference cohort is blood while the samples are
 fibroblasts.
 
+## No dose-response in duration
+
+If reprogramming progressively reverses age, longer reprogramming should reverse more of it, and
+a trend across the 10, 13, 15 and 17-day timepoints is a more powerful test than any single
+contrast. It is also much harder to explain by culture or batch. Axes were bagged over 60
+reference splits for this, which improved them (held-out r 0.917 ± 0.023 on axis 1, against 0.875
+from a single split).
+
+There is no trend:
+
+| axis | arm | n | 10 d | 13 d | 15 d | 17 d | per day | p |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | treated | 18 | −5.95 | −16.39 | −4.05 | −14.01 | −0.54 | 0.673 |
+| 1 | failed | 21 | −2.93 | −5.50 | −5.32 | −3.81 | −0.04 | 0.948 |
+| 2 | treated | 18 | −4.16 | +7.01 | −5.70 | −17.24 | −2.64 | 0.280 |
+| 2 | failed | 21 | +1.80 | +5.46 | +6.34 | −0.46 | −0.41 | 0.431 |
+
+The arm-by-duration interaction is **p = 0.72** on axis 1 and **p = 0.34** on axis 2. Whatever
+the treated arm is doing, it does not accumulate measurably between day 10 and day 17, which
+argues against progressive reversal across this window and is consistent with a step change at
+reprogramming rather than a dose.
+
+This is also where the question of how much happens beyond the protocol stops. The trend test was
+the most powerful thing this design offers, and at 18 pairs it returns nothing. The failed-arm
+result does not depend on it: that arm reads about four years younger on the clock at **every**
+timepoint, and older on the orthogonal axis at three of four.
+
 !!! note "Only two axes, and why"
 
     Six orthogonal axes could be built in mouse from 12,518 unselected probes. Here only two

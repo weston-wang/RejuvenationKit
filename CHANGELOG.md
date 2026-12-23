@@ -44,6 +44,19 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **No dose-response in reprogramming duration.** If reprogramming progressively reverses age,
+  longer reprogramming should reverse more, and a trend across the 10, 13, 15 and 17-day
+  timepoints is more powerful than any single contrast as well as much harder to explain by
+  culture or batch. Axes were bagged over 60 reference splits for this, which improved them to a
+  held-out r of 0.917 plus or minus 0.023 on axis 1 against 0.875 from one split.
+  There is no trend. The treated arm reads -5.95, -16.39, -4.05 and -14.01 across the four
+  timepoints on the clock axis, a slope of -0.54 per day at p = 0.673, and the arm-by-duration
+  interaction is p = 0.72 on axis 1 and p = 0.34 on axis 2. Whatever the treated arm is doing does
+  not accumulate measurably between day 10 and day 17, which argues against progressive reversal
+  over this window and fits a step change at reprogramming rather than a dose.
+  This is where the question of how much happens beyond the protocol stops: the trend test is the
+  most powerful thing the design offers and at 18 pairs it returns nothing. The failed-arm result
+  does not depend on it, reading about four years younger on the clock at EVERY timepoint.
 - **About a third of the flagship in vitro clock effect is carried by cells that FAILED to
   reprogram, and an orthogonal axis does not make that mistake.** The mouse experiments are too
   small for any test on them to be strong. The in vitro transient reprogramming result is not,
