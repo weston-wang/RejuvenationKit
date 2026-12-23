@@ -120,3 +120,37 @@ def test_net_score_subtracts_harm(scorer: StackScorer) -> None:
         harm_weight=0.1,
     )
     assert float(np.median(risky.net((agent_id,)))) < float(np.median(risky.benefit((agent_id,))))
+
+
+def test_a_wide_margin_discounts_a_dose_conditional_hazard() -> None:
+    """A hazard at ten times the dose given is not the same as one at the dose given."""
+    from rejuvenatekit.synergy.risk import RiskProfile, safety_margin
+
+    margin, basis = safety_margin(
+        "50 to 100 mg/kg/day of EPA+DHA",
+        "no lethal dose found; dry flaky skin from 1000 mg/kg/day",
+    )
+    assert margin == pytest.approx(10.0)
+    assert "1000" in basis
+    wide = RiskProfile("a", "A", margin=margin)
+    narrow = RiskProfile("b", "B", margin=1.0)
+    assert wide.margin_factor < 1.0 < narrow.margin_factor
+
+
+def test_a_harmful_figure_below_the_dose_range_is_ignored() -> None:
+    """A smaller figure in the same sentence is usually a different substance."""
+    from rejuvenatekit.synergy.risk import safety_margin
+
+    margin, _ = safety_margin(
+        "2 to 2.5 mg/kg twice daily",
+        "signs at 10 mg/kg CBD plus 0.5 mg/kg THC",
+    )
+    assert margin == pytest.approx(4.0)
+
+
+def test_a_dose_per_kg_of_food_is_not_a_dose_per_kg_of_dog() -> None:
+    """Per-kilogram-of-food figures must not be compared with body-weight doses."""
+    from rejuvenatekit.synergy.risk import parse_doses_per_kg
+
+    assert parse_doses_per_kg("1050 mg/kg of food as fed") == {}
+    assert parse_doses_per_kg("40 IU/kg body weight") == {"iu": [40.0]}
