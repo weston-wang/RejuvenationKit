@@ -44,6 +44,39 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **The reset is a sigmoid with a measured midpoint at day 16.3, and one curve explains four
+  separate anomalies in this project.** The previous entry inferred a completion threshold from
+  three separate studies and supposed it came with establishing a line. GSE54848 measures it
+  directly in one trajectory on 450K: human dermal fibroblasts sampled at days 0, 3, 7, 11, 15, 20
+  and 28 of OSKM reprogramming, then at passages 1 to 3, with embryonic cells as the destination.
+  Axis by day: -22.8, -19.4, -24.2, -30.2, -50.4, -98.1, -111.3, then -108.6 across passages,
+  against an embryonic -98.8. A logistic fits at R-squared 0.978 against 0.864 for a straight line,
+  with a midpoint at day 16.3 plus or minus 0.4, a steepness of 0.508 per day, and 10 to 90 percent
+  of the reset spanning only 8.6 days, from day 12.0 to day 20.7. Replicate variance peaks at the
+  midpoint, SD 17.3 at day 15 against 1.2 at day 0, which is what a population split between
+  flipped and unflipped cells looks like. Days 0 to 11 move the axis about 7 units, under a tenth
+  of the total; days 11 to 20 move it 68; by day 20 the cells are already at the embryonic value
+  and establishment adds nothing. So the reset is NOT a consequence of establishing a line, and the
+  previous entry's mechanism is superseded.
+  Placing protocols on the curve: a short cyclic induction of about 2 to 4 days reaches 0.1 to 0.2
+  percent of the reset, Sendai sorting at 9 to 15 days reaches 2.4 to 33.7 percent, and transient
+  reprogramming at 10 to 17 days spans 3.9 to 58.4 percent.
+  That resolves four things this project measured that looked odd, as one phenomenon: these
+  protocols sit on the flat foot and the cliff edge of a sigmoid rather than on a ramp. The absent
+  dose-response follows because days 10 to 17 span 3.9 to 58.4 percent, so nearby durations give
+  wildly different fractions and four noisy timepoints cannot show a trend; the effect is not
+  dose-independent but sitting on a cliff. The donor ordering that survived at days 9 to 15 follows
+  because those cells are only 2.4 to 33.7 percent through the reset. The variance spike at day 15
+  is the midpoint. And the in vivo null follows because a short cyclic protocol reaches a fraction
+  of a percent, which is a mechanistic account of a null rather than a statistical excuse for one.
+  Measured and solid: the curve itself, from a densely sampled replicated trajectory. Extrapolated
+  and much weaker: placing published protocols on it, which assumes comparable kinetics across
+  species, cell type and delivery. The most interesting case is the weakest, since cyclic protocols
+  switch the factors off between pulses, and if progression reverts during an off period then
+  cyclic exposure does not accumulate along this curve at all and its position would be set by the
+  longest single pulse rather than total exposure. That prediction is testable and untested. Also
+  one fibroblast line, so between-line variation in the midpoint is unmeasured, and the axis is a
+  blood clock read far outside its range, so only relative structure is interpretable.
 - **The reset is a property of COMPLETION, not of switching the factors on, which reconciles the
   paired and unpaired evidence and bears directly on partial-reprogramming therapy.** The paired
   test on mid-reprogramming cells and the unpaired reset evidence looked contradictory. GSE34688

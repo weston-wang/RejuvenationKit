@@ -104,6 +104,15 @@ Six of nine chips carry both arms, 44 of the 60 samples. The finding survives ev
 
 ## The reset is a property of completion
 
+!!! danger "Superseded by a direct measurement"
+
+    The threshold inferred in this section is **wrong about the mechanism**. A measured trajectory
+    ([When the clock resets](reset-kinetics.md)) shows the reset completing between days 11 and 20,
+    *before* any line is established — a sigmoid with a midpoint at day 16.3 ± 0.4, not a
+    consequence of establishment. The ordering below is still the right ordering, and the
+    therapeutic reading below still holds, but read the kinetics page for why.
+
+
 The paired test on mid-reprogramming cells and the unpaired reset evidence looked contradictory.
 A third dataset resolves them, and it is the one case where the same donors are measured before
 and after a **completed** round trip through pluripotency.
