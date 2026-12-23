@@ -44,6 +44,29 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **In vivo partial reprogramming does NOT show the in vitro reset signature, so the in vitro
+  result is not evidence for the in vivo one.** The reset is an in vitro finding and the
+  therapeutically relevant case is in vivo. The variance argument transfers, and it asks what KIND
+  of change occurred rather than how much, so it reads on the mouse 4F arrays even though their
+  mean effect is null. If in vivo partial reprogramming did what in vitro reprogramming does,
+  treated animals would be TIGHTER than controls, a ratio well below one.
+  They are not, in any tissue. At animal level with the batch-confounded age group removed:
+  kidney 3.43x, liver 6.28x (p = 0.021), lung 4.96x, muscle 18.49x (p = 0.0022), skin 18.85x
+  (p = 0.0078), spleen 40.96x (p < 0.0001). Median 12.39x against the in vitro 0.23x. Opposite
+  signs, every tissue.
+  Since the in vitro result is routinely what justifies in vivo programs, that inference does not
+  hold: the two interventions leave different fingerprints on the same measurement.
+  It also reframes the in vivo question. A collapse means every subject arrives at one place; a
+  spread means some moved and others did not. The field measures MEAN epigenetic age, which is the
+  wrong statistic for a spread: a trial where a third of animals respond strongly and the rest not
+  at all reads as a null in the mean and as a variance increase in the spread, which is what these
+  arrays look like. In vivo analyses should report whether treated spread rose and identify
+  responders, not test the mean alone.
+  Solid: the ABSENCE of the collapse, since every point estimate sits on the other side of 1, which
+  does not depend on the increase being significant. Not solid: the size of the increase. These
+  tissues share animals so six tests are not six confirmations, the pooled six-tissue test falls to
+  p = 0.23 after the batch control because averaging shrinks both arms to 7 against 10 animals, and
+  no chip identifier is available for these arrays so a technical contribution cannot be excluded.
 - **Reprogramming is a reset to a fixed destination, not a subtraction of years.** The young
   against old test rests on two donors each, so a better-powered version was run that needs no
   donor ages at all. Nazor's pluripotent panel supplies 19 embryonic stem cell samples, 29 iPSC

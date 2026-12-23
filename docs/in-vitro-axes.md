@@ -163,6 +163,54 @@ on the embryonic value whatever donor it came from, and the donor spread is dest
     only the relative structure is interpretable, not the raw year counts. And this is full in
     vitro reprogramming; partial in vivo reprogramming need not behave the same way.
 
+## In vivo does not show the in vitro signature
+
+The reset is an in vitro finding, and the therapeutically relevant case is in vivo. The variance
+argument transfers, and it has a property that matters here: it asks what **kind** of change
+occurred rather than how much, so it can be read on the mouse 4F arrays even though their mean
+effect is null.
+
+If in vivo partial reprogramming did what in vitro reprogramming does, treated animals would be
+**tighter** than controls — a ratio well below one. Measured at animal level, with the
+batch-confounded age group removed:
+
+| tissue | treated | control | variance ratio | Levene p |
+| --- | ---: | ---: | ---: | ---: |
+| kidney | 11 | 15 | 3.43× | 0.144 |
+| liver | 11 | 14 | 6.28× | 0.021 |
+| lung | 10 | 15 | 4.96× | 0.088 |
+| muscle | 11 | 14 | 18.49× | 0.0022 |
+| skin | 10 | 14 | 18.85× | 0.0078 |
+| spleen | 8 | 11 | 40.96× | <0.0001 |
+
+| | subject-to-subject variance | signature |
+| --- | ---: | --- |
+| in vitro, donor level | **0.23×** (p = 0.032) | all converge on one destination |
+| in vivo, animal level | **12.39×** median, 6/6 tissues above 1 | subjects spread apart |
+
+!!! danger "The in vitro result is not evidence for the in vivo one"
+
+    The two are opposite in sign, in every tissue. Whatever partial reprogramming does in a mouse,
+    it is **not** the reset that drives the in vitro clock reading. Since the in vitro result is
+    routinely what justifies in vivo programs, that inference does not hold: the two interventions
+    leave different fingerprints on the same measurement.
+
+!!! success "It also reframes the in vivo question"
+
+    A collapse means every subject arrives at one place; a spread means some moved and others did
+    not. The in vivo data shows spread. The field measures **mean** epigenetic age, which is the
+    wrong statistic for that: a trial where a third of animals respond strongly and the rest not at
+    all reads as a null in the mean and as a variance increase in the spread — which is what these
+    arrays look like. In vivo analyses should report whether treated spread rose, and identify
+    responders, rather than testing the mean alone.
+
+    What is **solid** is the absence of the collapse: every point estimate sits on the other side
+    of 1, and that does not depend on the increase being significant. What is **not** solid is the
+    size of the increase — these tissues share animals, so six tests are not six confirmations,
+    the pooled six-tissue test falls to p = 0.23 after the batch control because averaging shrinks
+    both arms to 7 against 10 animals, and no chip identifier is available for these arrays, so a
+    technical contribution cannot be excluded.
+
 ## No dose-response in duration
 
 If reprogramming progressively reverses age, longer reprogramming should reverse more of it, and
