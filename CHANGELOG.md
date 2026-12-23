@@ -44,6 +44,39 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **Epigenetic age can fall WITHOUT resetting cell identity: direct conversion subtracts where
+  iPSC reprogramming resets.** A clock going down does not say how it went down. A reset moves
+  every cell to one fixed destination, so donor spread collapses and donor age ordering is
+  destroyed. A subtraction moves every cell down from wherever it was, so donor ordering survives.
+  Both read as epigenetic age falling, and two statistics separate them without needing donor
+  ages: donor-to-donor variance after against before, and the correlation of post-intervention
+  readings with pre-intervention ones. The second is scale-free, so an offset, a noisier arm or
+  reading cells outside a clock's range cannot fool it.
+  iPSC reprogramming resets, as already recorded: iPSCs land 0.96 years from the embryonic mean
+  with donor spread collapsed 4.4-fold.
+  Direct conversion does not. GSE295849 converts human blood endothelial progenitors DIRECTLY into
+  induced neural stem cells across 12 donors, never passing through pluripotency, and reports
+  epigenetic de-aging itself; unusually it also ships chip identifiers. Donor spread falls only to
+  0.37x and not significantly (Levene p = 0.153), the embryonic-derived smNPC target sits at SD
+  4.92 showing what a real reset destination looks like against the iNSC SD of 38, and donor age
+  is carried straight through at r = +0.976 (p < 0.0001) on both axes.
+  The chip control, which no earlier dataset allowed, survives every tightening: six of nine chips
+  carry both arms, and restricting to them gives a shift of -41.98 years (SE 5.52) with donor age
+  carried at r = +0.967, while the strictest form, same donor and same chip across 10 donor/chip
+  pairs, gives -37.45 (SE 6.42).
+  So the age reduction and the identity reset are SEPARABLE, and direct conversion separates them.
+  The standing objection to reprogramming is that rejuvenation looks inseparable from
+  dedifferentiation, which is where teratoma risk lives. It is not inseparable: these are two
+  mechanisms, they leave different fingerprints on the same measurement, and the fingerprint costs
+  nothing extra to read.
+  What the year counts are NOT: progenitor and stem cells read far outside an adult blood clock's
+  range, so -37 years is not a literal count and absolute values mean nothing here. Worse, iNSC is
+  a different cell type from EPC, so the shift's MAGNITUDE mixes de-aging with the cell-type change
+  and cannot be apportioned between them from these data. What is interpretable is the preservation
+  of donor ordering, because a correlation is scale-free and unaffected by either problem; that is
+  the discriminator and that is the claim. The de-aging itself is the original study's finding;
+  what is added is which mechanism produced it. Twelve donors, ten under the same-chip control, in
+  vitro human cells, and nothing here speaks to in vivo partial reprogramming.
 - **In vivo partial reprogramming does NOT show the in vitro reset signature, so the in vitro
   result is not evidence for the in vivo one.** The reset is an in vitro finding and the
   therapeutically relevant case is in vivo. The variance argument transfers, and it asks what KIND
