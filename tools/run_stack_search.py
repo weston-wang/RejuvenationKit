@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from rejuvenatekit.synergy import SynergyModel, load_agents
+from rejuvenatekit.synergy.risk import calibrate_harm_weight, load_risk_profiles
 from rejuvenatekit.synergy.stack import StackScorer, StackSearch
 
 # The gain calibrated against the ITP rapamycin-plus-metformin departure; see
@@ -34,6 +35,8 @@ BASELINE = (
 
 FIELDS = [
     "size",
+    "net_median",
+    "harm",
     "agent_ids",
     "names",
     "benefit_median",
@@ -47,6 +50,7 @@ FIELDS = [
     "evidence_weight",
     "gated_nodes",
     "saturated_nodes",
+    "harm_channels",
     "rationale",
 ]
 
@@ -56,6 +60,9 @@ def _row(prediction) -> dict[str, object]:
     record["size"] = prediction.size
     for key in ("agent_ids", "names", "gated_nodes", "saturated_nodes"):
         record[key] = " | ".join(record[key])
+    record["harm_channels"] = " | ".join(
+        f"{channel}:{value:.3f}" for channel, value in prediction.harm_channels
+    )
     return {field: record[field] for field in FIELDS}
 
 
@@ -73,7 +80,19 @@ def main() -> None:
 
     agents = load_agents(arguments.catalog / "entries.json", arguments.catalog / "data")
     model = SynergyModel(agents, draws=arguments.draws, seed=arguments.seed, gain=CALIBRATED_GAIN)
-    scorer = StackScorer(model)
+    # The harm layer, and the weight that reproduces the catalog's own avoid verdicts.
+    risk = load_risk_profiles(arguments.catalog / "data")
+    condemned = {
+        agent_id
+        for agent_id, agent in agents.items()
+        if agent.grade == "N" or agent.call.startswith("8 ")
+    }
+    benefit_alone = {
+        agent_id: float(np.median(StackScorer(model).benefit((agent_id,)))) for agent_id in agents
+    }
+    harm_weight, collateral = calibrate_harm_weight(benefit_alone, risk, condemned)
+
+    scorer = StackScorer(model, risk=risk, harm_weight=harm_weight)
     search = StackSearch(scorer, beam_width=arguments.beam_width)
 
     usable = search.usable_agents()
@@ -92,12 +111,14 @@ def main() -> None:
     # What each supplement adds to a dog that is already lean and adequately fed, which is
     # the only comparison that tells an owner whether to buy it.
     baseline = tuple(agent_id for agent_id in BASELINE if agent_id in agents)
-    base = scorer.benefit(baseline)
+    base = scorer.net(baseline)
     marginals = []
     for agent_id in live:
         if agent_id in baseline or agents[agent_id].category == "Diet and weight":
             continue
-        delta = scorer.benefit((*baseline, agent_id)) - base
+        delta = scorer.net((*baseline, agent_id)) - base
+        benefit_delta = scorer.benefit((*baseline, agent_id)) - scorer.benefit(baseline)
+        agent_harm, agent_channels = scorer.harm_of((agent_id,))
         marginals.append(
             {
                 "agent_id": agent_id,
@@ -105,6 +126,14 @@ def main() -> None:
                 "grade": agents[agent_id].grade,
                 "call": agents[agent_id].call,
                 "marginal_median": float(np.median(delta)),
+                "benefit_marginal": float(np.median(benefit_delta)),
+                "harm": agent_harm,
+                "harm_channels": " | ".join(
+                    f"{channel}:{value:.3f}"
+                    for channel, value in sorted(
+                        agent_channels.items(), key=lambda item: item[1], reverse=True
+                    )
+                ),
                 "marginal_low": float(np.quantile(delta, 0.1)),
                 "marginal_high": float(np.quantile(delta, 0.9)),
                 "probability_positive": float((delta > 0).mean()),
@@ -117,9 +146,15 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(marginals)
 
-    deepest = max(regimens, key=lambda prediction: prediction.benefit_median)
+    deepest = max(regimens, key=lambda prediction: prediction.net_median)
     report = {
         "calibrated_gain": CALIBRATED_GAIN,
+        "harm_weight": harm_weight,
+        "harm_weight_collateral": [
+            {"agent_id": agent_id, "name": agents[agent_id].name, "grade": agents[agent_id].grade}
+            for agent_id in collateral
+        ],
+        "entries_with_a_hazard_profile": sum(1 for profile in risk.values() if profile.channels),
         "draws": arguments.draws,
         "agents_usable": len(usable),
         "agents_with_predicted_effect": len(live),
@@ -129,6 +164,8 @@ def main() -> None:
             "agent_ids": list(deepest.agent_ids),
             "names": list(deepest.names),
             "benefit_median": deepest.benefit_median,
+            "harm": deepest.harm,
+            "net_median": deepest.net_median,
             "departure_median": deepest.departure_median,
         },
         "leave_one_out": [

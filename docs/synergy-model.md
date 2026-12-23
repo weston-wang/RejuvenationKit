@@ -263,3 +263,50 @@ Searched six deep over the catalog with `tools/run_stack_search.py`, the result 
   because they are annotated against many nodes at once, and the unconstrained search picks
   two of them. Any regimen the search proposes has to be read against the catalog grades,
   which is what `StackSearch.evidence_floor` is for.
+
+## Harm, and why it cannot be left to an exclusion list
+
+The benefit side of this model drops entries the catalog grades N or calls avoid, and then
+says nothing more about harm. That is not enough to recommend a regimen, for a reason that
+is structural rather than cautious:
+
+**Benefit saturates and harm does not.** Two agents pushing one node share a saturating
+response, which is why every regimen above comes out sub-additive. Two agents loading one
+organ share nothing: a liver clearing two substrates, each raising its own enzymes, is
+doing both jobs. The same stacking that buys less and less benefit keeps adding hazard at
+full rate, so a model scored on benefit alone will always over-recommend depth.
+
+`rejuvenatekit.synergy.risk` reads the safety and interaction text of each evidence file
+into hazard channels (fatal, hepatic, renal, marrow, bleeding, cardiac, metabolic, neuro,
+endocrine, immune, pancreatic, contamination, gastrointestinal), with a severity per
+channel and sentence-level negation handling, since safety writing is mostly denials:
+"no toxic dose was found" must not read as a hazard. Harm then adds across the regimen per
+channel, plus two couplings that only exist in a combination: a first-pass rescue scaling
+the hazard of an agent that has a ceiling, and two agents named against the same drug class.
+
+### Calibrating the harm weight against the catalog's own verdicts
+
+The weight on harm is set to the smallest value at which every entry the catalog grades N
+or calls avoid scores non-positive once harm is subtracted. Those 24 entries are the only
+harm labels available and the layer was not built from them. The weight that satisfies it
+is 0.02, and at that weight the layer also condemns 21 entries the catalog does not,
+including fish oil, MCT, L-carnitine and metformin. Those false positives are reported
+rather than tuned away, and they have a cause worth stating: most supplements in this
+catalog have so little predicted benefit that any documented hazard flips them negative.
+Ranking entries by hazard alone separates the condemned set with an AUC of 0.64, which is
+above chance and not by much.
+
+### What harm changes
+
+* **The ordering of the supplements survives, but the margins do not.** Green-lipped mussel
+  keeps most of its marginal, +14.8 net against +20.1 gross. CBD loses two thirds of its,
+  +5.0 against +15.3, on hepatic, neurological and contamination channels. Krill oil,
+  vitamin E, curcumin and berberine go negative: their predicted benefit is smaller than
+  the hazard they carry.
+* **Depth is punished twice.** The six-agent regimen keeps a net 171 against 100 for
+  keeping the dog lean, from a gross 201, with harm of 30 against the 9 the single
+  intervention carries.
+* **The layer cannot tell a hazard of an intervention from a hazard of doing it wrong.**
+  Keeping a dog lean picks up fatal, marrow and renal channels because its safety text
+  discusses what over-restriction does. It still nets highest by a wide margin, but the
+  reading is naive and anyone using these numbers should know it.

@@ -69,3 +69,54 @@ def test_leave_one_out_covers_every_agent(scorer: StackScorer) -> None:
     rows = search.marginal_table(ids)
     assert {agent_id for agent_id, _ in rows} == set(ids)
     assert rows == sorted(rows, key=lambda row: row[1], reverse=True)
+
+
+def test_harm_adds_across_agents_on_one_channel() -> None:
+    """Benefit saturates in the network; harm on one organ must not."""
+    from rejuvenatekit.synergy.risk import RiskProfile, stack_harm
+
+    profiles = {
+        "a": RiskProfile("a", "A", {"hepatic": 0.6}),
+        "b": RiskProfile("b", "B", {"hepatic": 0.6}),
+    }
+    alone, _ = stack_harm(("a",), profiles)
+    both, channels = stack_harm(("a", "b"), profiles)
+    assert both == pytest.approx(2 * alone)
+    assert channels["hepatic"] == pytest.approx(1.2)
+
+
+def test_a_denied_hazard_is_not_counted() -> None:
+    """Safety text is mostly negative, so a denial must not read as a hazard."""
+    from rejuvenatekit.synergy.risk import _asserted
+
+    assert _asserted("the liver enzyme alp rose in 11 of 20 dogs", "liver")
+    assert not _asserted("no toxic dose was found and the liver was unaffected", "liver")
+    assert _asserted("no lethal dose is known, but liver injury is reported", "liver")
+
+
+def test_exposure_rescue_only_loads_an_agent_with_a_ceiling() -> None:
+    """A rescue pushes an agent towards its own ceiling; with no ceiling there is none."""
+    from rejuvenatekit.synergy.risk import RiskProfile, stack_harm
+
+    with_ceiling = {"a": RiskProfile("a", "A", {"hepatic": 0.6}, dose_margin_stated=True)}
+    without = {"a": RiskProfile("a", "A", {"hepatic": 0.6})}
+    rescued, _ = stack_harm(("a",), with_ceiling, {"a": 1.8})
+    flat, _ = stack_harm(("a",), with_ceiling, {"a": 1.0})
+    assert rescued > flat
+    assert stack_harm(("a",), without, {"a": 1.8})[0] == pytest.approx(
+        stack_harm(("a",), without, {"a": 1.0})[0]
+    )
+
+
+def test_net_score_subtracts_harm(scorer: StackScorer) -> None:
+    """With no harm layer the net score is the benefit, and with one it is lower."""
+    from rejuvenatekit.synergy.risk import RiskProfile
+
+    agent_id = next(iter(sorted(scorer.model.agents)))
+    assert np.allclose(scorer.net((agent_id,)), scorer.benefit((agent_id,)))
+    risky = StackScorer(
+        scorer.model,
+        risk={agent_id: RiskProfile(agent_id, "A", {"hepatic": 0.6})},
+        harm_weight=0.1,
+    )
+    assert float(np.median(risky.net((agent_id,)))) < float(np.median(risky.benefit((agent_id,))))

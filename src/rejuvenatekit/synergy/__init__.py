@@ -15,6 +15,8 @@ direction and rough size of the departure from additivity for a pair, from three
 :mod:`rejuvenatekit.synergy.stack` lifts the same three layers from pairs to whole regimens,
 which is the question an owner actually has: saturation is then shared across every agent
 touching a node, and a substrate gate can take an input from a third agent.
+:mod:`rejuvenatekit.synergy.risk` subtracts the hazard a regimen carries, because benefit
+saturates across a stack and harm does not.
 
 Predictions are hypotheses for choosing what to test, not evidence that a combination
 works. See :mod:`rejuvenatekit.synergy.evaluation` for what has and has not been checked.
@@ -45,10 +47,18 @@ from rejuvenatekit.synergy.pk import (
     temporal_overlap,
     timescale_separation,
 )
+from rejuvenatekit.synergy.risk import (
+    HAZARD_LEXICON,
+    RiskProfile,
+    calibrate_harm_weight,
+    load_risk_profiles,
+    stack_harm,
+)
 from rejuvenatekit.synergy.scoring import AgentDrive, PairPrediction, SynergyModel
 from rejuvenatekit.synergy.stack import StackPrediction, StackScorer, StackSearch
 
 __all__ = [
+    "HAZARD_LEXICON",
     "ITP_BENCHMARK",
     "OUTCOME_WEIGHTS",
     "SUBSTRATE_GATES",
@@ -61,6 +71,7 @@ __all__ = [
     "PairPrediction",
     "RecoveryResult",
     "Regimen",
+    "RiskProfile",
     "SampledNetwork",
     "StackPrediction",
     "StackScorer",
@@ -68,13 +79,16 @@ __all__ = [
     "SynergyModel",
     "TargetLink",
     "calibrate_gain",
+    "calibrate_harm_weight",
     "engagement_factor",
     "exposure_spectrum",
     "known_combination_pairs",
     "load_agents",
+    "load_risk_profiles",
     "node_effect_signal",
     "rank_correlation",
     "recovery_auc",
+    "stack_harm",
     "temporal_overlap",
     "timescale_separation",
 ]

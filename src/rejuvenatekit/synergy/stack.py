@@ -27,6 +27,7 @@ import numpy.typing as npt
 
 from rejuvenatekit.synergy.network import SampledNetwork
 from rejuvenatekit.synergy.pk import temporal_overlap
+from rejuvenatekit.synergy.risk import RiskProfile, stack_harm
 from rejuvenatekit.synergy.scoring import SynergyModel
 
 __all__ = ["StackPrediction", "StackScorer", "StackSearch"]
@@ -54,6 +55,9 @@ class StackPrediction:
     hallmarks_covered: int
     evidence_weight: float
     marginal_of_last: float = 0.0
+    harm: float = 0.0
+    harm_channels: tuple[tuple[str, float], ...] = ()
+    net_median: float = 0.0
     rationale: str = ""
 
     @property
@@ -70,9 +74,21 @@ class StackPrediction:
 class StackScorer:
     """Scores arbitrary sets of agents through an existing :class:`SynergyModel`."""
 
-    def __init__(self, model: SynergyModel) -> None:
-        """Wrap a calibrated model; the stack scorer adds no parameters of its own."""
+    def __init__(
+        self,
+        model: SynergyModel,
+        risk: dict[str, RiskProfile] | None = None,
+        harm_weight: float = 0.0,
+    ) -> None:
+        """Wrap a calibrated model, optionally with the harm layer subtracted.
+
+        With ``risk`` and a ``harm_weight``, every regimen is scored net of the hazard its
+        agents carry, which is the only form in which a regimen should be recommended.
+        Without them the scorer behaves as before and reports benefit alone.
+        """
         self.model = model
+        self.risk = risk or {}
+        self.harm_weight = harm_weight
         self._cache: dict[tuple[str, ...], npt.NDArray[np.float64]] = {}
 
     # ----- exposure and gates over a set ---------------------------------------------
@@ -164,6 +180,26 @@ class StackScorer:
         self._cache[key] = scored
         return scored
 
+    def harm_of(self, agent_ids: tuple[str, ...]) -> tuple[float, dict[str, float]]:
+        """Weighted harm of a regimen and the channels it falls on."""
+        if not self.risk or not self.harm_weight:
+            return 0.0, {}
+        key = tuple(sorted(set(agent_ids)))
+        total, channels = stack_harm(key, self.risk, self._exposure_multipliers(key))
+        return self.harm_weight * total, {
+            channel: self.harm_weight * value for channel, value in channels.items()
+        }
+
+    def net(self, agent_ids: tuple[str, ...]) -> npt.NDArray[np.float64]:
+        """Per-draw benefit of a regimen with its harm subtracted.
+
+        Harm is a point estimate, not a draw: the safety text supports an ordering of
+        hazards and not a distribution over them, so the interval on a net score is still
+        only the interval on its benefit.
+        """
+        harm, _ = self.harm_of(agent_ids)
+        return self.benefit(agent_ids) - harm
+
     def predict(self, agent_ids: tuple[str, ...]) -> StackPrediction:
         """Predict benefit, departure from additivity and attribution for one stack."""
         key = tuple(sorted(set(agent_ids)))
@@ -186,6 +222,7 @@ class StackScorer:
         evidence = float(
             np.exp(np.mean([np.log(max(self.model.agents[a].evidence_weight, 1e-3)) for a in key]))
         )
+        harm, harm_channels = self.harm_of(key)
         marginal = 0.0
         if len(key) > 1 and len(agent_ids) == len(key):
             last = agent_ids[-1]
@@ -210,6 +247,11 @@ class StackScorer:
             hallmarks_covered=len(hallmarks),
             evidence_weight=evidence,
             marginal_of_last=marginal,
+            harm=harm,
+            harm_channels=tuple(
+                sorted(harm_channels.items(), key=lambda item: item[1], reverse=True)
+            ),
+            net_median=float(np.median(together)) - harm,
             rationale=_stack_rationale(gated, saturated, float(np.median(departure))),
         )
 
@@ -272,30 +314,32 @@ class StackSearch:
     ) -> list[StackPrediction]:
         """Grow stacks one agent at a time, keeping the best ``beam_width`` at each size.
 
-        A candidate is only extended when the new agent's marginal contribution clears
-        ``min_marginal``, so the search stops adding agents that the graph says do nothing.
-        Returns the best stack found at each size, smallest first.
+        The score searched on is the net one: benefit with the harm layer subtracted where
+        the scorer has it. A candidate is only extended when the new agent's marginal
+        contribution clears ``min_marginal``, so the search stops adding agents that buy
+        nothing, and with harm on it stops adding agents whose hazard outweighs what they
+        buy. Returns the best stack found at each size, smallest first.
         """
         pool = pool or self.candidates or self.usable_agents()
         beam: list[tuple[str, ...]] = [(agent_id,) for agent_id in pool]
-        scored = {stack: self.scorer.predict(stack).benefit_median for stack in beam}
+        scored = {stack: float(np.median(self.scorer.net(stack))) for stack in beam}
         beam.sort(key=lambda stack: scored[stack], reverse=True)
         beam = beam[: self.beam_width]
         best_by_size: list[StackPrediction] = [self.scorer.predict(beam[0])]
         for _ in range(max_size - 1):
             grown: dict[tuple[str, ...], float] = {}
             for stack in beam:
-                base = self.scorer.benefit(stack)
+                base = self.scorer.net(stack)
                 for agent_id in pool:
                     if agent_id in stack:
                         continue
                     candidate = tuple(sorted((*stack, agent_id)))
                     if candidate in grown:
                         continue
-                    gain = float(np.median(self.scorer.benefit(candidate) - base))
+                    gain = float(np.median(self.scorer.net(candidate) - base))
                     if gain <= min_marginal:
                         continue
-                    grown[candidate] = float(np.median(self.scorer.benefit(candidate)))
+                    grown[candidate] = float(np.median(self.scorer.net(candidate)))
             if not grown:
                 break
             beam = sorted(grown, key=lambda stack: grown[stack], reverse=True)[: self.beam_width]
@@ -308,11 +352,11 @@ class StackSearch:
         Leave-one-out, which is the question worth asking of a regimen somebody is already
         paying for: drop each agent in turn and see what the prediction loses.
         """
-        full = float(np.median(self.scorer.benefit(stack)))
+        full = float(np.median(self.scorer.net(stack)))
         rows: list[tuple[str, float]] = []
         for agent_id in stack:
             rest = tuple(other for other in stack if other != agent_id)
-            without = float(np.median(self.scorer.benefit(rest))) if rest else 0.0
+            without = float(np.median(self.scorer.net(rest))) if rest else 0.0
             rows.append((agent_id, full - without))
         rows.sort(key=lambda row: row[1], reverse=True)
         return rows
