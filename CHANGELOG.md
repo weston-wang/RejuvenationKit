@@ -44,6 +44,30 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **Replicated in a second delivery system, and it is not age reversal.** GSE165179 carries a
+  Sendai-delivery transient reprogramming experiment that separates the two populations by
+  surface marker rather than outcome: SSEA4 marks cells on the pluripotency route, CD13 marks
+  fibroblasts that are not, sorted from ONE culture so donor, day, dish, culture and batch are
+  identical by construction. Eleven matched pairs across four donors and three timepoints.
+  Both earlier findings reproduce. SSEA4 minus CD13 reads -16.66 years on the clock axis
+  (SE 5.48, p = 0.0024) and -38.14 on the orthogonal axis (SE 10.21, p = 0.0029), the same
+  ordering as the transient arm's -6.49 and -11.93, by a different delivery system and a
+  different separation method.
+  The Sendai arm also runs the test the transient experiment cannot: its three donors were all
+  old, while this has two young and two old, and age reversal must be larger where there is more
+  age to remove. The axes work, reading the young-to-old donor gap in the correct direction on
+  both (+6.1 and +13.9 years). Within that same analysis two things follow that rejuvenation
+  cannot accommodate. The effect is the SAME in young and old cells: -16.25 against -17.01
+  (p = 0.950) and -39.06 against -37.38 (p = 0.940). And the effect is 2.7 times the entire age
+  span those axes resolve between these donors, 16.7 against a 6.1-year gap and 38.1 against
+  13.9, the ratio coming out at 2.7 on both axes independently. Nothing removes almost three
+  times the age that is there.
+  Both fit a transition toward pluripotency, which does not care how old the donor was: iPSCs read
+  epigenetically young whatever their donor's age, so a clock reports the journey toward
+  pluripotency as rejuvenation. The effect is real, large and reproducible, and it is not a
+  reversal of age. On power: two young and two old donors is few and the comparison is between
+  donors, so p = 0.95 is a weak null; the magnitude argument is a ratio within each axis and does
+  not depend on it.
 - **No dose-response in reprogramming duration.** If reprogramming progressively reverses age,
   longer reprogramming should reverse more, and a trend across the 10, 13, 15 and 17-day
   timepoints is more powerful than any single contrast as well as much harder to explain by

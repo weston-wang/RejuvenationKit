@@ -66,6 +66,56 @@ beyond the protocol. How much is not settled here: those contrasts run from p = 
 across splits, 18 pairs is not many, and the reference cohort is blood while the samples are
 fibroblasts.
 
+## The replication, and what it settles
+
+GSE165179 carries a second transient reprogramming experiment using **Sendai** delivery, and it
+separates the two populations a different way. Rather than by outcome, cells are sorted from one
+culture by surface marker: **SSEA4** marks cells on the pluripotency route, **CD13** marks
+fibroblasts that are not. Same donor, same day, same dish — so culture and batch are identical by
+construction — across 4 donors and 3 timepoints, 11 matched pairs.
+
+SSEA4 minus CD13 is an independent reading of the same quantity as treated minus failed, and both
+findings reproduce:
+
+| axis | SSEA4 − CD13 | SE | p | transient equivalent |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 (clock) | **−16.66 y** | 5.48 | 0.0024 | −6.49 y (p = 0.097) |
+| 2 (orthogonal) | **−38.14 y** | 10.21 | 0.0029 | −11.93 y (p = 0.072) |
+
+The contrast is real and significant, and the orthogonal axis separates more than the clock —
+the same ordering seen in the transient arm.
+
+### The test the transient experiment could not run
+
+Its three donors were all old. The Sendai arm has **two young and two old**, and age reversal has
+a necessary property: it must be larger where there is more age to remove.
+
+| axis | donor age gap read | effect in old | effect in young | difference | p |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | +6.1 y | −16.25 y | −17.01 y | +0.76 | 0.950 |
+| 2 | +13.9 y | −39.06 y | −37.38 y | −1.69 | 0.940 |
+
+!!! danger "This is not age reversal"
+
+    The axes **work**: they read the gap between young and old donors in the correct direction on
+    both. Within the same analysis, two things follow that rejuvenation cannot accommodate.
+
+    **The effect is the same in young and old cells.** Young donors have less age to remove and
+    lose exactly as much.
+
+    **The effect is 2.7× the entire age span the axes resolve between these donors** — 16.7
+    against a 6.1-year gap, and 38.1 against 13.9. The ratio is 2.7 on both axes independently.
+    Nothing can remove almost three times the age that is there.
+
+    Both fit a **transition toward pluripotency**, which does not care how old the donor was:
+    iPSCs read epigenetically young whatever their donor's age, so a clock reports the journey
+    toward pluripotency as rejuvenation. The effect is real, large and reproducible. It is not a
+    reversal of age.
+
+    Caveat on power: two young and two old donors is few, and the young-versus-old comparison is
+    between donors, so p = 0.95 is a weak null and a modest difference cannot be excluded. The
+    magnitude argument does not depend on that power — it is a ratio within each axis.
+
 ## No dose-response in duration
 
 If reprogramming progressively reverses age, longer reprogramming should reverse more of it, and
