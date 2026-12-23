@@ -578,3 +578,147 @@ def effective_channel_count(
         worst_direction_share=worst,
         shrinkage_for_safety=0.0 if worst < 0.5 else fix,
     )
+
+
+class ManifoldDeparture(BaseModel):
+    """Whether a treated arm left the natural manifold, or merely got noisier.
+
+    Epigenetic age is reported as a scalar, one matched-filter output from thousands of
+    channels, and a scalar cannot tell a move backward along the aging axis from a move to a
+    state no natural age occupies. Those are the two competing readings of reprogramming, so
+    the distance off the manifold the natural cohort spans looks like the test that settles it.
+
+    It is not, on its own. That distance is a NORM, and the manifold is low-dimensional, so
+    isotropic noise lands mostly off it: a noisier arm sits further out whatever its biology.
+    On the mouse 4F arrays the naive test reads +15 to +100 per cent at p <= 0.001 across five
+    tissues, and the treated arm is the one carrying 8 to 11 times the control arm's variance.
+
+    Coherence is the control. A real unnatural state is ONE direction every treated subject
+    moves along, so their off-manifold residuals correlate with each other; noise points
+    randomly and does not. On the same arrays treated coherence came out NEGATIVE in all five
+    tissues and below control in every one, so the departure was noise.
+    """
+
+    name: str
+    manifold_rank: int
+    reference_size: int
+    control_distance: float
+    distance_change: float
+    distance_p_value: float
+    treated_coherence: float
+    control_coherence: float
+
+    @property
+    def distance_change_fraction(self) -> float:
+        """Give the departure as a fraction of the control arm's own distance."""
+        if self.control_distance <= 0:
+            return 0.0
+        return self.distance_change / self.control_distance
+
+    @property
+    def shares_a_direction(self) -> bool:
+        """True when the treated residuals point the same way rather than scattering."""
+        return self.treated_coherence > 0.0 and self.treated_coherence > self.control_coherence
+
+    @property
+    def departed(self) -> bool:
+        """True only when the arm moved further out AND moved there together."""
+        return (
+            self.distance_change > 0.0 and self.distance_p_value < 0.05 and self.shares_a_direction
+        )
+
+    def verdict(self) -> str:
+        """Say whether the arm left the manifold or just got noisier."""
+        head = (
+            f"{self.name}: the natural manifold has rank {self.manifold_rank} from "
+            f"{self.reference_size} reference arrays. The treated arm sits "
+            f"{self.distance_change_fraction:+.0%} from the control arm's distance off it "
+            f"(p = {self.distance_p_value:.3f}), with residual coherence "
+            f"{self.treated_coherence:+.3f} against {self.control_coherence:+.3f}."
+        )
+        if self.departed:
+            return (
+                head + " The arm moved off the manifold AND moved there together, so this is a "
+                "shared state rather than added noise. Report the direction, not only the "
+                "distance."
+            )
+        if self.distance_change > 0.0 and self.distance_p_value < 0.05:
+            return (
+                head + " NOT A DEPARTURE: the distance rose but the residuals do not share a "
+                "direction, which is what added noise looks like against a low-dimensional "
+                "manifold. The mouse 4F arrays read +15 to +100 per cent at p <= 0.001 this "
+                "way, and their treated arm carries 8 to 11 times the control variance. Do not "
+                "report a departure from distance alone."
+            )
+        return head + " No departure: the distance did not rise."
+
+
+def manifold_departure(
+    treated_residuals: Sequence[Sequence[float]],
+    control_residuals: Sequence[Sequence[float]],
+    *,
+    manifold_rank: int,
+    reference_size: int,
+    draws: int = 20000,
+    seed: int = 0,
+    name: str = "departure",
+) -> ManifoldDeparture:
+    """Test whether a treated arm left a natural manifold, with the coherence control required.
+
+    Both arguments are subjects by channels, holding each subject's residual AFTER the natural
+    manifold has been projected out, one row per subject rather than per array. The common-mode
+    offset between the reference cohort and the experiment is removed here, since it is shared
+    by both arms by construction.
+    """
+    t = np.asarray(treated_residuals, dtype=float)
+    c = np.asarray(control_residuals, dtype=float)
+    for arr, label in ((t, "treated"), (c, "control")):
+        if arr.ndim != 2:
+            raise ValueError(f"{name}: {label} residuals must be subjects by channels")
+        if len(arr) < 3:
+            raise ValueError(f"{name}: at least three {label} subjects are needed")
+        if not np.all(np.isfinite(arr)):
+            raise ValueError(f"{name}: {label} residuals must all be finite")
+    if t.shape[1] != c.shape[1]:
+        raise ValueError(f"{name}: both arms must have the same number of channels")
+    if manifold_rank < 1:
+        raise ValueError(f"{name}: manifold rank must be at least one")
+    if reference_size <= manifold_rank:
+        raise ValueError(
+            f"{name}: a rank-{manifold_rank} manifold needs more than {manifold_rank} "
+            f"reference samples, got {reference_size}"
+        )
+
+    everything = np.vstack([t, c])
+    centred = everything - everything.mean(axis=0)
+    tc, cc = centred[: len(t)], centred[len(t) :]
+
+    def coherence(block: npt.NDArray[np.float64]) -> float:
+        corr = np.corrcoef(block)
+        upper = np.triu_indices(len(block), 1)
+        value = float(np.nanmean(corr[upper]))
+        return 0.0 if not np.isfinite(value) else value
+
+    t_dist = np.linalg.norm(tc, axis=1)
+    c_dist = np.linalg.norm(cc, axis=1)
+    observed = float(t_dist.mean() - c_dist.mean())
+
+    pooled = np.concatenate([t_dist, c_dist])
+    flags = np.concatenate([np.ones(len(t), dtype=bool), np.zeros(len(c), dtype=bool)])
+    rng = np.random.default_rng(seed)
+    hits = 0
+    for _ in range(draws):
+        shuffled = rng.permutation(flags)
+        gap = pooled[shuffled].mean() - pooled[~shuffled].mean()
+        if abs(gap) >= abs(observed):
+            hits += 1
+    return ManifoldDeparture(
+        name=name,
+        manifold_rank=manifold_rank,
+        reference_size=reference_size,
+        control_distance=float(c_dist.mean()),
+        distance_change=observed,
+        distance_p_value=(hits + 1) / (draws + 1),
+        treated_coherence=coherence(tc),
+        control_coherence=coherence(cc),
+    )

@@ -44,6 +44,26 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **The rejuvenation-or-unnatural-state question tested in vivo, and a guard for the trap it
+  sets.** Epigenetic age is reported as a scalar, one matched-filter output from 12,518
+  channels, and a scalar cannot tell a move backward along the aging axis from a move to a state
+  no natural age occupies. Detection theory separates them by projecting onto the subspace the
+  natural cohort spans, and here the sample support is finally there: 1,621 reference arrays
+  define the manifold.
+  The naive test gives a strong, significant, WRONG answer. All five tissues read further off
+  the manifold in the treated arm -- liver +12 per cent, muscle +28, kidney +31, skin +45,
+  spleen +73, every one at p of 0.003 or below. It is an artifact: off-manifold distance is a
+  norm, the manifold is low-dimensional, so isotropic noise lands mostly off it and a noisier
+  arm sits further out whatever its biology. This treated arm is the one carrying 8 to 11 times
+  the control variance.
+  Coherence is the control and is scale-free. A real unnatural state is ONE direction every
+  treated subject moves along, so their residuals correlate; noise points randomly. Treated
+  coherence came out NEGATIVE in all five tissues and below control in every one, with the
+  spleen controls (+0.094) sharing a direction more than the treated animals do.
+  `manifold_departure` reports distance and coherence together and calls a departure only when
+  both hold. On these five tissues it reports none. The point is not local: deviation-from-
+  manifold metrics are used across aging research, and one built on distance alone measures
+  noise.
 - **A 12,518-probe array measures about ten independent things, and that is what broke the
   adaptive estimators.** Every estimator above was judged against the NOMINAL channel count --
   six tissues, 12,518 probes -- and correlated channels do not each count as one. The

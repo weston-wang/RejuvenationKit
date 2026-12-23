@@ -149,6 +149,53 @@ five predictors into two effective channels.
     sits, not how many directions carry structure, so a factor count taken from it would have
     picked the worse end. The package reports the ratio and does not recommend a count.
 
+## Rejuvenation or an unnatural state, tested in vivo
+
+Epigenetic age is reported as a **scalar** — one matched-filter output from 12,518 channels. A
+scalar cannot distinguish a move backward along the aging axis from a move to a state no natural
+age occupies, and those are the two competing readings of reprogramming. Detection theory
+separates them: project the treatment effect onto the subspace the natural cohort spans and
+measure what is left over. The reference cohort gives 1,621 arrays to define that manifold, so
+unlike everything above, the sample support is there.
+
+The naive version of that test gives a strong, significant, and **wrong** answer:
+
+| tissue | manifold rank | reference arrays | distance off manifold | p |
+| --- | ---: | ---: | ---: | ---: |
+| liver | 138 | 1,119 | +12% | 0.003 |
+| muscle | 81 | 228 | +28% | <0.001 |
+| kidney | 34 | 123 | +31% | <0.001 |
+| skin | 18 | 49 | +45% | <0.001 |
+| spleen | 16 | 80 | +73% | <0.001 |
+
+Five tissues, all in the same direction, all significant. It is an artifact. Off-manifold
+distance is a **norm**, the manifold is low-dimensional, and isotropic noise therefore lands
+mostly off it — so a noisier arm sits further out whatever its biology. The treated arm here is
+the one carrying 8–11× the control arm's variance.
+
+!!! danger "Distance is not enough; coherence is the control"
+
+    A real unnatural state is **one direction** every treated subject moves along, so their
+    off-manifold residuals correlate with each other. Noise points randomly and does not.
+    Coherence is scale-free, so it is not fooled by a noisier arm.
+
+    | tissue | treated coherence | control coherence |
+    | --- | ---: | ---: |
+    | liver | −0.032 | −0.021 |
+    | muscle | −0.040 | −0.010 |
+    | kidney | −0.029 | +0.001 |
+    | skin | −0.036 | +0.014 |
+    | spleen | −0.034 | **+0.094** |
+
+    Treated coherence is **negative in all five tissues and below control in every one**. The
+    spleen controls share a direction more than the treated animals do. There is no shared
+    state; there is more noise.
+
+`manifold_departure` reports distance and coherence together and calls a departure only when
+both hold. On these five tissues it reports none. The wider point is not about this experiment:
+"deviation from the healthy manifold" metrics are used across aging research, and a version
+built on distance alone is measuring noise.
+
 ## The one positive thread, and where it went
 
 The variance budget's refusal pointed at something no one has looked for: the mouse 4F **treated
