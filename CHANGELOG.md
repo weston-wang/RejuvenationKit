@@ -44,6 +44,34 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **The clock reads a shadow: neither drug moves along the aging direction, and two orthogonal
+  mechanisms produce the same clock reduction.** A projection onto one axis cannot say whether a
+  drug moves cells ALONG the aging direction or somewhere else, with the clock reading an
+  incidental shadow. Effect vectors were computed per tissue and compared by angle, so tissue
+  composition cannot drive the result.
+  In 23,498 dimensions unrelated vectors sit near 90 degrees by construction, so the angles mean
+  something only if a real alignment is resolvable here. It is: split the control animals in half
+  and the aging direction agrees with ITSELF at a median of 64.6 degrees. Against that ceiling,
+  exenatide on aged animals sits at 90.5 degrees from aging, rapamycin at 102.2, and rapamycin
+  against exenatide at 83.7. The aging direction between different tissues is 88.2, so there is no
+  single aging direction either, which agrees with this project's earlier 64 to 84 degree finding
+  and is why all comparisons are within-tissue.
+  The magnitudes make it worse. Relative to the whole young-to-aged distance the exenatide effect is
+  0.538 in aged animals and 1.217 in young ones, so in a young mouse the drug moves the methylome
+  further than the entire distance between young and aged, in a direction with no resolvable
+  relationship to aging.
+  Exenatide and rapamycin act in unrelated directions, 83.7 degrees apart, and produce nearly the
+  same clock reduction, -0.129 and -0.123. A scalar that two unrelated interventions move
+  identically is degenerate: it cannot distinguish what was done. The clock reduction is the
+  projection of a large off-axis movement, not travel back along the aging direction, because any
+  sufficiently large methylome change has some component on the axis and the clock cannot report
+  that the change was off-axis.
+  This resolves rapamycin without a young arm. Its missing young group left the compression reading
+  ambiguous; its direction settles it, being orthogonal to aging and to the other drug, so its clock
+  reduction is the same kind of shadow.
+  Stated precisely: the claim is NO RESOLVABLE ALIGNMENT, not proven orthogonality. The 64.6 degree
+  ceiling is itself far from zero, so the aging direction is noisy and the gap to 90.5 is real but
+  not large; a true alignment smaller than this cohort can resolve is not excluded.
 - **A clock reduction in an aged-only design is not evidence of rejuvenation: the GLP-1 agonist
   exenatide COMPRESSES the age axis from both ends, and `assess_intervention_direction` ships the
   check.** Every other result here concerns reprogramming, but the reset-or-subtraction question
