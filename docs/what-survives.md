@@ -38,6 +38,48 @@ instead of afterwards.
     A corrected null is also not a disproof. Every row carries a detection limit, and in the 4F case
     that limit is 0.211 y — a real effect smaller than that would be invisible here.
 
+## Why there is no universal correction factor
+
+It is tempting to treat the measured leakage inflation as a divisor — take a published effect,
+divide by three, call it corrected. **That does not work, and testing it is how the mechanism became
+clear.**
+
+In the OSKM cohort both quantities can be measured on the same samples: the age-axis inflation
+(young against old controls, in-sample against held out) and the effect collapse (circular axis
+against disjoint). If leakage scaled the effect, the first would predict the second. It does not:
+
+| tissue | inflation (multiplicative prediction) | observed collapse |
+| --- | ---: | ---: |
+| Liver | 2.82× | **9.18×** |
+| Pancreas | 4.68× | **−1.04×**, the sign reverses |
+| Spleen | 1.37× | **2.97×** |
+
+The additive model fits instead. A circular axis pushes the **controls** outward, because they partly
+fit their own noise — they land at exactly 100% of the age gap by construction. The treated group
+took no part in building the axis and cannot be pushed the same way. The effect is their difference,
+so the control group's displacement enters that difference *directly*:
+
+| tissue | control displacement | effect shift | additive error |
+| --- | ---: | ---: | ---: |
+| Liver | 64.6% | −71.4% | 6.8 points |
+| Pancreas | 78.6% | −43.8% | 34.8 points |
+| Spleen | 27.0% | −34.8% | 7.8 points |
+
+Mean absolute error 16.5 percentage points for the additive model against 4.31× for the
+multiplicative one, which also gets the sign wrong in pancreas.
+
+!!! danger "Two different biases, often conflated"
+
+    - **Effect sizes** carry an **additive** bias equal to how far that study's own controls were
+      displaced. It is study-specific, it can exceed any inflation factor, and it can reverse a
+      sign. **A published effect cannot be corrected by dividing by anything** — the data must be
+      reanalysed with disjoint controls.
+    - **Power calculations and per-subject detectability** carry a **multiplicative** inflation of
+      d′, measured at 2.7× to 6.3× across three cohorts. There a factor is meaningful.
+
+    An earlier framing in this project described the effect-size bias multiplicatively. That was
+    wrong, and this test is what showed it.
+
 ## The checks, by what they need from a design
 
 Three of the four corrections cannot be applied after the fact. They are design decisions:

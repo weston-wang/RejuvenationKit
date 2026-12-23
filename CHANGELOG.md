@@ -44,6 +44,27 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **Tested whether leakage PREDICTS the collapses it is offered as the cause of. It does not, and
+  the correct mechanism is additive rather than multiplicative, which corrects an earlier framing in
+  this project.** A cause has to do more than co-occur, so in the OSKM cohort both quantities were
+  measured on the same samples: the age-axis inflation, young against old controls, in-sample
+  against held out; and the effect collapse, circular axis against disjoint.
+  The multiplicative prediction fails. Liver: inflation 2.82-fold predicts a 2.82-fold collapse, the
+  observed collapse is 9.18-fold. Pancreas: 4.68-fold predicted, observed minus 1.04-fold, the sign
+  reversing. Spleen: 1.37-fold predicted, 2.97-fold observed. Mean absolute error 4.31-fold.
+  The additive model fits. A circular axis pushes the CONTROLS outward, since they partly fit their
+  own noise, landing at exactly 100 percent of the age gap by construction; the treated group took no
+  part in building the axis and cannot be pushed the same way; the effect is their difference, so the
+  control displacement enters that difference directly. Liver: controls displaced 64.6 percent,
+  effect shifted minus 71.4, error 6.8 points. Pancreas: 78.6 and minus 43.8, error 34.8. Spleen:
+  27.0 and minus 34.8, error 7.8. Mean absolute error 16.5 percentage points.
+  The practical consequence, and the correction: a published effect CANNOT be corrected by dividing
+  by an inflation factor. The effect-size bias is additive in how far that study's own controls were
+  displaced, which is study-specific, can exceed any inflation factor and can reverse a sign, so the
+  data must be reanalysed with disjoint controls. The multiplicative factor of 2.7 to 6.3-fold
+  measured across three cohorts applies to d-prime, and therefore to power calculations and
+  per-subject detectability, not to effect sizes. An earlier framing in this project described the
+  effect-size bias multiplicatively, and that was wrong.
 - **Put the five reanalysed datasets side by side: what survives correction.** Each analysis in this
   repository was run twice, once the way such a study is normally read and once with the check that
   case demands, but the pairs were scattered across five pages. docs/what-survives.md tabulates them.

@@ -169,6 +169,14 @@ processing day. A batch on both sides raises, naming the batch and how many scor
 affects. The two checks are independent: the samples can be fully disjoint while every plate is
 shared, which is the case that passes a careful review and still carries the 1.42×.
 
+!!! warning "This factor applies to d′, not to effect sizes"
+
+    The inflation measured here is multiplicative in **d′**, which is what power calculations and
+    per-subject detectability rest on. The bias in a treatment **effect size** is a different
+    quantity: it is **additive** in how far that study's own controls were displaced, so it cannot
+    be divided out. See
+    [Why there is no universal correction factor](what-survives.md#why-there-is-no-universal-correction-factor).
+
 ## Limits
 
 One cohort, 22 young, 14 aged control and 13 treated animals, 11 tissues, on a 23,000-probe subset.
