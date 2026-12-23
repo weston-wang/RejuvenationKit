@@ -44,6 +44,33 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **Seven adaptive estimators tried, none better than ridge plus averaging, and a design module
+  that says so in advance.** The guards stop wrong answers but do not change what an experiment
+  can detect, so the standard adaptive signal-processing toolkit was tried against the mouse 4F
+  data: MVDR across the six tissues as a sensor array; diagonal per-CpG whitening; factor-model
+  noise nulling via Woodbury; reference-channel cancellation using an animal's other tissues; an
+  energy detector on dispersion rather than location; per-sample reliability from the discarded
+  residual; and probe selection maximising the angle between age and identity.
+  None beat a ridge clock with plain averaging, and the failures share a cause. MVDR looked 4.56x
+  better in sample and came out 26 per cent WORSE than averaging on held-out animals. Diagonal
+  whitening took held-out RMSE from 0.408 to 0.440 y because methylation noise is correlated, not
+  independent. Factor nulling improved held-out reference arrays 10.8x in variance and made the
+  real contrast worse (SE 0.0302 for ridge against 0.0334), because the reference cohort's noise
+  directions are not the experiment's. Reference-channel cancellation gave negative leave-one-out
+  R-squared on four of six tissues and a pooled gain of 0.55x. The dispersion result, 11.6x at
+  p = 0.048, fell to 4.09x at p = 0.32 when two animals were dropped, and those two shared an age
+  group with the most extreme control. The residual carried r = 0.066 of the error. Probe
+  selection was unnecessary at an identity share already of 0.001.
+  Four of the seven are sample support. Reed-Mallett-Brennan predicted only 2.34 dB of loss at 11
+  animals and 6 tissues, which passes its own 3 dB rule, and MVDR still lost, so
+  `adaptive_processing_affordable` reports the predicted loss and gates on the measured rule of
+  two snapshots per channel.
+  `measure_variance_budget` splits the noise (about 25 per cent between-animal, 75 within) and
+  REFUSES to be used for planning unless it reproduces the contrast error actually observed:
+  fitted in sample the components predicted 0.0118 y against an observed 0.0297.
+  `assert_batch_not_confounded` refuses a layout where a batch is almost all one arm, which is
+  what produced the dispersion result. `dispersion_test` ships the energy detector with the
+  jackknife that killed it. `docs/detection-limits.md` records all seven.
 - **The library path checked against the analysis it was built from.** The in vivo functions were
   written from this session's scratchpad analyses, and whether they reproduce them had never been
   checked -- an entry point that does not reproduce the result it was built from is worse than no

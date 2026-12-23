@@ -18,6 +18,7 @@ nav:
   - Biomarkers and clocks:
       - Using biolearn and pyaging clocks: clock-integration.md
       - 'OSK evidence: the state of play': osk-evidence.md
+      - What limits detection: detection-limits.md
       - Rejuvenation or dedifferentiation: reprogramming.md
       - What would settle it: what-would-settle-it.md
       - Surrogate-endpoint validation: surrogate-validation.md

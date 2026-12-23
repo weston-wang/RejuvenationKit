@@ -74,6 +74,15 @@ from rejuvenatekit.combinations import (
     balanced_factorial_allocation,
     recommend_two_by_two_design,
 )
+from rejuvenatekit.design import (
+    AdaptiveFeasibility,
+    DispersionTest,
+    VarianceBudget,
+    adaptive_processing_affordable,
+    assert_batch_not_confounded,
+    dispersion_test,
+    measure_variance_budget,
+)
 from rejuvenatekit.design_graph import (
     CohortAllocation,
     DesignGraph,
@@ -270,6 +279,7 @@ from rejuvenatekit.workflow import (
 )
 
 __all__ = [
+    "AdaptiveFeasibility",
     "AgeAcceleration",
     "AggregationPolicy",
     "ArmBalance",
@@ -299,6 +309,7 @@ __all__ = [
     "DesignCellAllocation",
     "DesignGraph",
     "DifferentialAttrition",
+    "DispersionTest",
     "EffectDirection",
     "EndpointExclusion",
     "EndpointWeighting",
@@ -433,6 +444,7 @@ __all__ = [
     "TreatmentEffectReport",
     "TrialLevelFit",
     "TwoByTwoDesignConfig",
+    "VarianceBudget",
     "VisitAlignedValue",
     "VisitAlignedVector",
     "VisitCoverage",
@@ -444,9 +456,11 @@ __all__ = [
     "WorkflowManifestArtifact",
     "WorkflowPhase",
     "WorkflowQCGate",
+    "adaptive_processing_affordable",
     "adjudicate_subspace_rank",
     "age_acceleration",
     "assert_axis_excludes_scored_samples",
+    "assert_batch_not_confounded",
     "assert_one_row_per_subject",
     "assert_rank_was_adjudicated_for",
     "assess_in_vivo_experiment",
@@ -466,6 +480,7 @@ __all__ = [
     "compare_survival_to_control",
     "compare_survival_to_control_stratified",
     "complete_visit_vectors",
+    "dispersion_test",
     "extract_visit_aligned_values",
     "fit_clock",
     "fit_identity_blind_clock",
@@ -476,6 +491,7 @@ __all__ = [
     "interaction_contrast",
     "load_rejuvenation_workflow_report",
     "log_rank_components",
+    "measure_variance_budget",
     "precision_floor_units",
     "predict_outcome_effect",
     "propagate_subspace_uncertainty",

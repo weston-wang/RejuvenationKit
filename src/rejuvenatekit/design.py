@@ -1,0 +1,388 @@
+"""Plan a reprogramming experiment, and know which estimators its size can support.
+
+Seven adaptive estimators were tried on the mouse 4F multi-tissue data and none beat a ridge
+clock with plain averaging across tissues. The failures were not random: four of the seven came
+from the same cause, too few animals to estimate anything adaptively, and the signal-processing
+literature says in advance when that will happen. This module turns that into planning rather
+than disappointment.
+
+What was tried and what it cost, so nobody repeats it:
+
+===========================================  ==========================================
+estimator                                    why it failed
+===========================================  ==========================================
+MVDR across six tissues                      sample support: 11 animals for a 6x6
+                                             covariance. In-sample variance fell 4.56x,
+                                             held-out variance ROSE; full MVDR landed
+                                             26% worse than plain averaging.
+Diagonal whitening, w = s / var              methylation noise is correlated, so
+                                             dividing by per-CpG variance loads up on
+                                             CpGs that are quiet together and their
+                                             noise then adds coherently.
+                                             Held-out RMSE 0.408 -> 0.440 y.
+Factor-model noise nulling (Woodbury)        training mismatch. Nulling the reference
+                                             cohort's noise factors improved held-out
+                                             reference arrays 10.8x in variance and made
+                                             the real experiment WORSE: contrast SE
+                                             0.0302 (ridge) against 0.0334.
+Reference-channel cancellation               sample support again: predicting one tissue
+                                             from the animal's other five gave negative
+                                             leave-one-out R-squared on four of six, and
+                                             a pooled variance gain of 0.55x.
+Energy detector on dispersion                the 11.6x variance ratio (p = 0.048) rested
+                                             on two animals; dropping them gave 4.09x at
+                                             p = 0.32, and all three animals of one age
+                                             group were the extremes of both arms.
+Per-sample reliability from the residual     the discarded orthogonal residual barely
+                                             tracks the error: r = 0.066, and weighting
+                                             by it bought 1.02x.
+Probe selection to separate age from         unnecessary here: a ridge clock fitted on
+identity                                     within-tissue slopes already sits at an
+                                             identity share of 0.001, and selecting for
+                                             separation only cost accuracy.
+===========================================  ==========================================
+
+The one real lever the data does show is design, not processing, and :class:`VarianceBudget`
+prices it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+
+import numpy as np
+import numpy.typing as npt
+from pydantic import BaseModel, Field
+from scipy.stats import norm
+
+
+class AdaptiveFeasibility(BaseModel):
+    """Whether a cohort is large enough for an adaptive estimator to pay for itself."""
+
+    snapshots: int = Field(ge=1)
+    channels: int = Field(ge=1)
+    loss_db: float
+    affordable: bool
+    recommended_snapshots: int
+
+    @property
+    def ratio(self) -> float:
+        """Snapshots per channel."""
+        return self.snapshots / self.channels
+
+    def verdict(self) -> str:
+        """Say whether to adapt or to average, and what it would take to adapt."""
+        if self.affordable:
+            return (
+                f"{self.snapshots} snapshots for {self.channels} channels "
+                f"({self.ratio:.1f} per channel) costs about {self.loss_db:.1f} dB against a "
+                f"known covariance. Adaptive weighting is worth trying, with shrinkage."
+            )
+        return (
+            f"{self.snapshots} snapshots for {self.channels} channels is {self.ratio:.1f} per "
+            f"channel, a predicted loss of about {self.loss_db:.1f} dB. Use plain averaging: "
+            f"the predicted loss understates what happens, and at this support an adaptive "
+            f"estimator fits noise and loses to the average it replaces. "
+            f"Reaching the usual 3 dB rule needs about {self.recommended_snapshots} snapshots. "
+            f"On the mouse 4F data (11 animals, 6 tissues) MVDR looked 4.56x better in sample "
+            f"and came out 26% worse than averaging out of sample."
+        )
+
+
+def adaptive_processing_affordable(snapshots: int, channels: int) -> AdaptiveFeasibility:
+    """Apply the Reed-Mallett-Brennan rule to a planned cohort.
+
+    Sample-matrix inversion with ``K`` snapshots and ``J`` channels loses roughly
+    ``(K + 2 - J) / (K + 1)`` of its signal-to-interference ratio against a known covariance,
+    which is the 3 dB point at ``K ~ 2J``. Below that an adaptive estimator is fitting its own
+    noise, and the loss is not theoretical: it is what made MVDR across six tissues finish
+    behind plain averaging on real data.
+    """
+    if snapshots < 1 or channels < 1:
+        raise ValueError("snapshots and channels must both be at least one")
+    sinr = (snapshots + 2 - channels) / (snapshots + 1)
+    loss = float(-10.0 * np.log10(sinr)) if sinr > 0 else float("inf")
+    # The 3 dB point of the rule is optimistic here. At 11 snapshots for 6 channels it predicts
+    # 2.34 dB, and MVDR still finished 26% behind plain averaging on held-out animals, so the
+    # gate is the measured one: at least two snapshots per channel.
+    return AdaptiveFeasibility(
+        snapshots=snapshots,
+        channels=channels,
+        loss_db=loss,
+        affordable=bool(sinr > 0 and snapshots >= 2 * channels),
+        recommended_snapshots=2 * channels,
+    )
+
+
+class VarianceBudget(BaseModel):
+    """How a design's noise splits, and what it can therefore resolve."""
+
+    name: str
+    subjects: int = Field(ge=3)
+    replicates: int = Field(ge=1)
+    between_subject: float = Field(ge=0.0)
+    within_subject: float = Field(ge=0.0)
+    observed_contrast_se: float | None = None
+    predicted_contrast_se: float | None = None
+
+    @property
+    def total(self) -> float:
+        """Variance of a single replicate on a single subject."""
+        return self.between_subject + self.within_subject
+
+    @property
+    def common_mode_share(self) -> float:
+        """Fraction of the variance that averaging replicates cannot touch."""
+        return self.between_subject / self.total if self.total > 0 else 0.0
+
+    @property
+    def agreement(self) -> float | None:
+        """Predicted contrast error over observed; 1.0 means the split describes the data."""
+        if self.observed_contrast_se is None or not self.predicted_contrast_se:
+            return None
+        return self.predicted_contrast_se / self.observed_contrast_se
+
+    @property
+    def trustworthy(self) -> bool:
+        """True when the components reproduce the contrast they are meant to predict."""
+        a = self.agreement
+        return a is not None and 0.7 < a < 1.4
+
+    def per_subject_variance(self, replicates: int | None = None, *, paired: bool = False) -> float:
+        """Variance of one subject's averaged reading."""
+        reps = self.replicates if replicates is None else replicates
+        if reps < 1:
+            raise ValueError("replicates must be at least one")
+        shared = 0.0 if paired else self.between_subject
+        return shared + self.within_subject / reps
+
+    def detectable_effect(
+        self,
+        *,
+        treated: int,
+        control: int,
+        replicates: int | None = None,
+        power: float = 0.9,
+        paired: bool = False,
+    ) -> float:
+        """Smallest effect this design would catch at the given power."""
+        if not 0.5 < power < 1.0:
+            raise ValueError(f"power must lie in (0.5, 1), not {power}")
+        if treated < 2 or control < 2:
+            raise ValueError("each arm needs at least two subjects")
+        v = self.per_subject_variance(replicates, paired=paired)
+        return float((norm.ppf(power) + norm.ppf(0.975)) * np.sqrt(v / treated + v / control))
+
+    def verdict(self) -> str:
+        """State the split, whether it is usable, and where the floor is."""
+        head = (
+            f"{self.name}: {self.common_mode_share:.0%} of the variance is between-subject "
+            f"(SD {np.sqrt(self.between_subject):.4f}) and the rest within-subject "
+            f"(SD {np.sqrt(self.within_subject):.4f}), over {self.subjects} subjects with "
+            f"{self.replicates} replicates each."
+        )
+        if self.agreement is not None and not self.trustworthy:
+            return (
+                head + f" DO NOT PLAN WITH THIS: it predicts a contrast error of "
+                f"{self.predicted_contrast_se:.4f} where the data shows "
+                f"{self.observed_contrast_se:.4f}, a ratio of {self.agreement:.2f}. Components "
+                f"fitted in sample understated the mouse 4F contrast about sevenfold, so a "
+                f"split that cannot reproduce its own contrast is not a planning tool."
+            )
+        return (
+            head + f" Averaging more replicates approaches a floor of "
+            f"SD {np.sqrt(self.between_subject):.4f} per subject and never passes it; only a "
+            f"paired design, where a subject is its own control, removes that term."
+        )
+
+
+def measure_variance_budget(
+    residuals: Mapping[str, Sequence[float]],
+    *,
+    observed_contrast_se: float | None = None,
+    name: str = "design",
+) -> VarianceBudget:
+    """Split residual noise into between-subject and within-subject parts.
+
+    ``residuals`` maps each subject to its replicate residuals, which must be **out of sample**:
+    scored against a calibration that never saw that subject. Residuals taken around a line
+    fitted on the same subjects understate the variance badly, which on the mouse 4F data meant
+    a predicted contrast error of 0.0118 years against an observed 0.0297.
+
+    Pass ``observed_contrast_se`` whenever a real contrast is available. The split is then
+    checked against it, and :attr:`VarianceBudget.trustworthy` records whether it survived.
+    """
+    usable = {k: [float(x) for x in v] for k, v in residuals.items() if len(v) >= 1}
+    if len(usable) < 3:
+        raise ValueError(f"need at least three subjects, got {len(usable)}")
+    widths = {len(v) for v in usable.values()}
+    if len(widths) != 1:
+        raise ValueError(
+            "every subject needs the same number of replicates for this split; "
+            f"got {sorted(widths)}"
+        )
+    reps = widths.pop()
+    arr = np.asarray([usable[k] for k in sorted(usable)], dtype=float)
+    if not np.isfinite(arr).all():
+        raise ValueError("residuals must all be finite")
+    if reps < 2:
+        raise ValueError("the split needs at least two replicates per subject")
+
+    var_single = float(arr.var(ddof=1))
+    var_mean = float(arr.mean(axis=1).var(ddof=1))
+    between = max((reps * var_mean - var_single) / (reps - 1), 0.0)
+    within = max(var_single - between, 0.0)
+
+    predicted = None
+    if observed_contrast_se is not None:
+        n = len(usable)
+        half = max(n // 2, 2)
+        v = between + within / reps
+        predicted = float(np.sqrt(v / half + v / half))
+    return VarianceBudget(
+        name=name,
+        subjects=len(usable),
+        replicates=reps,
+        between_subject=between,
+        within_subject=within,
+        observed_contrast_se=observed_contrast_se,
+        predicted_contrast_se=predicted,
+    )
+
+
+def assert_batch_not_confounded(
+    batches: Sequence[str], treated: Sequence[bool], *, name: str = "design", tolerance: float = 0.8
+) -> None:
+    """Refuse a layout where treatment cannot be told apart from processing batch.
+
+    In the mouse 4F data the three animals of one age group read -0.167, -0.150 and -0.063,
+    the two most extreme treated animals and the most extreme control, while the next age group
+    sat at -0.002. A dispersion effect that looked significant at p = 0.048 came from that one
+    group. When a batch is almost all treated or almost all control, nothing downstream can
+    separate the two, so the time to catch it is before the experiment runs.
+    """
+    if len(batches) != len(treated):
+        raise ValueError(f"{len(batches)} batches against {len(treated)} assignments")
+    if len(batches) < 4:
+        raise ValueError("need at least four subjects to judge confounding")
+    groups: dict[str, list[bool]] = {}
+    for b, t in zip(batches, treated, strict=True):
+        groups.setdefault(str(b), []).append(bool(t))
+    if len(groups) < 2:
+        return
+    bad = []
+    for b, flags in sorted(groups.items()):
+        if len(flags) < 2:
+            continue
+        share = sum(flags) / len(flags)
+        if share >= tolerance or share <= 1 - tolerance:
+            bad.append(f"{b} ({sum(flags)}/{len(flags)} treated)")
+    if bad:
+        raise ValueError(
+            f"{name}: treatment is confounded with batch in {len(bad)} group(s): "
+            f"{', '.join(bad)}. A batch that is almost all one arm cannot be separated from the "
+            f"treatment afterwards by any analysis. Randomise assignment within batch, or "
+            f"record why the confound is acceptable."
+        )
+
+
+class DispersionTest(BaseModel):
+    """Whether a treatment changed the spread of readings, not their mean."""
+
+    name: str
+    treated: int = Field(ge=3)
+    control: int = Field(ge=3)
+    variance_ratio: float = Field(gt=0.0)
+    p_value: float = Field(ge=0.0, le=1.0)
+    jackknife_worst_p: float = Field(ge=0.0, le=1.0)
+    mean_difference: float
+    mean_p_value: float = Field(ge=0.0, le=1.0)
+
+    @property
+    def robust(self) -> bool:
+        """True when no single subject carries the result."""
+        return self.p_value < 0.05 and self.jackknife_worst_p < 0.05
+
+    def verdict(self) -> str:
+        """Report the dispersion effect, and whether one subject carries it."""
+        head = (
+            f"{self.name}: variance ratio {self.variance_ratio:.2f}x (p = {self.p_value:.3f}), "
+            f"mean difference {self.mean_difference:+.4f} (p = {self.mean_p_value:.3f}), "
+            f"{self.treated} treated against {self.control} control."
+        )
+        if self.p_value >= 0.05:
+            return head + " No dispersion effect at this size."
+        if not self.robust:
+            return (
+                head + f" NOT ROBUST: leaving one subject out moves the p-value to "
+                f"{self.jackknife_worst_p:.3f}, so a single animal carries it. The mouse 4F "
+                f"data did exactly this, and the two animals responsible shared an age group "
+                f"with the most extreme control."
+            )
+        return (
+            head + " The effect survives leaving out any one subject. Treat it as a hypothesis "
+            "for a design powered on dispersion, not as a finding: a spread test reached here "
+            "after a mean test failed has been chosen by the data."
+        )
+
+
+def dispersion_test(
+    treated: Sequence[float],
+    control: Sequence[float],
+    *,
+    draws: int = 20000,
+    seed: int = 0,
+    name: str = "dispersion",
+) -> DispersionTest:
+    """Test for a change in spread, with the jackknife that the mean test does not need.
+
+    A deterministic shift is detected by its mean; a response that helps some subjects and harms
+    others carries no mean at all, and only shows in the variance. Detection theory calls the
+    second an energy detector, and nothing in this literature applies one. The permutation test
+    is paired with a leave-one-subject-out pass because a variance is far easier for one
+    outlier to carry than a mean.
+    """
+    t = np.asarray([float(x) for x in treated], dtype=float)
+    c = np.asarray([float(x) for x in control], dtype=float)
+    if len(t) < 3 or len(c) < 3:
+        raise ValueError("each arm needs at least three subjects for a spread test")
+    if not (np.isfinite(t).all() and np.isfinite(c).all()):
+        raise ValueError("readings must all be finite")
+    if draws < 200:
+        raise ValueError("a permutation test needs at least 200 draws")
+
+    def perm(
+        a: npt.NDArray[np.float64],
+        b: npt.NDArray[np.float64],
+        rng: np.random.Generator,
+    ) -> tuple[float, float]:
+        if a.var(ddof=1) <= 0 or b.var(ddof=1) <= 0:
+            return 1.0, 1.0
+        obs_v = abs(np.log(a.var(ddof=1) / b.var(ddof=1)))
+        obs_m = abs(a.mean() - b.mean())
+        pool = np.concatenate([a, b])
+        hv = hm = 0
+        for _ in range(draws):
+            p = rng.permutation(pool)
+            x, y = p[: len(a)], p[len(a) :]
+            if x.var(ddof=1) > 0 and y.var(ddof=1) > 0:
+                hv += abs(np.log(x.var(ddof=1) / y.var(ddof=1))) >= obs_v
+            hm += abs(x.mean() - y.mean()) >= obs_m
+        return hv / draws, hm / draws
+
+    pv, pm = perm(t, c, np.random.default_rng(seed))
+    worst = pv
+    for i in range(len(t)):
+        sub = np.delete(t, i)
+        if len(sub) >= 3:
+            worst = max(worst, perm(sub, c, np.random.default_rng(seed + 1 + i))[0])
+    return DispersionTest(
+        name=name,
+        treated=len(t),
+        control=len(c),
+        variance_ratio=float(t.var(ddof=1) / c.var(ddof=1)),
+        p_value=float(pv),
+        jackknife_worst_p=float(worst),
+        mean_difference=float(t.mean() - c.mean()),
+        mean_p_value=float(pm),
+    )
