@@ -12,6 +12,10 @@ direction and rough size of the departure from additivity for a pair, from three
 * :mod:`rejuvenatekit.synergy.microbiome` covers substrates, converter taxa and first-pass
   metabolism, where the interaction is invisible in the host graph.
 
+:mod:`rejuvenatekit.synergy.stack` lifts the same three layers from pairs to whole regimens,
+which is the question an owner actually has: saturation is then shared across every agent
+touching a node, and a substrate gate can take an input from a third agent.
+
 Predictions are hypotheses for choosing what to test, not evidence that a combination
 works. See :mod:`rejuvenatekit.synergy.evaluation` for what has and has not been checked.
 """
@@ -42,6 +46,7 @@ from rejuvenatekit.synergy.pk import (
     timescale_separation,
 )
 from rejuvenatekit.synergy.scoring import AgentDrive, PairPrediction, SynergyModel
+from rejuvenatekit.synergy.stack import StackPrediction, StackScorer, StackSearch
 
 __all__ = [
     "ITP_BENCHMARK",
@@ -57,6 +62,9 @@ __all__ = [
     "RecoveryResult",
     "Regimen",
     "SampledNetwork",
+    "StackPrediction",
+    "StackScorer",
+    "StackSearch",
     "SynergyModel",
     "TargetLink",
     "calibrate_gain",

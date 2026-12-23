@@ -220,3 +220,46 @@ The scan writes `pair_predictions.csv` (every pair, point estimates),
 `pair_predictions_uncertainty.csv` (the extremes and a random sample, with intervals) and
 `synergy_report.json` (calibration, validation, interaction-type counts, and every agent
 whose regimen under-covers one of its own targets).
+
+## From pairs to whole regimens
+
+A pair ranking does not answer the question an owner has, which is what the dog should be
+on. A regimen is not the sum of its pairs: saturation is shared across every agent that
+touches a node, so the third agent on a node is worth less than the second, and a substrate
+gate can take an input from a third agent that neither of the first two supplied. Both
+effects only appear when the whole set is driven at once.
+
+[`rejuvenatekit.synergy.stack`](../src/rejuvenatekit/synergy/stack.py) lifts the same three
+layers to a set of any size. Three choices in it are worth stating, because each could
+reasonably have gone the other way:
+
+* **Rescues do not stack.** An agent takes the largest first-pass rescue any one partner
+  offers it, not the product of them. Two inhibitors of the same route do not raise a
+  partner's exposure twice, and the knowledge base cannot say what two different routes do
+  together.
+* **A gate opens only when the stack covers every parent.** A parent nobody supplies keeps
+  the gate shut, and the alignment applied to an open gate is the worst pairwise temporal
+  overlap among the contributing agents: a gate is only as co-engaged as its least
+  overlapping pair.
+* **A repeated agent is collapsed.** A regimen is a set, so listing an agent twice is one
+  agent and not a double dose; dose response is a separate question the graph does not
+  answer.
+
+Searched six deep over the catalog with `tools/run_stack_search.py`, the result is blunt:
+
+* **No regimen at any depth is predicted above the sum of its parts.** The best six-agent
+  regimen departs from additivity by -58 on a scale where keeping the dog lean is 100.
+  Saturation dominates everything the gates recover.
+* **80 of 116 usable entries have no predicted effect at all**, because their curated
+  annotations have no path to lifespan, cognition, joint pain or muscle mass. That is a
+  statement about the graph rather than about the molecule, and it is also what happens
+  when nobody has established a mechanism.
+* **The marginal of each supplement on top of a lean, adequately fed dog** is the number
+  worth quoting to an owner, and it reorders the catalog: green-lipped mussel +20, CBD +15,
+  Boswellia +10, against fish oil +2.9, SAMe +1.1 and MCT +0.9. The model promotes the pain
+  agents, which drive a heavily weighted outcome through partly separate routes, and demotes
+  the marine oils, which are three ways of loading one node.
+* **Breadth of annotation is not evidence.** Multi-ingredient senior blends score well
+  because they are annotated against many nodes at once, and the unconstrained search picks
+  two of them. Any regimen the search proposes has to be read against the catalog grades,
+  which is what `StackSearch.evidence_floor` is for.

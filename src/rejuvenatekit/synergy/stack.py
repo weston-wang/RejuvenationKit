@@ -1,0 +1,318 @@
+"""Score a whole regimen, and search for the best one the mechanism graph can predict.
+
+Pair scoring answers "does adding B to A help?". It cannot answer the question an owner
+actually has, which is "what should the dog be on?". A stack is not the sum of its pairs:
+saturation is shared across every agent that touches a node, and a substrate gate can take
+a third input that neither of the first two supplied. Both effects only appear when the
+whole set is driven at once.
+
+This module drives an arbitrary set of agents through the same three layers as
+:mod:`rejuvenatekit.synergy.scoring` and then searches the space of stacks. The search is
+over predicted benefit, not over evidence grade, so it will propose combinations nobody has
+tested; that is the point of it, and
+:meth:`StackSearch.evidence_floor` is there for when it is not.
+
+Nothing here is fitted to measured stack outcomes, because none exist. A predicted stack is
+a hypothesis about mechanism, and the credible interval it carries is over the structure of
+the graph rather than over any clinical effect.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from itertools import combinations
+
+import numpy as np
+import numpy.typing as npt
+
+from rejuvenatekit.synergy.network import SampledNetwork
+from rejuvenatekit.synergy.pk import temporal_overlap
+from rejuvenatekit.synergy.scoring import SynergyModel
+
+__all__ = ["StackPrediction", "StackScorer", "StackSearch"]
+
+
+@dataclass(frozen=True)
+class StackPrediction:
+    """What the model says about one set of agents given together."""
+
+    agent_ids: tuple[str, ...]
+    names: tuple[str, ...]
+    benefit_median: float
+    benefit_low: float
+    benefit_high: float
+    additive_median: float
+    departure_median: float
+    departure_low: float
+    departure_high: float
+    probability_beats_additive: float
+    probability_beats_best_single: float
+    best_single_id: str
+    best_single_benefit: float
+    gated_nodes: tuple[str, ...]
+    saturated_nodes: tuple[str, ...]
+    hallmarks_covered: int
+    evidence_weight: float
+    marginal_of_last: float = 0.0
+    rationale: str = ""
+
+    @property
+    def size(self) -> int:
+        """Number of agents in the stack."""
+        return len(self.agent_ids)
+
+    @property
+    def efficiency(self) -> float:
+        """Predicted benefit per agent, which is what a stack has to justify."""
+        return self.benefit_median / max(self.size, 1)
+
+
+class StackScorer:
+    """Scores arbitrary sets of agents through an existing :class:`SynergyModel`."""
+
+    def __init__(self, model: SynergyModel) -> None:
+        """Wrap a calibrated model; the stack scorer adds no parameters of its own."""
+        self.model = model
+        self._cache: dict[tuple[str, ...], npt.NDArray[np.float64]] = {}
+
+    # ----- exposure and gates over a set ---------------------------------------------
+    def _exposure_multipliers(self, agent_ids: tuple[str, ...]) -> dict[str, float]:
+        """Largest first-pass rescue each agent receives from any other in the stack.
+
+        Rescues are not stacked. Two inhibitors of the same route do not raise a partner's
+        exposure twice, and the knowledge base cannot say what two different routes do
+        together, so the strongest single rescue stands.
+        """
+        multipliers = dict.fromkeys(agent_ids, 1.0)
+        for first_id, second_id in combinations(agent_ids, 2):
+            micro = self.model.microbial.interaction(
+                self.model.agents[first_id], self.model.agents[second_id]
+            )
+            multipliers[first_id] = max(multipliers[first_id], micro.exposure_multiplier_first)
+            multipliers[second_id] = max(multipliers[second_id], micro.exposure_multiplier_second)
+        return multipliers
+
+    def _gate_strength(
+        self, agent_ids: tuple[str, ...]
+    ) -> tuple[npt.NDArray[np.float64], tuple[str, ...]]:
+        """Scale each substrate gate by how well the stack covers its parents at once.
+
+        A gate opens for a stack when its parents are driven by different agents, so the
+        test is over the partition of parents across agents rather than over any one pair.
+        Alignment is the worst pairwise temporal overlap among the contributing agents: a
+        gate is only as co-engaged as its least overlapping pair.
+        """
+        gate_strength = self.model.sampled.gate_strength.copy()
+        engaged: list[str] = []
+        reach = {
+            agent_id: self.model.network.reachable(
+                {link.node for link in self.model.agents[agent_id].targets}
+            )
+            for agent_id in agent_ids
+        }
+        for position, parents in self.model.network.gate_parents.items():
+            parent_names = [self.model.network.node_ids[parent] for parent in parents]
+            covered: dict[str, set[str]] = {}
+            for agent_id in agent_ids:
+                hit = {name for name in parent_names if name in reach[agent_id]}
+                if hit:
+                    covered[agent_id] = hit
+            if len(covered) < 2:
+                continue
+            if len({frozenset(hit) for hit in covered.values()}) < 2:
+                continue  # every agent drives the same parent: no gate to open
+            union: set[str] = set()
+            for hit in covered.values():
+                union |= hit
+            if len(union) < len(parent_names):
+                continue  # a parent nobody in the stack supplies keeps the gate shut
+            engaged.append(self.model.network.node_ids[position])
+            tau = float(self.model.network.response_tau_days[position])
+            signals = {
+                agent_id: self.model._signal(self.model.agents[agent_id], tau)
+                for agent_id in covered
+            }
+            alignment = 1.0
+            for first_id, second_id in combinations(sorted(covered), 2):
+                alignment = min(alignment, temporal_overlap(signals[first_id], signals[second_id]))
+            gate_strength[:, position] = gate_strength[:, position] * alignment
+        return gate_strength, tuple(engaged)
+
+    # ----- benefit of a set ------------------------------------------------------------
+    def benefit(self, agent_ids: tuple[str, ...]) -> npt.NDArray[np.float64]:
+        """Per-draw benefit of giving every agent in ``agent_ids`` together.
+
+        A regimen is a set, so a repeated agent is collapsed: one agent listed twice is
+        one agent, not a double dose.
+        """
+        key = tuple(sorted(set(agent_ids)))
+        if key in self._cache:
+            return self._cache[key]
+        multipliers = self._exposure_multipliers(key)
+        drive: npt.NDArray[np.float64] = np.zeros((self.model.draws, self.model.network.size))
+        for agent_id in key:
+            drive = drive + self.model.drive_for(agent_id, multipliers[agent_id]).drive
+        gate_strength, _ = self._gate_strength(key)
+        network = SampledNetwork(
+            weights=self.model.sampled.weights,
+            gate_strength=gate_strength,
+            polarity=self.model.sampled.polarity,
+            node_ids=self.model.sampled.node_ids,
+        )
+        state = self.model.network.simulate(network, drive, gain=self.model.gain)
+        scored = self.model.network.benefit(network, state)
+        self._cache[key] = scored
+        return scored
+
+    def predict(self, agent_ids: tuple[str, ...]) -> StackPrediction:
+        """Predict benefit, departure from additivity and attribution for one stack."""
+        key = tuple(sorted(set(agent_ids)))
+        together = self.benefit(key)
+        singles = {agent_id: self.model.benefit_of(agent_id) for agent_id in key}
+        additive = np.sum(np.stack([singles[agent_id] for agent_id in key]), axis=0)
+        departure = together - additive
+        best_single_id = max(key, key=lambda agent_id: float(np.median(singles[agent_id])))
+        best_single = singles[best_single_id]
+        _, gated = self._gate_strength(key)
+        node_counts: dict[str, int] = {}
+        hallmarks: set[str] = set()
+        for agent_id in key:
+            for link in self.model.agents[agent_id].targets:
+                node_counts[link.node] = node_counts.get(link.node, 0) + 1
+                position = self.model.network.index.get(link.node)
+                if position is not None:
+                    hallmarks.add(self.model.network.hallmark[position])
+        saturated = tuple(sorted(node for node, count in node_counts.items() if count > 1))
+        evidence = float(
+            np.exp(np.mean([np.log(max(self.model.agents[a].evidence_weight, 1e-3)) for a in key]))
+        )
+        marginal = 0.0
+        if len(key) > 1 and len(agent_ids) == len(key):
+            last = agent_ids[-1]
+            rest = tuple(a for a in agent_ids if a != last)
+            marginal = float(np.median(together - self.benefit(rest)))
+        return StackPrediction(
+            agent_ids=key,
+            names=tuple(self.model.agents[agent_id].name for agent_id in key),
+            benefit_median=float(np.median(together)),
+            benefit_low=float(np.quantile(together, 0.1)),
+            benefit_high=float(np.quantile(together, 0.9)),
+            additive_median=float(np.median(additive)),
+            departure_median=float(np.median(departure)),
+            departure_low=float(np.quantile(departure, 0.1)),
+            departure_high=float(np.quantile(departure, 0.9)),
+            probability_beats_additive=float((departure > 0).mean()),
+            probability_beats_best_single=float((together > best_single).mean()),
+            best_single_id=best_single_id,
+            best_single_benefit=float(np.median(best_single)),
+            gated_nodes=gated,
+            saturated_nodes=saturated,
+            hallmarks_covered=len(hallmarks),
+            evidence_weight=evidence,
+            marginal_of_last=marginal,
+            rationale=_stack_rationale(gated, saturated, float(np.median(departure))),
+        )
+
+
+def _stack_rationale(gated: tuple[str, ...], saturated: tuple[str, ...], departure: float) -> str:
+    """One line saying why the stack departs from the sum of its parts."""
+    parts: list[str] = []
+    if gated:
+        parts.append("opens " + ", ".join(gated))
+    if saturated:
+        parts.append("shares " + ", ".join(saturated[:3]))
+    if not parts:
+        parts.append("no shared or gated node")
+    direction = "above" if departure > 0 else "below" if departure < 0 else "at"
+    return f"{direction} additive; " + "; ".join(parts)
+
+
+@dataclass
+class StackSearch:
+    """Beam search over stacks, scored by predicted benefit rather than by evidence."""
+
+    scorer: StackScorer
+    beam_width: int = 24
+    candidates: tuple[str, ...] = ()
+    blocked: frozenset[str] = field(default_factory=frozenset)
+
+    def usable_agents(
+        self, include_blends: bool = False, include_prescription: bool = False
+    ) -> tuple[str, ...]:
+        """Catalog entries the search may draw on.
+
+        Blends are excluded by default because a blend and its components would be counted
+        twice. Prescription-only entries are excluded by default because a stack that
+        needs a prescription is not a stack an owner can assemble.
+        """
+        chosen: list[str] = []
+        for agent_id, agent in sorted(self.scorer.model.agents.items()):
+            if not agent.usable or agent_id in self.blocked:
+                continue
+            if agent.is_blend and not include_blends:
+                continue
+            if not include_prescription and agent.call.startswith("7 "):
+                continue
+            chosen.append(agent_id)
+        return tuple(chosen)
+
+    def evidence_floor(self, grades: str = "ABC") -> frozenset[str]:
+        """Agents whose catalog grade is not in ``grades``, for blocking them."""
+        return frozenset(
+            agent_id
+            for agent_id, agent in self.scorer.model.agents.items()
+            if agent.grade not in set(grades)
+        )
+
+    def search(
+        self,
+        max_size: int = 5,
+        pool: tuple[str, ...] | None = None,
+        min_marginal: float = 0.0,
+    ) -> list[StackPrediction]:
+        """Grow stacks one agent at a time, keeping the best ``beam_width`` at each size.
+
+        A candidate is only extended when the new agent's marginal contribution clears
+        ``min_marginal``, so the search stops adding agents that the graph says do nothing.
+        Returns the best stack found at each size, smallest first.
+        """
+        pool = pool or self.candidates or self.usable_agents()
+        beam: list[tuple[str, ...]] = [(agent_id,) for agent_id in pool]
+        scored = {stack: self.scorer.predict(stack).benefit_median for stack in beam}
+        beam.sort(key=lambda stack: scored[stack], reverse=True)
+        beam = beam[: self.beam_width]
+        best_by_size: list[StackPrediction] = [self.scorer.predict(beam[0])]
+        for _ in range(max_size - 1):
+            grown: dict[tuple[str, ...], float] = {}
+            for stack in beam:
+                base = self.scorer.benefit(stack)
+                for agent_id in pool:
+                    if agent_id in stack:
+                        continue
+                    candidate = tuple(sorted((*stack, agent_id)))
+                    if candidate in grown:
+                        continue
+                    gain = float(np.median(self.scorer.benefit(candidate) - base))
+                    if gain <= min_marginal:
+                        continue
+                    grown[candidate] = float(np.median(self.scorer.benefit(candidate)))
+            if not grown:
+                break
+            beam = sorted(grown, key=lambda stack: grown[stack], reverse=True)[: self.beam_width]
+            best_by_size.append(self.scorer.predict(beam[0]))
+        return best_by_size
+
+    def marginal_table(self, stack: tuple[str, ...]) -> list[tuple[str, float]]:
+        """Report what each agent in ``stack`` adds that the rest of the stack does not.
+
+        Leave-one-out, which is the question worth asking of a regimen somebody is already
+        paying for: drop each agent in turn and see what the prediction loses.
+        """
+        full = float(np.median(self.scorer.benefit(stack)))
+        rows: list[tuple[str, float]] = []
+        for agent_id in stack:
+            rest = tuple(other for other in stack if other != agent_id)
+            without = float(np.median(self.scorer.benefit(rest))) if rest else 0.0
+            rows.append((agent_id, full - without))
+        rows.sort(key=lambda row: row[1], reverse=True)
+        return rows
