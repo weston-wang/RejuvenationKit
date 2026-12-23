@@ -77,10 +77,12 @@ from rejuvenatekit.combinations import (
 from rejuvenatekit.design import (
     AdaptiveFeasibility,
     DispersionTest,
+    EffectiveChannels,
     VarianceBudget,
     adaptive_processing_affordable,
     assert_batch_not_confounded,
     dispersion_test,
+    effective_channel_count,
     measure_variance_budget,
 )
 from rejuvenatekit.design_graph import (
@@ -311,6 +313,7 @@ __all__ = [
     "DifferentialAttrition",
     "DispersionTest",
     "EffectDirection",
+    "EffectiveChannels",
     "EndpointExclusion",
     "EndpointWeighting",
     "Estimand",
@@ -481,6 +484,7 @@ __all__ = [
     "compare_survival_to_control_stratified",
     "complete_visit_vectors",
     "dispersion_test",
+    "effective_channel_count",
     "extract_visit_aligned_values",
     "fit_clock",
     "fit_identity_blind_clock",

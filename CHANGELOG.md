@@ -44,6 +44,32 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **A 12,518-probe array measures about ten independent things, and that is what broke the
+  adaptive estimators.** Every estimator above was judged against the NOMINAL channel count --
+  six tissues, 12,518 probes -- and correlated channels do not each count as one. The
+  participation ratio of the noise eigenvalues gives the real count: the six mouse tissues carry
+  2.76 independent channels, and 12,518 reference liver probes carry 10.2, a redundancy of about
+  1230-fold. Diagonal whitening weights each probe on its own variance, which overstates the
+  evidence by that factor, and reference-channel cancellation tried to fit five predictors into
+  two effective channels.
+  Conditioning, not snapshot count, is what predicted the MVDR failure. Reed-Mallett-Brennan
+  counts snapshots against nominal channels and PASSED at 11 animals and 6 tissues. The
+  eigenvalues say why that was wrong: MVDR's weights are C-inverse times one, which puts weight
+  1/lambda on each eigendirection, so 77.1 per cent of the inverse's weight lands on the
+  SMALLEST eigenvalue, the direction those 11 animals estimate worst, at a condition number of
+  109.6. That mechanism reproduces the measured ordering the snapshot rule could not: held-out
+  SD 0.0260 at a 77 per cent worst-direction share, 0.0239 at 48, 0.0223 at 26, against 0.0223
+  for the plain average. `effective_channel_count` reports the share, refuses inversion above
+  one half, and where shrinkage fixes it returns a value it has verified rather than asserted.
+  It deliberately does NOT recommend a factor count. Nulling as many factors as there are
+  independent channels is the tempting inference and the data refuses it: on the same arrays
+  nulling 80 factors beat nulling 8, held-out contrast error 0.0334 against 0.0705. The ratio
+  measures where the noise variance sits, not how many directions carry structure.
+  Tested also on the genome axis, which failed for a reason worth recording: RRBS noise is not
+  white along the chromosome. At 0 to 100 bp the within-group scatter correlates at 0.589,
+  MORE than the aging effect at 0.461, because sequencing depth and conversion are shared by
+  CpGs on the same read, and both die by 100 to 300 bp. There is no spatial band where the
+  signal is coherent and the noise is not.
 - **The dispersion hypothesis tested across every dataset, and dropped.** The mouse 4F treated
   arm carries 8.4 to 10.8 times the control arm's variance, which would mean responders and
   non-responders rather than a uniform null -- a better question than the mean result, and one

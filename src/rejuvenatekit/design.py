@@ -72,6 +72,10 @@ class AdaptiveFeasibility(BaseModel):
 
     def verdict(self) -> str:
         """Say whether to adapt or to average, and what it would take to adapt."""
+        # The snapshot rule counts NOMINAL channels, which is why it passed the six mouse
+        # tissues just before MVDR lost by 26 per cent. effective_channel_count measures the
+        # channels that are really there and whether the covariance can be inverted at all;
+        # prefer it where residuals are available.
         if self.affordable:
             return (
                 f"{self.snapshots} snapshots for {self.channels} channels "
@@ -419,4 +423,158 @@ def dispersion_test(
         jackknife_worst_p=float(worst),
         mean_difference=float(t.mean() - c.mean()),
         mean_p_value=float(pm),
+    )
+
+
+class EffectiveChannels(BaseModel):
+    """How many independent channels a set of measurements really carries.
+
+    Sample-support rules count snapshots against the NOMINAL channel count, and that is what
+    passed the mouse 4F array just before MVDR lost to plain averaging. Correlated channels do
+    not each count as one, and the eigenvalues of the noise covariance say how many there are.
+    """
+
+    name: str
+    nominal: int
+    observations: int
+    participation_ratio: float
+    entropy_rank: float
+    condition_number: float
+    worst_direction_share: float
+    shrinkage_for_safety: float | None = None
+
+    @property
+    def redundancy(self) -> float:
+        """Give how many nominal channels it takes to buy one independent one."""
+        return self.nominal / self.participation_ratio
+
+    @property
+    def inversion_is_safe(self) -> bool:
+        """True when inverting the covariance does not lean on its worst-known direction.
+
+        An inverse-covariance weighting puts weight 1/lambda on each eigendirection, so most
+        of its weight lands on the SMALLEST eigenvalue -- the one estimated worst. On the six
+        mouse tissues that share was 77 per cent and MVDR finished 26 per cent worse than the
+        average it replaced, while shrinkage that brought the share down recovered the loss in
+        the measured order. Half is the line: below it the inverse is dominated by directions
+        the data actually constrains.
+        """
+        return self.worst_direction_share < 0.5
+
+    @property
+    def treats_channels_as_independent_by(self) -> float:
+        """Give the factor by which per-channel weighting overstates the evidence.
+
+        Inverse-variance weighting per channel assumes every channel is its own measurement.
+        Reference liver holds 12518 probes and about ten independent channels, so that
+        assumption is wrong by about 1230-fold, and diagonal whitening there took held-out
+        error from 0.408 to 0.440 years.
+
+        This does NOT say how many factors a factor model should null. The participation ratio
+        measures where the noise VARIANCE sits, not how many directions carry structure: on the
+        same arrays, nulling 80 factors beat nulling 8 (held-out contrast error 0.0334 against
+        0.0705), so a count taken from this ratio would have picked the worst of the two.
+        """
+        return self.redundancy
+
+    def verdict(self) -> str:
+        """Say what the channel count and its conditioning allow."""
+        head = (
+            f"{self.name}: {self.nominal} nominal channels carry "
+            f"{self.participation_ratio:.1f} independent ones "
+            f"({self.redundancy:.0f} nominal per independent channel), measured over "
+            f"{self.observations} observations."
+        )
+        if self.inversion_is_safe:
+            return (
+                head + f" The noise covariance has condition number "
+                f"{self.condition_number:.0f} and puts "
+                f"{100 * self.worst_direction_share:.0f} per cent of its inverse on the "
+                f"least-constrained direction, so inverse-covariance weighting is reasonable. "
+                f"Weighting each channel on its own variance still overstates the evidence "
+                f"about {self.treats_channels_as_independent_by:.0f}-fold."
+            )
+        fix = self.shrinkage_for_safety
+        remedy = (
+            f" Shrinking {fix:.0%} toward a scaled identity brings that under half."
+            if fix is not None
+            else " No shrinkage below one fixes it; average the channels instead of weighting them."
+        )
+        return (
+            head + f" DO NOT INVERT THIS COVARIANCE: condition number "
+            f"{self.condition_number:.0f}, and {100 * self.worst_direction_share:.0f} per cent "
+            f"of the inverse's weight falls on the smallest eigendirection, which is the one "
+            f"these {self.observations} observations estimate worst.{remedy}"
+        )
+
+
+def effective_channel_count(
+    residuals: Sequence[Sequence[float]],
+    *,
+    name: str = "channels",
+) -> EffectiveChannels:
+    """Count the independent channels in ``residuals`` and judge whether they can be inverted.
+
+    ``residuals`` is channels by observations, with the signal already removed -- noise, not
+    data. Each row is one channel (a tissue, a probe) across observations (animals, arrays).
+
+    The count is the participation ratio of the covariance eigenvalues, ``(sum L)^2 / sum L^2``,
+    which is the number of equally-sized channels carrying the same total variance; the entropy
+    rank is reported beside it as a second reading. Neither assumes anything about where the
+    correlation comes from, so this works on probes without genomic coordinates.
+    """
+    arr = np.asarray(residuals, dtype=float)
+    if arr.ndim != 2:
+        raise ValueError(f"{name}: residuals must be two-dimensional, channels by observations")
+    channels, observations = arr.shape
+    if channels < 2:
+        raise ValueError(f"{name}: at least two channels are needed")
+    if observations < 3:
+        raise ValueError(f"{name}: at least three observations are needed")
+    if not np.all(np.isfinite(arr)):
+        raise ValueError(f"{name}: residuals must all be finite")
+
+    centred = arr - arr.mean(axis=1, keepdims=True)
+    # eigenvalues through the smaller Gram matrix, so wide probe matrices stay cheap
+    gram = centred.T @ centred / channels
+    lam = np.clip(np.linalg.eigvalsh(gram), 0.0, None)
+    lam = lam[lam > (lam.max() * 1e-12 if lam.max() > 0 else 0.0)]
+    if lam.size == 0:
+        raise ValueError(f"{name}: residuals carry no variance")
+    total = float(lam.sum())
+    pr = float(total**2 / float((lam**2).sum()))
+    share = lam / total
+    entropy = float(np.exp(-float((share * np.log(share)).sum())))
+
+    # conditioning is judged on the covariance that would actually be inverted
+    square = centred @ centred.T / observations if channels <= observations else None
+    if square is not None:
+        clam = np.clip(np.linalg.eigvalsh(square), 0.0, None)
+        clam = clam[clam > 0]
+    else:
+        clam = lam
+    condition = float(clam.max() / clam.min()) if clam.min() > 0 else float("inf")
+    inverse = 1.0 / clam
+    worst = float(inverse.max() / inverse.sum())
+
+    fix: float | None = None
+    if worst >= 0.5 and square is not None:
+        mean_eigen = float(np.trace(square) / channels)
+        for step in np.arange(0.05, 1.0, 0.05):
+            shrunk = np.linalg.eigvalsh((1 - step) * square + step * mean_eigen * np.eye(channels))
+            shrunk = np.clip(shrunk, 0.0, None)
+            shrunk = shrunk[shrunk > 0]
+            if float((1.0 / shrunk).max() / (1.0 / shrunk).sum()) < 0.5:
+                fix = round(float(step), 2)
+                break
+
+    return EffectiveChannels(
+        name=name,
+        nominal=channels,
+        observations=observations,
+        participation_ratio=pr,
+        entropy_rank=entropy,
+        condition_number=condition,
+        worst_direction_share=worst,
+        shrinkage_for_safety=0.0 if worst < 0.5 else fix,
     )

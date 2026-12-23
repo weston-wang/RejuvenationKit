@@ -104,6 +104,51 @@ rather than to minimise age error. For mouse tissue identity there was nothing t
 clock fitted on within-tissue slopes already sits at an **identity share of 0.001**, and selecting
 for separation only cost accuracy (held-out MAE 0.115 → 0.142 y).
 
+## How many channels are actually there
+
+Every estimator above was judged against the **nominal** channel count: six tissues, 12,518
+probes. Correlated channels do not each count as one, and the eigenvalues of the noise
+covariance say how many there are. The participation ratio, `(ΣΛ)²/ΣΛ²`, is the number of
+equally-sized channels carrying the same total variance.
+
+| measurement | nominal | independent | redundancy |
+| --- | ---: | ---: | ---: |
+| Six mouse tissues, 11 animals | 6 | **2.76** | 2× |
+| Reference liver probes | 12,518 | **10.2** | **1,230×** |
+
+A 12,518-probe array measures about ten independent things. That is the single number behind
+most of the failures: diagonal whitening weights each probe on its own variance, which
+overstates the evidence roughly **1,230-fold**, and reference-channel cancellation tried to fit
+five predictors into two effective channels.
+
+!!! success "Conditioning, not snapshot count, is what predicted the MVDR failure"
+
+    Reed–Mallett–Brennan counts snapshots against nominal channels, and at 11 animals and 6
+    tissues it passed. The eigenvalues say why that was wrong. MVDR's weights are `C⁻¹1`, which
+    puts weight `1/λ` on each eigendirection, so **77.1%** of the inverse's weight lands on the
+    *smallest* eigenvalue — the direction 11 animals estimate worst. Condition number 109.6.
+
+    That mechanism reproduces the measured ordering, which the snapshot rule could not:
+
+    | weighting | worst-direction share | held-out SD |
+    | --- | ---: | ---: |
+    | full MVDR | 77% | 0.0260 |
+    | shrink 0.2 | 48% | 0.0239 |
+    | shrink 0.5 | 26% | 0.0223 |
+    | plain average | — | 0.0223 |
+
+    `effective_channel_count` reports this share and refuses inversion above one half, which is
+    exactly the case where MVDR lost. Where shrinkage fixes it, the returned value is verified
+    rather than asserted — on these six tissues, 10%.
+
+!!! warning "The ratio does not set a factor count"
+
+    It is tempting to null as many factors as there are independent channels. The data refuses:
+    on the same reference arrays, nulling **80** factors beat nulling **8** (held-out contrast
+    error 0.0334 against 0.0705). The participation ratio measures where the noise *variance*
+    sits, not how many directions carry structure, so a factor count taken from it would have
+    picked the worse end. The package reports the ratio and does not recommend a count.
+
 ## The one positive thread, and where it went
 
 The variance budget's refusal pointed at something no one has looked for: the mouse 4F **treated
