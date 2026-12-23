@@ -44,6 +44,29 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **Reprogramming is a reset to a fixed destination, not a subtraction of years.** The young
+  against old test rests on two donors each, so a better-powered version was run that needs no
+  donor ages at all. Nazor's pluripotent panel supplies 19 embryonic stem cell samples, 29 iPSC
+  lines and 22 primary somatic samples, and the logic is a variance argument: if reprogramming
+  SUBTRACTS years then every iPSC reads its donor's age minus X, so iPSCs must stay older than
+  embryonic cells and must inherit their donors' spread; if it RESETS, every iPSC converges on
+  the embryonic value whatever donor it came from and the spread is destroyed.
+  23 of the 29 iPSC samples are HDF51IPS clones of a single donor, which would make low iPSC
+  variance trivial, so the test was redone with one value per donor: 6 iPSC donors against 21
+  somatic donors. It survives. On the better-validated axis (held-out r 0.913) iPSC donors sit
+  0.96 years from the embryonic mean, against a somatic-to-pluripotent move of roughly sixty,
+  and their spread is SD 5.54 against the somatic donors' 24.48, a 4.4-fold collapse at Levene
+  p = 0.032. The second axis agrees at 3.38-fold, p = 0.056.
+  A subtraction of years preserves donor-to-donor variance because everyone moves down by the
+  same amount. A reset destroys it because everyone arrives at the same place. It is destroyed.
+  Reprogramming does not move cells back ALONG the age axis by some quantity; it moves them TO
+  the pluripotent state, which sits at one fixed point regardless of where they started, and a
+  clock trained on adults reads arrival there as extreme youth.
+  This converges with the Sendai result, which found no dependence on donor age, and with the
+  earlier identity-subspace finding of 85 to 90 per cent of the in vitro effect inside the
+  identity subspace, by three independent routes. Limits: six iPSC donors is modest, axis 2 is
+  marginal, absolute values sit far outside the reference clock's training range so only relative
+  structure is interpretable, and this is full in vitro reprogramming rather than partial in vivo.
 - **Replicated in a second delivery system, and it is not age reversal.** GSE165179 carries a
   Sendai-delivery transient reprogramming experiment that separates the two populations by
   surface marker rather than outcome: SSEA4 marks cells on the pluripotency route, CD13 marks

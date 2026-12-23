@@ -116,6 +116,53 @@ a necessary property: it must be larger where there is more age to remove.
     between donors, so p = 0.95 is a weak null and a modest difference cannot be excluded. The
     magnitude argument does not depend on that power — it is a ratio within each axis.
 
+## Reset, not subtraction
+
+The young-versus-old test above rests on two donors each. A better-powered version of the same
+question needs no donor ages at all, and Nazor's pluripotent-cell panel supplies it: **19
+embryonic stem cell** samples, **29 iPSC** lines, and **22 primary somatic** samples.
+
+The logic is a variance argument. If reprogramming *subtracts* years, every iPSC reads its donor's
+age minus X, so iPSC readings must stay **older than embryonic cells** and must **inherit the
+spread** of their donors' ages. If reprogramming *resets* to pluripotency, every iPSC converges
+on the embryonic value whatever donor it came from, and the donor spread is destroyed.
+
+!!! warning "The confound, and the correction"
+
+    23 of the 29 iPSC samples are `HDF51IPS` clones from a **single donor**. Low iPSC variance
+    would then be trivial, so the test is redone with one value per donor — 6 iPSC donors against
+    21 somatic donors.
+
+| axis | held-out r | 6 iPSC donors | 21 somatic donors | ratio | Levene p | iPSC − ES |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.913 | SD 5.54 | SD 24.48 | **4.42×** | 0.032 | **−0.96 y** |
+| 2 | 0.817 | SD 8.20 | SD 27.67 | 3.38× | 0.056 | −15.03 y |
+
+!!! danger "Reprogramming is a reset to a fixed destination"
+
+    Two things hold, per donor, on a validated axis.
+
+    **iPSCs land where embryonic cells are** — not partway. The difference on the better-validated
+    axis is **−0.96 years**, against a somatic-to-pluripotent move of roughly sixty.
+
+    **The donor-to-donor spread collapses.** Somatic donors vary with SD 24.5; iPSC donors vary
+    with SD 5.5, a **4.4-fold** reduction. A subtraction of years preserves that variance, since
+    everyone moves down by the same amount. A reset destroys it, because everyone arrives at the
+    same place. It is destroyed.
+
+    So reprogramming does not move cells back *along* the age axis by some quantity. It moves them
+    *to* the pluripotent state, which sits at one fixed point regardless of where they started —
+    and a clock trained on adults reads arrival there as extreme youth.
+
+    This converges with the Sendai result (no dependence on donor age) and with the earlier
+    identity-subspace finding (85–90% of the in vitro effect inside the identity subspace) by
+    three independent routes.
+
+    Limits: six iPSC donors is modest and axis 2 is marginal at p = 0.056. Absolute values sit far
+    outside the reference clock's training range — stem cells read on an adult blood clock — so
+    only the relative structure is interpretable, not the raw year counts. And this is full in
+    vitro reprogramming; partial in vivo reprogramming need not behave the same way.
+
 ## No dose-response in duration
 
 If reprogramming progressively reverses age, longer reprogramming should reverse more of it, and
