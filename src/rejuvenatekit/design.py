@@ -1267,3 +1267,107 @@ def assess_intervention_direction(
         treated_separation=sep_t,
         interaction_p_value=float((np.abs(null) >= abs(observed)).mean()),
     )
+
+
+class PerAnimalDetectability(BaseModel):
+    """What a clock endpoint can say about ONE subject, not about a group mean."""
+
+    name: str
+    age_separation: float = Field(description="young against aged, in between-subject SDs")
+    age_auc: float = Field(description="AUC separating young from aged subjects")
+    effect_separation: float = Field(description="the treatment effect, in the same SDs")
+    effect_auc: float = Field(description="AUC separating treated from control subjects")
+    effect_share_of_age_gap: float
+    subjects_per_arm_for_power: int
+
+    @property
+    def classifies_age(self) -> bool:
+        """Say whether the readout separates young from aged subjects at all."""
+        return self.age_auc >= 0.9
+
+    @property
+    def classifies_treatment(self) -> bool:
+        """Say whether the readout identifies a treated subject."""
+        return self.effect_auc >= 0.75
+
+    @property
+    def verdict(self) -> str:
+        """Name what this endpoint supports."""
+        if not self.classifies_age:
+            return "readout does not track age in these subjects"
+        if self.classifies_treatment:
+            return "supports per-subject readout"
+        return "group mean only, not a per-subject readout"
+
+
+def assess_per_animal_detectability(
+    young_control: Sequence[float],
+    aged_control: Sequence[float],
+    aged_treated: Sequence[float],
+    *,
+    power: float = 0.8,
+    alpha: float = 0.05,
+    name: str = "per-animal detectability",
+) -> PerAnimalDetectability:
+    """Separate what a clock says about a group from what it says about one subject.
+
+    A significant group mean and a usable per-subject readout are different claims, and a study can
+    have the first without the second. The difference is the treatment effect measured against
+    BETWEEN-SUBJECT spread rather than against the standard error of a mean, which shrinks with the
+    number of subjects while the spread does not.
+
+    The young arm is what makes the answer interpretable. It fixes the scale, by saying what the
+    whole young-to-aged gap is worth in between-subject SDs, and it supplies a positive control: if
+    the readout cannot separate young from aged subjects, a null on treatment says nothing about the
+    treatment.
+
+    Each argument is one reading per SUBJECT. Average a subject's tissues or replicates first.
+
+    THE READINGS MUST BE HELD OUT. If the axis or clock was fitted using the same subjects being
+    scored, the separation it shows is partly the fit reproducing its own training set, and this
+    function cannot detect that from the readings alone. Measured on one public cohort, scoring the
+    control animals that defined the axis inflated the age separation 2.7-fold and changed the
+    answer to 'how many animals per arm' from 279 to 4, a factor of 70, while the treatment verdict
+    flipped from a null to a per-subject readout. Use `assert_axis_excludes_scored_samples`, or fit
+    on one set of control subjects and score another.
+    """
+    arms = {
+        "young_control": np.asarray(young_control, dtype=float),
+        "aged_control": np.asarray(aged_control, dtype=float),
+        "aged_treated": np.asarray(aged_treated, dtype=float),
+    }
+    for label, values in arms.items():
+        if len(values) < 3:
+            raise ValueError(f"{name}: {label} needs at least three subjects, got {len(values)}")
+        if not np.all(np.isfinite(values)):
+            raise ValueError(f"{name}: {label} must be all finite")
+
+    yc, ac, at = arms["young_control"], arms["aged_control"], arms["aged_treated"]
+
+    def pooled_sd(a: npt.NDArray[np.float64], b: npt.NDArray[np.float64]) -> float:
+        return float(np.sqrt((a.var(ddof=1) + b.var(ddof=1)) / 2.0))
+
+    sd_age = pooled_sd(ac, yc)
+    if sd_age <= 0:
+        raise ValueError(f"{name}: the control arms have no between-subject spread")
+    d_age = abs(float(ac.mean() - yc.mean())) / sd_age
+
+    sd_eff = pooled_sd(ac, at)
+    d_eff = abs(float(at.mean() - ac.mean())) / sd_eff if sd_eff > 0 else 0.0
+
+    z = float(norm.ppf(1.0 - alpha / 2.0) + norm.ppf(power))
+    needed = int(np.ceil(2.0 * (z / d_eff) ** 2)) if d_eff > 0 else 0
+
+    return PerAnimalDetectability(
+        name=name,
+        age_separation=d_age,
+        age_auc=float(norm.cdf(d_age / np.sqrt(2.0))),
+        effect_separation=d_eff,
+        effect_auc=float(norm.cdf(d_eff / np.sqrt(2.0))),
+        effect_share_of_age_gap=(
+            abs(float(at.mean() - ac.mean())) / abs(float(ac.mean() - yc.mean()))
+            if ac.mean() != yc.mean()
+            else float("inf")
+        ),
+        subjects_per_arm_for_power=needed,
+    )

@@ -101,6 +101,26 @@ That record is the argument for the tooling. Every check ships as a tested funct
 input it cannot judge, and each was built because a plausible reading of real data turned out to be
 wrong in a way the standard analysis would not have surfaced.
 
+## 6. A significant group mean is not a per-animal readout, and leakage hides the difference
+
+The same exenatide effect that is unambiguous as a group mean (−0.129, p < 0.0001, within-chip
+paired p = 0.0002) classifies **no** individual animal. Changing one thing — whether the animals
+being scored helped fit the axis that scores them — moves the required arm size by a factor of 70:
+
+| | age AUC | effect AUC | animals/arm for 80% power |
+| --- | ---: | ---: | ---: |
+| axis fitted on the scored animals | 1.000 | 0.929 | **4** |
+| axis fitted on held-out animals | 1.000 | **0.441** | **279** |
+
+Age classification is perfect either way, so the young arm works as a positive control and the
+treatment null is readable. Fitting the axis on a study's own controls is the normal practice; it
+inflates the age separation 2.7-fold and flips the verdict. A programme powering a study this way
+concludes a dozen animals is ample when the per-animal question needs hundreds.
+→ [Per-animal detectability](per-animal-detectability.md) · `assess_per_animal_detectability`
+
+**Limits:** one cohort, 11 tissues; the power column is an order-of-magnitude statement; whether
+the 2.7-fold inflation generalises is untested, though testable in any study with a young arm.
+
 ## Why none of this is validated against lifespan, and what it would take
 
 The natural validation is external: collect the along-aging share for many interventions whose

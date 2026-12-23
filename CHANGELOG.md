@@ -44,6 +44,32 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **A significant group mean is not a per-animal readout, and fitting the axis on the scored
+  animals moves the required sample size by a factor of 70.** The exenatide effect is unambiguous as
+  a group mean, minus 0.129 at p below 0.0001 with a within-chip paired control at p 0.0002, and it
+  classifies no individual animal. Changing one thing only, whether the animals being scored
+  contributed to the axis that scores them, on the same data, animals, tissues and ridge:
+  in-sample gives age d-prime 13.64, effect AUC 0.929 and FOUR animals per arm for eighty percent
+  power; held out over 120 animal-level splits it gives age d-prime 4.98, effect AUC 0.441 and
+  TWO HUNDRED AND SEVENTY-NINE. The study ran fourteen and thirteen.
+  Age classification is perfect either way at AUC 1.000, so the young arm works as a positive
+  control and the treatment null is a statement about the treatment rather than a broken pipeline.
+  The held-out effect AUC below 0.5 means treated animals do not separate from controls in the
+  claimed direction at the level of one animal: the group effect is real and rests on the within-chip
+  pairing, and does not survive as a per-animal signal.
+  Fitting the aging axis on a study's own control animals and scoring those same animals is the
+  normal way this is done. It inflates the age separation 2.7-fold and flips the verdict from group
+  mean only to supports a per-subject readout, so a programme powering a study that way concludes a
+  dozen animals is ample when the per-animal question needs hundreds. That is a plausible mechanism
+  for clock-based intervention results failing to replicate, and it is cheap to check.
+  Ships as assess_per_animal_detectability, whose docstring states that readings MUST be held out
+  and that the function cannot detect otherwise from the readings alone, pointing at
+  assert_axis_excludes_scored_samples. This was found because the verification script written for
+  the tool made exactly this mistake and disagreed with the held-out analysis.
+  Limits: one cohort, 22 young, 14 aged control and 13 treated animals, 11 tissues, a
+  23,000-probe subset; the power column assumes normality and is an order-of-magnitude statement;
+  whether the inflation generalises to other axes is untested but testable wherever a young arm
+  exists.
 - **Documented why clock-based intervention screening cannot currently be validated against
   lifespan, having searched for the data rather than assumed it.** The natural external validation
   is to collect the along-aging share for many interventions with known lifespan effects and test

@@ -1,0 +1,81 @@
+# A significant group mean is not a per-animal readout
+
+A clock endpoint can carry a highly significant group difference and still say nothing about any
+single animal. The two claims are separated by one thing: whether the effect is measured against
+**between-subject spread** or against the **standard error of a mean**, which shrinks with the
+number of animals while the spread does not.
+
+This matters because programmes act on individuals — which animal responded, which dose to carry
+forward — on the strength of a p-value computed on a group.
+
+## The measured case
+
+In a public mouse cohort, exenatide's effect on a validated aging axis is unambiguous as a group
+mean: **−0.129 on a young-to-aged scale, p < 0.0001**, surviving a within-chip paired control at
+−0.198, SE 0.041, p = 0.0002. Asked instead to classify a single animal as treated or control, the
+same readings give nothing.
+
+The comparison below changes one thing only — whether the animals being scored contributed to the
+axis that scores them. Same data, same animals, same tissues, same ridge.
+
+| | age d′ | age AUC | effect d′ | effect AUC | **animals/arm for 80% power** |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| axis fitted on the scored animals | 13.64 | 1.000 | 2.02 | 0.929 | **4** |
+| axis fitted on held-out animals | 4.98 | 1.000 | 0.24 | 0.441 | **279** |
+
+The study ran 14 control and 13 treated animals.
+
+!!! danger "The sample-size answer moves by a factor of 70"
+
+    Fitting the aging axis on a study's own control animals and then scoring those animals is the
+    normal way this is done. It inflates the age separation **2.7-fold**, and it changes the
+    required arm size from 279 animals to 4 — flipping the verdict from "group mean only" to
+    "supports a per-subject readout".
+
+    A programme that powers a study this way will conclude that a dozen animals is ample when the
+    per-animal question needs hundreds. That is a plausible mechanism for clock-based intervention
+    results failing to replicate, and it is cheap to check.
+
+!!! note "The young arm is the positive control that makes the null readable"
+
+    Age classification holds at **AUC 1.000 both ways**: the readout separates young from aged
+    animals perfectly even when fully held out. So the treatment null is a statement about the
+    treatment, not about a broken pipeline. Without a young arm there is no way to tell those apart,
+    and a null means nothing.
+
+    The held-out effect AUC of **0.441** sits below 0.5 — treated animals do not separate from
+    controls in the claimed direction at the level of one animal. The group effect is real and
+    depends on the within-chip pairing; it does not survive as a per-animal signal.
+
+## The check, as a call
+
+```python
+from rejuvenatekit import assess_per_animal_detectability
+
+result = assess_per_animal_detectability(
+    young_control=young_readings,  # one HELD-OUT reading per animal
+    aged_control=control_readings,
+    aged_treated=treated_readings,
+)
+result.verdict  # "group mean only, not a per-subject readout"
+result.age_auc  # the positive control: must be high
+result.subjects_per_arm_for_power  # what the per-animal question would actually need
+```
+
+`classifies_age` must be true before `classifies_treatment` means anything. `effect_share_of_age_gap`
+puts the effect on an interpretable scale: the measured case is 0.131, a thirteenth of the whole
+young-to-aged distance.
+
+!!! warning "Readings must be held out, and the function cannot tell if they are not"
+
+    Nothing in a list of numbers reveals that the axis was fitted on the animals that produced them.
+    Use `assert_axis_excludes_scored_samples`, or fit on one set of control subjects and score
+    another. Every number in the table above is the cost of skipping that step.
+
+## Limits
+
+One cohort, 22 young, 14 aged control and 13 treated animals, 11 tissues, on a 23,000-probe subset.
+The held-out figures average 120 animal-level splits. The power column assumes a normal
+between-animal distribution and a two-sided test at 0.05; it is an order-of-magnitude statement,
+not a protocol number. Whether the 2.7-fold inflation generalises to other axes and cohorts is
+untested — but it is testable in any study that already has a young arm.
