@@ -7,6 +7,7 @@ nav:
   - Study design:
       - Multi-arm and combination studies: design-guide.md
       - Combination analysis: phase-4-combinations.md
+      - Predicting combination synergy: synergy-model.md
       - Staged and multi-cohort designs: design-graphs.md
       - Cage-randomized designs: cage-design.md
   - Treatment effects:

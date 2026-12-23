@@ -1,0 +1,10 @@
+{
+ "id": "062-bifidobacterium-lactis-cect-8145",
+ "name": "Bifidobacterium lactis CECT 8145",
+ "suggested_grade": "B",
+ "suggested_call": "5 Wait for data",
+ "mechanism": {
+  "text": "Proposed gut to fat axis. In worms, lipoteichoic acid from the cell wall reduces fat through the insulin/IGF-1 pathway, which may explain why heat-killed cells still act. In dogs it raised faecal propionate. A causal chain in dogs has not been shown."
+ },
+ "summary": "Two maker-linked, placebo-controlled dog trials (36 and 45 per phase) tested live and heat-treated forms. Neither changed body weight or fat. Signals were faecal propionate and pH, and a 6% lower glucose curve with the heat-treated form during weight loss only. Human fat trials give small, inconsistent effects. No dog aging outcome was tested."
+}

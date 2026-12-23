@@ -1,0 +1,2970 @@
+{
+ "schema_version": 1,
+ "provenance": {
+  "catalog": "dog anti-aging supplement catalog, 161 entries, evidence files 2026-12-23",
+  "chembl_grounded": {
+   "142-rapamycin": {
+    "molecule_chembl_id": "CHEMBL413",
+    "target_chembl_id": "CHEMBL1902",
+    "mechanism_of_action": "FK506-binding protein 1A inhibitor"
+   },
+   "024-melatonin": {
+    "molecule_chembl_id": "CHEMBL45",
+    "target_chembl_id": "CHEMBL2094268",
+    "mechanism_of_action": "Melatonin receptor agonist"
+   },
+   "141-metformin-acarbose-sglt2-inhibitors": {
+    "molecule_chembl_id": "CHEMBL1431",
+    "note": "metformin; acarbose CHEMBL404271"
+   }
+  },
+  "chembl_release": "ChEMBL v34 via MCP server",
+  "curation_note": "Most catalog entries are nutrients, botanicals or blends with no ChEMBL mechanism-of-action record, so their node assignments come from the catalog evidence files and standard pharmacology, not from a structured database.",
+  "pruned_downstream_annotations": [
+   "003-keep-the-dog-lean-about-25-less-food-than-free-fee:MTORC1",
+   "004-omega-3-epa-dha-fish-oil:RESOLVINS",
+   "004-omega-3-epa-dha-fish-oil:JOINT_PAIN",
+   "004-omega-3-epa-dha-fish-oil:PTGS2_COX2",
+   "005-algal-dha-epa-oil:RESOLVINS",
+   "006-protein-adequacy:MUSCLE_PROTEIN_SYNTHESIS",
+   "006-protein-adequacy:MUSCLE_MASS",
+   "007-mct-diet-with-about-5-5-or-oil:BRAIN_ENERGY",
+   "007-mct-diet-with-about-5-5-or-oil:COGNITION",
+   "013-mct-oil-add-on-in-epileptic-dogs:BRAIN_ENERGY",
+   "015-phosphatidylserine-alone-or-in-senilife-type-blend:CHOLINERGIC",
+   "015-phosphatidylserine-alone-or-in-senilife-type-blend:COGNITION",
+   "016-same-s-adenosylmethionine:GSH_POOL",
+   "016-same-s-adenosylmethionine:LIVER_OXIDATIVE_STRESS",
+   "018-uc-ii-boswellia:JOINT_PAIN",
+   "019-undenatured-type-ii-collagen-uc-ii:JOINT_PAIN",
+   "024-melatonin:CIRCADIAN_BMAL1",
+   "036-ashwagandha:COGNITION",
+   "037-astaxanthin:NRF2",
+   "039-coq10-ubiquinone-or-ubiquinol:ROS_MITO",
+   "040-dha-epa-brain-sphingolipids:PS_MEMBRANE",
+   "041-eggshell-membrane:JOINT_PAIN",
+   "043-epiitalis-biota-orientalis-seed-oil-4cyte:JOINT_PAIN",
+   "047-scfos-yeast-postbiotic:TIGHT_JUNCTION",
+   "050-creatine:MUSCLE_MASS",
+   "053-hmb:MUSCLE_PROTEIN_SYNTHESIS",
+   "054-spermidine:AUTOPHAGY",
+   "054-spermidine:MITOPHAGY",
+   "061-sulforaphane-broccoli-sprout:GSH_POOL",
+   "062-bifidobacterium-lactis-cect-8145:TIGHT_JUNCTION",
+   "064-nucleotides-lactoferrin:LPS_TRANSLOCATION",
+   "068-bacopa:COGNITION",
+   "069-berberine:MTORC1",
+   "075-lion-s-mane:COGNITION",
+   "076-mitoq:ROS_MITO",
+   "086-nmn:SIRT1",
+   "089-pqq:MITOBIOGENESIS",
+   "107-nicotinamide-riboside-nr:SIRT1",
+   "107-nicotinamide-riboside-nr:SIRT3",
+   "110-pterostilbene:NFKB",
+   "111-resveratrol:NFKB",
+   "137-glucosamine-chondroitin:JOINT_PAIN",
+   "141-metformin-acarbose-sglt2-inhibitors:MTORC1",
+   "142-rapamycin:LIFESPAN",
+   "142-rapamycin:SENESCENT_BURDEN",
+   "143-methylene-blue:ROS_MITO",
+   "149-alpha-lipoic-acid-human-capsules:GSH_POOL",
+   "149-alpha-lipoic-acid-human-capsules:NRF2",
+   "149-alpha-lipoic-acid-human-capsules:ROS_MITO"
+  ]
+ },
+ "pk_classes": {
+  "small_polar": {
+   "half_life_h": 3.0,
+   "gsd": 1.8,
+   "bioavailability": 0.5,
+   "absorption_half_life_h": 0.5,
+   "notes": "water-soluble small molecule, renal clearance"
+  },
+  "polyphenol": {
+   "half_life_h": 1.5,
+   "gsd": 2.2,
+   "bioavailability": 0.05,
+   "absorption_half_life_h": 0.7,
+   "notes": "extensive first-pass glucuronidation and sulfation, low systemic exposure"
+  },
+  "lipophilic_vitamin": {
+   "half_life_h": 72.0,
+   "gsd": 2.0,
+   "bioavailability": 0.3,
+   "absorption_half_life_h": 2.0,
+   "notes": "fat-soluble, tissue depot, needs dietary fat"
+  },
+  "fatty_acid": {
+   "half_life_h": 48.0,
+   "gsd": 1.6,
+   "bioavailability": 0.9,
+   "absorption_half_life_h": 2.0,
+   "notes": "incorporated into membranes, slow turnover"
+  },
+  "amino_acid": {
+   "half_life_h": 2.0,
+   "gsd": 1.6,
+   "bioavailability": 0.8,
+   "absorption_half_life_h": 0.4,
+   "notes": "rapid pool equilibration"
+  },
+  "mineral": {
+   "half_life_h": 120.0,
+   "gsd": 2.5,
+   "bioavailability": 0.25,
+   "absorption_half_life_h": 1.5,
+   "notes": "regulated absorption, body stores"
+  },
+  "drug": {
+   "half_life_h": 12.0,
+   "gsd": 2.0,
+   "bioavailability": 0.4,
+   "absorption_half_life_h": 0.7,
+   "notes": "per-agent override expected"
+  },
+  "gut_local": {
+   "half_life_h": 8.0,
+   "gsd": 2.0,
+   "bioavailability": 0.02,
+   "absorption_half_life_h": 1.0,
+   "notes": "acts in the lumen, systemic exposure negligible"
+  },
+  "probiotic": {
+   "half_life_h": 20.0,
+   "gsd": 1.5,
+   "bioavailability": 0.01,
+   "absorption_half_life_h": 2.0,
+   "notes": "colonisation washout, not absorption; exposure is luminal, so the nominal bioavailability only carries the waveform"
+  },
+  "macronutrient": {
+   "half_life_h": 240.0,
+   "gsd": 1.5,
+   "bioavailability": 1.0,
+   "absorption_half_life_h": 4.0,
+   "notes": "dietary pattern, effectively continuous"
+  },
+  "peptide": {
+   "half_life_h": 1.0,
+   "gsd": 2.0,
+   "bioavailability": 0.05,
+   "absorption_half_life_h": 0.5,
+   "notes": "digested; oral exposure mostly as amino acids"
+  }
+ },
+ "lexicon": [
+  {
+   "keyword": "antioxidant",
+   "node": "OXIDATIVE_DAMAGE",
+   "sign": -1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "oxidative",
+   "node": "OXIDATIVE_DAMAGE",
+   "sign": -1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "free radical",
+   "node": "ROS_MITO",
+   "sign": -1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "mitochondri",
+   "node": "ETC_COMPLEX_I",
+   "sign": 1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "nad",
+   "node": "NAD_POOL",
+   "sign": 1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "sirtuin",
+   "node": "SIRT1",
+   "sign": 1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "ampk",
+   "node": "AMPK",
+   "sign": 1,
+   "confidence": 0.3
+  },
+  {
+   "keyword": "mtor",
+   "node": "MTORC1",
+   "sign": -1,
+   "confidence": 0.3
+  },
+  {
+   "keyword": "autophagy",
+   "node": "AUTOPHAGY",
+   "sign": 1,
+   "confidence": 0.3
+  },
+  {
+   "keyword": "senescen",
+   "node": "SENESCENT_BURDEN",
+   "sign": -1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "inflamm",
+   "node": "NFKB",
+   "sign": -1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "nf-kb",
+   "node": "NFKB",
+   "sign": -1,
+   "confidence": 0.3
+  },
+  {
+   "keyword": "cox-2",
+   "node": "PTGS2_COX2",
+   "sign": -1,
+   "confidence": 0.3
+  },
+  {
+   "keyword": "cartilage",
+   "node": "CARTILAGE_COLLAGEN_II",
+   "sign": 1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "joint",
+   "node": "JOINT_PAIN",
+   "sign": -1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "cognit",
+   "node": "COGNITION",
+   "sign": 1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "memory",
+   "node": "COGNITION",
+   "sign": 1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "muscle",
+   "node": "MUSCLE_MASS",
+   "sign": 1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "gut",
+   "node": "SCFA_BUTYRATE",
+   "sign": 1,
+   "confidence": 0.15
+  },
+  {
+   "keyword": "microbio",
+   "node": "SCFA_BUTYRATE",
+   "sign": 1,
+   "confidence": 0.15
+  },
+  {
+   "keyword": "probiotic",
+   "node": "IGA_MUCOSAL",
+   "sign": 1,
+   "confidence": 0.15
+  },
+  {
+   "keyword": "prebiotic",
+   "node": "SCFA_BUTYRATE",
+   "sign": 1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "immune",
+   "node": "IGA_MUCOSAL",
+   "sign": 1,
+   "confidence": 0.15
+  },
+  {
+   "keyword": "glutathione",
+   "node": "GSH_POOL",
+   "sign": 1,
+   "confidence": 0.3
+  },
+  {
+   "keyword": "omega-3",
+   "node": "MEMBRANE_PUFA",
+   "sign": 1,
+   "confidence": 0.3
+  },
+  {
+   "keyword": "ketone",
+   "node": "KETONE_BHB",
+   "sign": 1,
+   "confidence": 0.3
+  },
+  {
+   "keyword": "insulin",
+   "node": "INSULIN_SIGNALING",
+   "sign": -1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "weight",
+   "node": "ADIPOSITY",
+   "sign": -1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "telomer",
+   "node": "TELOMERE",
+   "sign": 1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "liver",
+   "node": "LIVER_OXIDATIVE_STRESS",
+   "sign": -1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "kidney",
+   "node": "KIDNEY_PHOSPHATE_LOAD",
+   "sign": -1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "amyloid",
+   "node": "AMYLOID_BURDEN",
+   "sign": -1,
+   "confidence": 0.2
+  },
+  {
+   "keyword": "sleep",
+   "node": "MTNR1A",
+   "sign": 1,
+   "confidence": 0.2
+  }
+ ],
+ "agents": {
+  "001-antioxidant-mitochondrial-cofactor-diet-vitamins-e": {
+   "pk": "macronutrient",
+   "doses_per_day": 2,
+   "components": [
+    "031-vitamin-e",
+    "149-alpha-lipoic-acid-human-capsules",
+    "134-acetyl-l-carnitine-alone"
+   ],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.7
+    },
+    {
+     "node": "ETC_COMPLEX_I",
+     "sign": 1,
+     "confidence": 0.5
+    },
+    {
+     "node": "CPT1_FAO",
+     "sign": 1,
+     "confidence": 0.5
+    },
+    {
+     "node": "AMYLOID_BURDEN",
+     "sign": -1,
+     "confidence": 0.6
+    },
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.7
+    }
+   ]
+  },
+  "002-avoid-overweight-in-middle-age": {
+   "pk": "macronutrient",
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "ADIPOSITY",
+     "sign": -1,
+     "confidence": 0.9
+    },
+    {
+     "node": "LIFESPAN",
+     "sign": 1,
+     "confidence": 0.8
+    }
+   ]
+  },
+  "003-keep-the-dog-lean-about-25-less-food-than-free-fee": {
+   "pk": "macronutrient",
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "ADIPOSITY",
+     "sign": -1,
+     "confidence": 0.9
+    },
+    {
+     "node": "AMPK",
+     "sign": 1,
+     "confidence": 0.6
+    },
+    {
+     "node": "IGF1",
+     "sign": -1,
+     "confidence": 0.5
+    },
+    {
+     "node": "LIFESPAN",
+     "sign": 1,
+     "confidence": 0.85
+    },
+    {
+     "node": "JOINT_PAIN",
+     "sign": -1,
+     "confidence": 0.7
+    }
+   ]
+  },
+  "004-omega-3-epa-dha-fish-oil": {
+   "pk": "fatty_acid",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "MEMBRANE_PUFA",
+     "sign": 1,
+     "confidence": 0.9
+    }
+   ]
+  },
+  "005-algal-dha-epa-oil": {
+   "pk": "fatty_acid",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "MEMBRANE_PUFA",
+     "sign": 1,
+     "confidence": 0.85
+    }
+   ]
+  },
+  "006-protein-adequacy": {
+   "pk": "macronutrient",
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "MTORC1",
+     "sign": 1,
+     "confidence": 0.6
+    }
+   ]
+  },
+  "007-mct-diet-with-about-5-5-or-oil": {
+   "pk": "macronutrient",
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "KETONE_BHB",
+     "sign": 1,
+     "confidence": 0.8
+    }
+   ]
+  },
+  "008-aktivait": {
+   "pk": "small_polar",
+   "doses_per_day": 1,
+   "components": [
+    "149-alpha-lipoic-acid-human-capsules",
+    "134-acetyl-l-carnitine-alone",
+    "022-n-acetylcysteine",
+    "031-vitamin-e",
+    "039-coq10-ubiquinone-or-ubiquinol",
+    "015-phosphatidylserine-alone-or-in-senilife-type-blend"
+   ],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.5
+    },
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.5
+    },
+    {
+     "node": "CPT1_FAO",
+     "sign": 1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "009-cbd": {
+   "pk": {
+    "class": "lipophilic_vitamin",
+    "half_life_h": 4.0,
+    "bioavailability": 0.13
+   },
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "JOINT_PAIN",
+     "sign": -1,
+     "confidence": 0.6
+    },
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.4
+    },
+    {
+     "node": "LIVER_OXIDATIVE_STRESS",
+     "sign": 1,
+     "confidence": 0.5
+    }
+   ]
+  },
+  "010-green-lipped-mussel": {
+   "pk": "fatty_acid",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "MEMBRANE_PUFA",
+     "sign": 1,
+     "confidence": 0.6
+    },
+    {
+     "node": "ALOX5_LOX",
+     "sign": -1,
+     "confidence": 0.5
+    },
+    {
+     "node": "JOINT_PAIN",
+     "sign": -1,
+     "confidence": 0.6
+    }
+   ]
+  },
+  "011-krill-oil-krill-meal": {
+   "pk": "fatty_acid",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "absorption_modifier",
+    "modifies": "GI_LIPID_ABSORPTION",
+    "factor": 1.3
+   },
+   "targets": [
+    {
+     "node": "MEMBRANE_PUFA",
+     "sign": 1,
+     "confidence": 0.8
+    },
+    {
+     "node": "GI_LIPID_ABSORPTION",
+     "sign": 1,
+     "confidence": 0.5
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "012-lipoic-acid-acetyl-l-carnitine": {
+   "pk": "small_polar",
+   "doses_per_day": 2,
+   "components": [
+    "149-alpha-lipoic-acid-human-capsules",
+    "134-acetyl-l-carnitine-alone"
+   ],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "ETC_COMPLEX_I",
+     "sign": 1,
+     "confidence": 0.5
+    },
+    {
+     "node": "CPT1_FAO",
+     "sign": 1,
+     "confidence": 0.6
+    },
+    {
+     "node": "ROS_MITO",
+     "sign": -1,
+     "confidence": 0.5
+    },
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "013-mct-oil-add-on-in-epileptic-dogs": {
+   "pk": "macronutrient",
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "KETONE_BHB",
+     "sign": 1,
+     "confidence": 0.8
+    }
+   ]
+  },
+  "014-omega-3-coq10-low-dose-supplement": {
+   "pk": "fatty_acid",
+   "doses_per_day": 1,
+   "components": [
+    "004-omega-3-epa-dha-fish-oil",
+    "039-coq10-ubiquinone-or-ubiquinol"
+   ],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "MEMBRANE_PUFA",
+     "sign": 1,
+     "confidence": 0.6
+    },
+    {
+     "node": "ETC_ELECTRON_CARRIER",
+     "sign": 1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "015-phosphatidylserine-alone-or-in-senilife-type-blend": {
+   "pk": "lipophilic_vitamin",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "PS_MEMBRANE",
+     "sign": 1,
+     "confidence": 0.6
+    }
+   ]
+  },
+  "016-same-s-adenosylmethionine": {
+   "pk": {
+    "class": "small_polar",
+    "half_life_h": 1.7,
+    "bioavailability": 0.05
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "CYSTEINE_POOL",
+     "sign": 1,
+     "confidence": 0.5
+    },
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "017-senilife": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [
+    "015-phosphatidylserine-alone-or-in-senilife-type-blend",
+    "097-ginkgo",
+    "031-vitamin-e",
+    "111-resveratrol"
+   ],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.5
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "018-uc-ii-boswellia": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [
+    "019-undenatured-type-ii-collagen-uc-ii",
+    "055-boswellia-alone"
+   ],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "TREG_ORAL_TOLERANCE",
+     "sign": 1,
+     "confidence": 0.5
+    },
+    {
+     "node": "ALOX5_LOX",
+     "sign": -1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "019-undenatured-type-ii-collagen-uc-ii": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "TREG_ORAL_TOLERANCE",
+     "sign": 1,
+     "confidence": 0.6
+    },
+    {
+     "node": "CARTILAGE_COLLAGEN_II",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "020-weight-loss-probiotics-lp3-br3": {
+   "pk": "probiotic",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "probiotic",
+    "taxa": [
+     "Lactobacillus",
+     "Bifidobacterium"
+    ]
+   },
+   "targets": [
+    {
+     "node": "SCFA_BUTYRATE",
+     "sign": 1,
+     "confidence": 0.4
+    },
+    {
+     "node": "ADIPOSITY",
+     "sign": -1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "021-limit-phosphorus-in-kidney-disease-keep-protein-ad": {
+   "pk": "macronutrient",
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "KIDNEY_PHOSPHATE_LOAD",
+     "sign": -1,
+     "confidence": 0.85
+    },
+    {
+     "node": "LIFESPAN",
+     "sign": 1,
+     "confidence": 0.6
+    }
+   ]
+  },
+  "022-n-acetylcysteine": {
+   "pk": {
+    "class": "amino_acid",
+    "half_life_h": 6.0,
+    "bioavailability": 0.1
+   },
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "CYSTEINE_POOL",
+     "sign": 1,
+     "confidence": 0.8
+    },
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "023-lutein-zeaxanthin": {
+   "pk": "lipophilic_vitamin",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "024-melatonin": {
+   "pk": {
+    "class": "small_polar",
+    "half_life_h": 0.8,
+    "bioavailability": 0.15
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "MTNR1A",
+     "sign": 1,
+     "confidence": 0.9
+    },
+    {
+     "node": "ROS_MITO",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "025-milk-thistle-silymarin": {
+   "pk": "polyphenol",
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "NRF2",
+     "sign": 1,
+     "confidence": 0.5
+    },
+    {
+     "node": "LIVER_OXIDATIVE_STRESS",
+     "sign": -1,
+     "confidence": 0.5
+    },
+    {
+     "node": "UGT_GLUCURONIDATION",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "CYP3A_CANINE",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "026-l-carnitine": {
+   "pk": {
+    "class": "amino_acid",
+    "half_life_h": 15.0,
+    "bioavailability": 0.15
+   },
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "CPT1_FAO",
+     "sign": 1,
+     "confidence": 0.6
+    },
+    {
+     "node": "MUSCLE_MASS",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "ADIPOSITY",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "027-taurine": {
+   "pk": "amino_acid",
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "ROS_MITO",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "MUSCLE_MASS",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "028-vitamin-d3": {
+   "pk": "lipophilic_vitamin",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "MUSCLE_PROTEIN_SYNTHESIS",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "KIDNEY_PHOSPHATE_LOAD",
+     "sign": 1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "029-b-vitamins-b12": {
+   "pk": "small_polar",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "GLYCINE_POOL",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "CYSTEINE_POOL",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "030-selenium": {
+   "pk": "mineral",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "CATALASE",
+     "sign": 1,
+     "confidence": 0.4
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "031-vitamin-e": {
+   "pk": "lipophilic_vitamin",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.6
+    },
+    {
+     "node": "MEMBRANE_PUFA",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "ROS_MITO",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "032-zinc": {
+   "pk": "mineral",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "SOD",
+     "sign": 1,
+     "confidence": 0.5
+    },
+    {
+     "node": "IGA_MUCOSAL",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "033-aged-garlic-extract-not-raw-garlic": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "antimicrobial",
+    "suppresses": [
+     "Lactobacillus",
+     "Bifidobacterium"
+    ]
+   },
+   "targets": [
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "034-antioxidant-mitochondrial-cofactor-omega-3-diet-sh": {
+   "pk": "macronutrient",
+   "doses_per_day": 2,
+   "components": [
+    "001-antioxidant-mitochondrial-cofactor-diet-vitamins-e",
+    "004-omega-3-epa-dha-fish-oil"
+   ],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.6
+    },
+    {
+     "node": "MEMBRANE_PUFA",
+     "sign": 1,
+     "confidence": 0.6
+    },
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.6
+    }
+   ]
+  },
+  "035-apoaequorin-jellyfish-protein": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.15
+    }
+   ]
+  },
+  "036-ashwagandha": {
+   "pk": "polyphenol",
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "GABA_A",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "037-astaxanthin": {
+   "pk": "lipophilic_vitamin",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "ROS_MITO",
+     "sign": -1,
+     "confidence": 0.4
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "038-boswellia-hemp-oil-ginger": {
+   "pk": "polyphenol",
+   "doses_per_day": 2,
+   "components": [
+    "055-boswellia-alone",
+    "009-cbd"
+   ],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "ALOX5_LOX",
+     "sign": -1,
+     "confidence": 0.4
+    },
+    {
+     "node": "JOINT_PAIN",
+     "sign": -1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "039-coq10-ubiquinone-or-ubiquinol": {
+   "pk": {
+    "class": "lipophilic_vitamin",
+    "half_life_h": 34.0,
+    "bioavailability": 0.05
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "ETC_ELECTRON_CARRIER",
+     "sign": 1,
+     "confidence": 0.6
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "040-dha-epa-brain-sphingolipids": {
+   "pk": "fatty_acid",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "MEMBRANE_PUFA",
+     "sign": 1,
+     "confidence": 0.7
+    },
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "041-eggshell-membrane": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "CARTILAGE_COLLAGEN_II",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "042-elk-velvet-antler": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "JOINT_PAIN",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "043-epiitalis-biota-orientalis-seed-oil-4cyte": {
+   "pk": "fatty_acid",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "CARTILAGE_COLLAGEN_II",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "044-homotaurine": {
+   "pk": "small_polar",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "AMYLOID_BURDEN",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "GABA_A",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "045-leap-years-ly-d6-2-senolytic-nad-precursor": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "SENESCENT_BURDEN",
+     "sign": -1,
+     "confidence": 0.25
+    },
+    {
+     "node": "NAD_POOL",
+     "sign": 1,
+     "confidence": 0.25
+    }
+   ]
+  },
+  "046-oral-hyaluronic-acid": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "JOINT_PAIN",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "047-scfos-yeast-postbiotic": {
+   "pk": "gut_local",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "prebiotic",
+    "feeds": [
+     "Bifidobacterium",
+     "Faecalibacterium",
+     "Blautia"
+    ],
+    "produces": [
+     "SCFA_BUTYRATE"
+    ]
+   },
+   "targets": [
+    {
+     "node": "SCFA_BUTYRATE",
+     "sign": 1,
+     "confidence": 0.6
+    },
+    {
+     "node": "IGA_MUCOSAL",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "048-spirulina": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "IGA_MUCOSAL",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "049-collagen-peptides": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "GLYCINE_POOL",
+     "sign": 1,
+     "confidence": 0.5
+    },
+    {
+     "node": "CARTILAGE_COLLAGEN_II",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "050-creatine": {
+   "pk": {
+    "class": "amino_acid",
+    "half_life_h": 3.0,
+    "bioavailability": 0.9
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "CREATINE_PHOSPHATE",
+     "sign": 1,
+     "confidence": 0.7
+    }
+   ]
+  },
+  "051-ergothioneine": {
+   "pk": {
+    "class": "small_polar",
+    "half_life_h": 720.0,
+    "bioavailability": 0.6
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "ROS_MITO",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "052-glycine": {
+   "pk": "amino_acid",
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "GLYCINE_POOL",
+     "sign": 1,
+     "confidence": 0.8
+    }
+   ]
+  },
+  "053-hmb": {
+   "pk": "amino_acid",
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "MTORC1",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "054-spermidine": {
+   "pk": {
+    "class": "small_polar",
+    "half_life_h": 6.0,
+    "bioavailability": 0.1
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "microbially_produced",
+    "taxa": [
+     "Bacteroides",
+     "Blautia"
+    ]
+   },
+   "targets": [
+    {
+     "node": "EIF5A_HYPUSINATION",
+     "sign": 1,
+     "confidence": 0.5
+    }
+   ]
+  },
+  "055-boswellia-alone": {
+   "pk": "polyphenol",
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "ALOX5_LOX",
+     "sign": -1,
+     "confidence": 0.5
+    },
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "JOINT_PAIN",
+     "sign": -1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "056-curcumin-palmitoyl-glucosamine": {
+   "pk": "polyphenol",
+   "doses_per_day": 2,
+   "components": [
+    "057-curcumin-alone",
+    "137-glucosamine-chondroitin"
+   ],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.4
+    },
+    {
+     "node": "JOINT_PAIN",
+     "sign": -1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "057-curcumin-alone": {
+   "pk": {
+    "class": "polyphenol",
+    "half_life_h": 1.5,
+    "bioavailability": 0.01
+   },
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.5
+    },
+    {
+     "node": "NRF2",
+     "sign": 1,
+     "confidence": 0.4
+    },
+    {
+     "node": "PTGS2_COX2",
+     "sign": -1,
+     "confidence": 0.4
+    },
+    {
+     "node": "UGT_GLUCURONIDATION",
+     "sign": -1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "058-minimally-processed-human-grade-diet": {
+   "pk": "macronutrient",
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "ADIPOSITY",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "SCFA_BUTYRATE",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "059-quercetin": {
+   "pk": {
+    "class": "polyphenol",
+    "half_life_h": 11.0,
+    "bioavailability": 0.02
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "antimicrobial",
+    "suppresses": [
+     "Lactobacillus"
+    ]
+   },
+   "targets": [
+    {
+     "node": "BCL2_BCLXL",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "SENESCENT_BURDEN",
+     "sign": -1,
+     "confidence": 0.25
+    },
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.4
+    },
+    {
+     "node": "UGT_GLUCURONIDATION",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "ABCB1_PGP",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "060-red-ginseng-fiber": {
+   "pk": "gut_local",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "prebiotic",
+    "feeds": [
+     "Bifidobacterium"
+    ],
+    "produces": [
+     "SCFA_BUTYRATE"
+    ]
+   },
+   "targets": [
+    {
+     "node": "SCFA_BUTYRATE",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "061-sulforaphane-broccoli-sprout": {
+   "pk": {
+    "class": "small_polar",
+    "half_life_h": 2.0,
+    "bioavailability": 0.7
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "microbially_activated",
+    "taxa": [
+     "Bacteroides",
+     "Enterococcus"
+    ],
+    "precursor": "glucoraphanin"
+   },
+   "targets": [
+    {
+     "node": "KEAP1",
+     "sign": -1,
+     "confidence": 0.6
+    },
+    {
+     "node": "NRF2",
+     "sign": 1,
+     "confidence": 0.6
+    }
+   ]
+  },
+  "062-bifidobacterium-lactis-cect-8145": {
+   "pk": "probiotic",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "probiotic",
+    "taxa": [
+     "Bifidobacterium"
+    ]
+   },
+   "targets": [
+    {
+     "node": "SCFA_BUTYRATE",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "ADIPOSITY",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "063-nucleotides-ahcc": {
+   "pk": "gut_local",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "IGA_MUCOSAL",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "064-nucleotides-lactoferrin": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "antimicrobial",
+    "suppresses": [
+     "Escherichia"
+    ]
+   },
+   "targets": [
+    {
+     "node": "IGA_MUCOSAL",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "065-spray-dried-plasma": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "IGA_MUCOSAL",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "TIGHT_JUNCTION",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "066-akkermansia-pasteurized": {
+   "pk": "probiotic",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "probiotic",
+    "taxa": [
+     "Akkermansia"
+    ]
+   },
+   "targets": [
+    {
+     "node": "MUCUS_LAYER",
+     "sign": 1,
+     "confidence": 0.4
+    },
+    {
+     "node": "TIGHT_JUNCTION",
+     "sign": 1,
+     "confidence": 0.4
+    },
+    {
+     "node": "ADIPOSITY",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "067-alpha-ketoglutarate-ca-akg": {
+   "pk": "small_polar",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "SENESCENT_BURDEN",
+     "sign": -1,
+     "confidence": 0.2
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "068-bacopa": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "CHOLINERGIC",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "069-berberine": {
+   "pk": {
+    "class": "polyphenol",
+    "half_life_h": 4.0,
+    "bioavailability": 0.005
+   },
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": {
+    "role": "antimicrobial",
+    "suppresses": [
+     "Escherichia",
+     "Lactobacillus",
+     "Akkermansia"
+    ]
+   },
+   "targets": [
+    {
+     "node": "AMPK",
+     "sign": 1,
+     "confidence": 0.5
+    },
+    {
+     "node": "ADIPOSITY",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "CYP3A_CANINE",
+     "sign": -1,
+     "confidence": 0.4
+    },
+    {
+     "node": "ABCB1_PGP",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "070-betaine-tmg": {
+   "pk": "small_polar",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "GLYCINE_POOL",
+     "sign": 1,
+     "confidence": 0.4
+    },
+    {
+     "node": "CYSTEINE_POOL",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "071-carnosine-anserine": {
+   "pk": "amino_acid",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "072-fisetin": {
+   "pk": {
+    "class": "polyphenol",
+    "half_life_h": 3.0,
+    "bioavailability": 0.02
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "BCL2_BCLXL",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "SENESCENT_BURDEN",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "073-glynac": {
+   "pk": "amino_acid",
+   "doses_per_day": 2,
+   "components": [
+    "052-glycine",
+    "022-n-acetylcysteine"
+   ],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "GLYCINE_POOL",
+     "sign": 1,
+     "confidence": 0.7
+    },
+    {
+     "node": "CYSTEINE_POOL",
+     "sign": 1,
+     "confidence": 0.7
+    }
+   ]
+  },
+  "074-hydroxytyrosol-olive-leaf": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "NRF2",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "075-lion-s-mane": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "BDNF",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "076-mitoq": {
+   "pk": {
+    "class": "lipophilic_vitamin",
+    "half_life_h": 8.0,
+    "bioavailability": 0.1
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "MITOPHAGY",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "077-pentadecanoic-acid-c15-0": {
+   "pk": "fatty_acid",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "MEMBRANE_PUFA",
+     "sign": 1,
+     "confidence": 0.2
+    },
+    {
+     "node": "AMPK",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "078-saffron": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "SEROTONIN",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "079-apigenin": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "NAD_POOL",
+     "sign": 1,
+     "confidence": 0.25
+    },
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "CYP3A_CANINE",
+     "sign": -1,
+     "confidence": 0.25
+    }
+   ]
+  },
+  "080-astragalus-cycloastragenol": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "TELOMERE",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "081-black-ginseng-silkworm": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "082-dog-derived-lactic-acid-bacteria": {
+   "pk": "probiotic",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "probiotic",
+    "taxa": [
+     "Lactobacillus"
+    ]
+   },
+   "targets": [
+    {
+     "node": "IGA_MUCOSAL",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "SCFA_BUTYRATE",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "083-honeyberry-cyanidin-3-glucoside": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "microbially_activated",
+    "taxa": [
+     "Bifidobacterium",
+     "Blautia"
+    ],
+    "precursor": "anthocyanin"
+   },
+   "targets": [
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.2
+    },
+    {
+     "node": "NRF2",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "084-hydrogen-water-capsules": {
+   "pk": "small_polar",
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "ROS_MITO",
+     "sign": -1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "085-lycopene": {
+   "pk": "lipophilic_vitamin",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "086-nmn": {
+   "pk": {
+    "class": "small_polar",
+    "half_life_h": 2.0,
+    "bioavailability": 0.3
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "NAD_POOL",
+     "sign": 1,
+     "confidence": 0.5
+    }
+   ]
+  },
+  "087-nmn-rapamycin-or-stem-cells-immune-aging-study": {
+   "pk": "small_polar",
+   "doses_per_day": 1,
+   "components": [
+    "086-nmn",
+    "142-rapamycin"
+   ],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "NAD_POOL",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "MTORC1",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "088-passiflora-ashwagandha-dandelion": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [
+    "036-ashwagandha"
+   ],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "GABA_A",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "089-pqq": {
+   "pk": "small_polar",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "PGC1A",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "090-pycnogenol-pine-bark": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.25
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.25
+    }
+   ]
+  },
+  "091-urolithin-a": {
+   "pk": {
+    "class": "polyphenol",
+    "half_life_h": 16.0,
+    "bioavailability": 0.1
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "microbial_metabolite",
+    "taxa": [
+     "Gordonibacter",
+     "Ellagibacter"
+    ],
+    "precursor": "ellagitannin"
+   },
+   "targets": [
+    {
+     "node": "MITOPHAGY",
+     "sign": 1,
+     "confidence": 0.4
+    },
+    {
+     "node": "MUSCLE_PROTEIN_SYNTHESIS",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "092-5-ala-5-aminolevulinic-acid": {
+   "pk": "small_polar",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "ETC_COMPLEX_I",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "093-arginine": {
+   "pk": "amino_acid",
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "MUSCLE_PROTEIN_SYNTHESIS",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "094-bilberry-blueberry-aronia": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "microbially_activated",
+    "taxa": [
+     "Bifidobacterium",
+     "Blautia"
+    ],
+    "precursor": "anthocyanin"
+   },
+   "targets": [
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "095-chlorella": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "IGA_MUCOSAL",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "096-colostrum": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "IGA_MUCOSAL",
+     "sign": 1,
+     "confidence": 0.4
+    },
+    {
+     "node": "TIGHT_JUNCTION",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "097-ginkgo": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "098-glutathione": {
+   "pk": {
+    "class": "small_polar",
+    "half_life_h": 0.2,
+    "bioavailability": 0.02
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "GSH_POOL",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "099-goji-polygonatum-cistanche-dendrobium": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "100-green-tea-pepper-curcumin-lipoic-acid-nac-blend": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [
+    "057-curcumin-alone",
+    "149-alpha-lipoic-acid-human-capsules",
+    "022-n-acetylcysteine",
+    "154-green-tea-extract-egcg-capsules"
+   ],
+   "microbial": {
+    "role": "absorption_modifier",
+    "modifies": "UGT_GLUCURONIDATION",
+    "factor": 2.0
+   },
+   "targets": [
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "UGT_GLUCURONIDATION",
+     "sign": -1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "101-gynostemma-schisandra-epimedium-and-similar-tonics": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "AMPK",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "102-horse-or-pig-placenta": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": []
+  },
+  "103-medicinal-mushrooms-reishi-cordyceps-turkey-tail-p": {
+   "pk": "gut_local",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "prebiotic",
+    "feeds": [
+     "Bifidobacterium",
+     "Faecalibacterium"
+    ],
+    "produces": [
+     "SCFA_BUTYRATE"
+    ]
+   },
+   "targets": [
+    {
+     "node": "IGA_MUCOSAL",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "SCFA_BUTYRATE",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "104-msm": {
+   "pk": "small_polar",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "JOINT_PAIN",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "CYSTEINE_POOL",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "105-multivitamin": {
+   "pk": "small_polar",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "106-mushroom-beta-glucan-colostrum": {
+   "pk": "gut_local",
+   "doses_per_day": 1,
+   "components": [
+    "103-medicinal-mushrooms-reishi-cordyceps-turkey-tail-p",
+    "096-colostrum"
+   ],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "IGA_MUCOSAL",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "107-nicotinamide-riboside-nr": {
+   "pk": {
+    "class": "small_polar",
+    "half_life_h": 2.5,
+    "bioavailability": 0.3
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "NAD_POOL",
+     "sign": 1,
+     "confidence": 0.5
+    }
+   ]
+  },
+  "108-perilla-oil": {
+   "pk": "fatty_acid",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "MEMBRANE_PUFA",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "109-propolis": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "antimicrobial",
+    "suppresses": [
+     "Escherichia"
+    ]
+   },
+   "targets": [
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "110-pterostilbene": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "SIRT1",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "111-resveratrol": {
+   "pk": {
+    "class": "polyphenol",
+    "half_life_h": 2.0,
+    "bioavailability": 0.01
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": {
+    "role": "microbially_activated",
+    "taxa": [
+     "Slackia",
+     "Eggerthella"
+    ],
+    "precursor": "resveratrol",
+    "metabolite": "dihydroresveratrol"
+   },
+   "targets": [
+    {
+     "node": "SIRT1",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "AMPK",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "SULT",
+     "sign": -1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "112-rhodiola": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "AMPK",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "113-royal-jelly": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": []
+  },
+  "114-sesamin": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "115-theanine": {
+   "pk": {
+    "class": "amino_acid",
+    "half_life_h": 1.2,
+    "bioavailability": 0.6
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "GABA_A",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "119-direct-nad-products": {
+   "pk": "small_polar",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "NAD_POOL",
+     "sign": 1,
+     "confidence": 0.15
+    }
+   ]
+  },
+  "121-ferulic-acid": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "NRF2",
+     "sign": 1,
+     "confidence": 0.25
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.25
+    }
+   ]
+  },
+  "122-gaba": {
+   "pk": "amino_acid",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "GABA_A",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "127-red-earthworm-powder-lumbrokinase": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": []
+  },
+  "129-shilajit": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "ETC_ELECTRON_CARRIER",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "134-acetyl-l-carnitine-alone": {
+   "pk": {
+    "class": "amino_acid",
+    "half_life_h": 4.0,
+    "bioavailability": 0.1
+   },
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "CPT1_FAO",
+     "sign": 1,
+     "confidence": 0.5
+    },
+    {
+     "node": "CHOLINERGIC",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "BRAIN_ENERGY",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "135-flaxseed-plant-omega-3-ala": {
+   "pk": "fatty_acid",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "MEMBRANE_PUFA",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "136-fortetropin-egg-yolk": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "MYOSTATIN",
+     "sign": -1,
+     "confidence": 0.4
+    },
+    {
+     "node": "MUSCLE_MASS",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "137-glucosamine-chondroitin": {
+   "pk": "small_polar",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "CARTILAGE_COLLAGEN_II",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "139-tryptophan": {
+   "pk": "amino_acid",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "SEROTONIN",
+     "sign": 1,
+     "confidence": 0.5
+    }
+   ]
+  },
+  "140-loy-002-loyal": {
+   "pk": "drug",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "IGF1",
+     "sign": -1,
+     "confidence": 0.4
+    },
+    {
+     "node": "INSULIN_SIGNALING",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "LIFESPAN",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "141-metformin-acarbose-sglt2-inhibitors": {
+   "pk": {
+    "class": "drug",
+    "half_life_h": 2.5,
+    "bioavailability": 0.5
+   },
+   "doses_per_day": 2,
+   "components": [],
+   "microbial": {
+    "role": "microbiome_shaper",
+    "taxa": [
+     "Akkermansia",
+     "Escherichia"
+    ]
+   },
+   "targets": [
+    {
+     "node": "AMPK",
+     "sign": 1,
+     "confidence": 0.6
+    },
+    {
+     "node": "INSULIN_SIGNALING",
+     "sign": -1,
+     "confidence": 0.5
+    },
+    {
+     "node": "ETC_COMPLEX_I",
+     "sign": -1,
+     "confidence": 0.5
+    },
+    {
+     "node": "ADIPOSITY",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "142-rapamycin": {
+   "pk": {
+    "class": "drug",
+    "half_life_h": 48.0,
+    "bioavailability": 0.15
+   },
+   "doses_per_day": 0.14,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "MTORC1",
+     "sign": -1,
+     "confidence": 0.9
+    },
+    {
+     "node": "AUTOPHAGY",
+     "sign": 1,
+     "confidence": 0.7
+    },
+    {
+     "node": "MUSCLE_PROTEIN_SYNTHESIS",
+     "sign": -1,
+     "confidence": 0.4
+    }
+   ]
+  },
+  "143-methylene-blue": {
+   "pk": {
+    "class": "drug",
+    "half_life_h": 14.0,
+    "bioavailability": 0.7
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "ETC_ELECTRON_CARRIER",
+     "sign": 1,
+     "confidence": 0.4
+    },
+    {
+     "node": "BRAIN_ENERGY",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "144-dhea": {
+   "pk": "drug",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "IGF1",
+     "sign": 1,
+     "confidence": 0.2
+    }
+   ]
+  },
+  "146-injectable-peptides-epitalon-bpc-157-thymosin-and": {
+   "pk": "peptide",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": []
+  },
+  "148-5-htp-griffonia": {
+   "pk": "small_polar",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "SEROTONIN",
+     "sign": 1,
+     "confidence": 0.5
+    }
+   ]
+  },
+  "149-alpha-lipoic-acid-human-capsules": {
+   "pk": {
+    "class": "small_polar",
+    "half_life_h": 0.5,
+    "bioavailability": 0.3
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "ETC_COMPLEX_I",
+     "sign": 1,
+     "confidence": 0.4
+    },
+    {
+     "node": "AMPK",
+     "sign": 1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "154-green-tea-extract-egcg-capsules": {
+   "pk": {
+    "class": "polyphenol",
+    "half_life_h": 3.0,
+    "bioavailability": 0.02
+   },
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.3
+    },
+    {
+     "node": "NRF2",
+     "sign": 1,
+     "confidence": 0.3
+    },
+    {
+     "node": "LIVER_OXIDATIVE_STRESS",
+     "sign": 1,
+     "confidence": 0.5
+    },
+    {
+     "node": "UGT_GLUCURONIDATION",
+     "sign": -1,
+     "confidence": 0.3
+    }
+   ]
+  },
+  "155-high-dose-vitamin-d-human-5-000-50-000-iu-pills": {
+   "pk": "lipophilic_vitamin",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "KIDNEY_PHOSPHATE_LOAD",
+     "sign": 1,
+     "confidence": 0.7
+    }
+   ]
+  },
+  "158-raw-garlic-onion-chive-leek": {
+   "pk": "polyphenol",
+   "doses_per_day": 1,
+   "components": [],
+   "microbial": null,
+   "targets": [
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": 1,
+     "confidence": 0.6
+    }
+   ]
+  }
+ }
+}

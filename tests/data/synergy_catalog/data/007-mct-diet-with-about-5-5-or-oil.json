@@ -1,0 +1,10 @@
+{
+ "id": "007-mct-diet-with-about-5-5-or-oil",
+ "name": "MCT (diet with about 5.5%, or oil)",
+ "suggested_grade": "B",
+ "suggested_call": "2 Use if the problem is present",
+ "mechanism": {
+  "text": "The liver turns C8 and C10 fats into ketones, which the brain can burn when it uses glucose poorly. Brain scans in people with Alzheimer's show that this happens (S84). In old dogs, MCT improved brain mitochondria and raised brain omega-3 fats (S3, S4). Ketone rises in dogs are very small and did not track seizure benefit (S10, S18), so direct effects of the fatty acids are likely too. In a dog heart failure model, C8 helped without raising ketones (S27)."
+ },
+ "summary": "In one maker-funded trial, 24 old beagles were fed 5.5% MCT or control food for 8 months, and the MCT dogs did better on several objective learning tests (S1). The only trial in pet dogs with cognitive decline used MCT plus other nutrients, relied on owner scores and did not show a significant benefit over control food (S2). MCT gave small seizure reductions in two blinded epilepsy trials (S10, S14), but a year-long trial of an MCT-containing heart diet was null (S26). Human results are mixed, with a null trial in 413 people with Alzheimer's (S79), and MCT oil did not extend life in mice (S89). The main doubt is that the core aging result rests on 12 treated lab dogs and has not been repeated independently."
+}

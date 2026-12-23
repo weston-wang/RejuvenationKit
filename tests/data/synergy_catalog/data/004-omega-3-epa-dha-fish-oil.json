@@ -1,0 +1,10 @@
+{
+ "id": "004-omega-3-epa-dha-fish-oil",
+ "name": "Omega-3 EPA + DHA (fish oil)",
+ "suggested_grade": "B",
+ "suggested_call": "2 Use if the problem is present",
+ "mechanism": {
+  "text": "EPA and DHA enter cell membranes and replace some arachidonic acid. White cells then make less prostaglandin E2 and more of the weaker leukotriene B5, as shown in dogs (S78, S79). They are also turned into resolvins, which help end inflammation (S198). In dog cartilage, fish oil lowered matrix loss and tissue-breaking enzymes (S194). Oral DHA reaches dog brain (S31). The simple story does not always hold: skin improved in atopic dogs without a matching change in skin eicosanoids (S86)."
+ },
+ "summary": "Fish oil is one of the most studied supplements in dogs, but no trial has tested whether it makes healthy dogs live longer. Some controlled arthritis trials improved weight bearing or pain. Many were small, used whole diets or were tied to a food maker, and a 77-dog trial against corn oil found no difference on its main outcomes. There is useful but mixed support for itchy skin, some heart disease and surgical kidney disease models. The brain evidence is mostly from blends, and the two largest pet-dog trials were null. High doses have warning signs in dogs: lower vitamin E, a weaker skin immune response, slower early healing and stronger platelet block with aspirin."
+}

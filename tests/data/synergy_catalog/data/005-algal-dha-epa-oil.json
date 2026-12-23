@@ -1,0 +1,10 @@
+{
+ "id": "005-algal-dha-epa-oil",
+ "name": "Algal DHA/EPA oil",
+ "suggested_grade": "B",
+ "suggested_call": "2 Use if the problem is present",
+ "mechanism": {
+  "text": "DHA enters brain, heart and red cell membranes. In dogs, algal-derived DHA raised plasma DHA and, over months, brain DHA. Marine omega-3 lowered PGE2, IL-1 and IL-6 after an inflammatory challenge, and DHA slowed the breakdown of dog cartilage in the laboratory. In mice bred to develop Alzheimer changes, DHA lowered amyloid and tau, but adding the omega-6 fatty acid DPAn-6 weakened the effect. EPA drives part of the joint effect, so a DHA-only oil may not fully match fish oil; this last point is an inference."
+ },
+ "summary": "Algal oil supplies the same DHA, and sometimes EPA, as fish oil, and direct dog studies show that it raises blood and brain levels and is well tolerated. Only one trial found tested an algal source on aging in dogs. In aged beagles, whole Schizochytrium improved some early learning tasks after 25 weeks but not long-term recall, and the maker ran it. The stronger dog evidence is for arthritis, but it comes from marine omega-3 products, mostly EPA-rich fish oil, and one algal DHA arthritis trial has no published result that we could find. No study shows longer life in dogs, and two marine oils pooled together shortened life by 6.6% in one mouse study."
+}

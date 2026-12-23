@@ -1,0 +1,10 @@
+{
+ "id": "073-glynac",
+ "name": "GlyNAC",
+ "suggested_grade": "C",
+ "suggested_call": "5 Wait for data",
+ "mechanism": {
+  "text": "Glutathione is built from glutamate, cysteine and glycine. NAC supplies cysteine and the blend adds glycine. The idea is that aging lowers glutathione and feeding the two building blocks restores it (S6, S9). Healthy old pet dogs did not show that fall (S1), while senior cats did (S13)."
+ },
+ "summary": "No dog study of GlyNAC was found. One dog study found no age-related fall in glutathione or cysteine in healthy pets (S1), which weakens the reason to use it. In older people one small lab reports broad benefits (S6, S7), but a larger 2-week industry trial did not raise glutathione (S8). A small mouse study reports 24% longer life (S9). The main doubt is whether healthy old dogs have any deficiency to fix."
+}

@@ -1,0 +1,10 @@
+{
+ "id": "018-uc-ii-boswellia",
+ "name": "UC-II + Boswellia",
+ "suggested_grade": "B",
+ "suggested_call": "2 Use if the problem is present",
+ "mechanism": {
+  "text": "UC-II is thought to act in the gut by oral tolerance, raising regulatory T cells that calm the immune attack on joint cartilage (mouse and cell data, S23). Boswellic acids are thought to lower leukotriene and cytokine inflammation; no primary source for that was opened here. Boswellic acids are poorly absorbed (S24)."
+ },
+ "summary": "One dog trial tested this pair (S1): 13 dogs analysed, placebo crossover. Owner mobility scores favoured the chew at 4 weeks but not significantly at 8, and gait and activity measures showed no difference. The chew also held omega-3 and vitamin E. UC-II alone has several small dog trials, one with force plate gains (S11). No dog aging or lifespan data. Main doubts: small, maker-linked studies and owner scoring."
+}
