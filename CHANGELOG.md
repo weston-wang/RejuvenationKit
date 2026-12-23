@@ -44,6 +44,16 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **Made the batch requirement enforceable: assert_axis_excludes_scored_batches.** The 1.42-fold
+  batch component measured in the previous entry was documentation only, and it is the component
+  most likely to pass a careful review, because splitting by subject feels sufficient. It now ships
+  as an assertion alongside the existing sample-level one.
+  It takes sample-identifier-to-batch mappings for the axis-fitting and scored sides and refuses any
+  batch appearing on both, naming the batch and how many scored samples it affects. The two checks
+  are independent: samples can be wholly disjoint while every plate is shared, which is exactly the
+  case that gets past review and still carries the inflation. Works with whichever grouping the
+  assay shares, whether sentrix or chip id, plate, sequencing run or processing day. Six tests,
+  including one asserting that disjoint samples on a shared plate are still refused.
 - **Measured the leakage inflation where sample size is not a limit, and found a second, larger
   mechanism: holding out subjects is not enough, whole batches must be held out.** Both animal
   cohorts are small and the second has only four young animals, so the core claim was tested on 656

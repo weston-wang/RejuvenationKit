@@ -931,3 +931,45 @@ def assert_axis_excludes_scored_samples(
             f"biological reason. Score held-out samples, or rebuild the axis leaving each "
             f"scored sample out."
         )
+
+
+def assert_axis_excludes_scored_batches(
+    axis_batches: Mapping[str, str],
+    scored_batches: Mapping[str, str],
+    *,
+    name: str = "age axis",
+) -> None:
+    """Refuse to score a sample on an axis fitted using its own plate, chip or run.
+
+    Holding out *subjects* is the obvious fix for a circular axis, and it is not enough. An axis
+    fitted on subjects drawn from the same plates it is then scored on still borrows that plate's
+    structure, and the borrowed part inflates the separation exactly as sample-level leakage does.
+
+    Measured on 656 human whole-blood samples aged 19 to 101, same probes, same ridge, varying only
+    what was held out: scoring the subjects that defined the axis gave an age separation of
+    d' = 16.33. Holding out by SUBJECT over 200 splits gave 3.70. Holding out by PLATE gave 2.60.
+    So subject-level cross-validation, which feels sufficient, still left a further 1.42-fold, and
+    the total overstatement against a properly batch-held-out estimate was 6.27-fold.
+
+    What is inflated is the effect size, not whether a clock tracks age: held-out AUC stayed at
+    0.991 in that cohort. But d' is what every power calculation and every per-subject
+    detectability claim rests on, so a design powered from an in-sample axis is optimistic by
+    roughly that factor. In two mouse cohorts the same comparison gave 2.7-fold each.
+
+    Pass sample identifier to batch for the samples that built the axis, and the same for the
+    samples being scored. Any batch appearing on both sides is refused. Use whichever grouping the
+    assay actually shares: sentrix or chip id, plate, sequencing run, or processing day.
+    """
+    overlap = sorted(set(axis_batches.values()) & set(scored_batches.values()))
+    if overlap:
+        affected = sorted(k for k, v in scored_batches.items() if v in set(overlap))
+        raise ValueError(
+            f"{name}: {len(overlap)} batch(es) both helped define this axis and contain samples "
+            f"being scored on it ({', '.join(overlap[:4])}"
+            f"{', ...' if len(overlap) > 4 else ''}), affecting {len(affected)} scored sample(s). "
+            f"Holding out subjects is not enough: an axis fitted on samples from the same plate "
+            f"borrows that plate's structure, which inflated the age separation a further "
+            f"1.42-fold beyond subject-level leakage in a 656-sample human cohort, for a total "
+            f"overstatement of 6.27-fold. Split by batch, so no plate, chip or run spans the "
+            f"axis-fitting and scored sets."
+        )

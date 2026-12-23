@@ -144,6 +144,31 @@ young-to-aged distance.
     Use `assert_axis_excludes_scored_samples`, or fit on one set of control subjects and score
     another. Every number in the table above is the cost of skipping that step.
 
+## Enforcing it
+
+The batch requirement is the easy one to miss, so it ships as an assertion rather than advice:
+
+```python
+from rejuvenatekit import (
+    assert_axis_excludes_scored_batches,
+    assert_axis_excludes_scored_samples,
+)
+
+# the existing check: no sample may be scored on an axis it helped define
+assert_axis_excludes_scored_samples(axis_samples, scored_samples)
+
+# the new one: no PLATE, CHIP or RUN may span the two sets either
+assert_axis_excludes_scored_batches(
+    {"ctrl_01": "plate1", "ctrl_02": "plate1"},  # sample -> batch, axis side
+    {"treat_01": "plate3", "treat_02": "plate4"},  # sample -> batch, scored side
+)
+```
+
+Pass whichever grouping the assay actually shares — sentrix or chip id, plate, sequencing run,
+processing day. A batch on both sides raises, naming the batch and how many scored samples it
+affects. The two checks are independent: the samples can be fully disjoint while every plate is
+shared, which is the case that passes a careful review and still carries the 1.42×.
+
 ## Limits
 
 One cohort, 22 young, 14 aged control and 13 treated animals, 11 tissues, on a 23,000-probe subset.
