@@ -1,0 +1,1256 @@
+{
+ "schema_version": 1,
+ "description": "Signed, coarse mechanism graph for canine anti-aging interventions. Confidence is a prior that the edge exists in dog tissue, not an effect size.",
+ "hallmarks": [
+  "adme",
+  "altered_intercellular_communication",
+  "cellular_senescence",
+  "clinical",
+  "deregulated_nutrient_sensing",
+  "disabled_macroautophagy",
+  "dysbiosis",
+  "epigenetic_alteration",
+  "genomic_instability",
+  "loss_of_proteostasis",
+  "mitochondrial_dysfunction",
+  "stem_cell_exhaustion",
+  "telomere_attrition"
+ ],
+ "nodes": [
+  {
+   "id": "ABCB1_PGP",
+   "layer": "adme",
+   "hallmark": "adme",
+   "response_tau_days": 1.0
+  },
+  {
+   "id": "ADAMTS5",
+   "layer": "enzyme",
+   "hallmark": "altered_intercellular_communication",
+   "response_tau_days": 7.0
+  },
+  {
+   "id": "ADIPOSITY",
+   "layer": "outcome",
+   "hallmark": "deregulated_nutrient_sensing",
+   "response_tau_days": 90.0
+  },
+  {
+   "id": "ALOX5_LOX",
+   "layer": "enzyme",
+   "hallmark": "altered_intercellular_communication",
+   "response_tau_days": 0.5
+  },
+  {
+   "id": "AMPK",
+   "layer": "signaling",
+   "hallmark": "deregulated_nutrient_sensing",
+   "response_tau_days": 0.5
+  },
+  {
+   "id": "AMYLOID_BURDEN",
+   "layer": "process",
+   "hallmark": "loss_of_proteostasis",
+   "response_tau_days": 120.0
+  },
+  {
+   "id": "AUTOPHAGY",
+   "layer": "process",
+   "hallmark": "disabled_macroautophagy",
+   "response_tau_days": 1.0
+  },
+  {
+   "id": "BCL2_BCLXL",
+   "layer": "protein",
+   "hallmark": "cellular_senescence",
+   "response_tau_days": 1.0
+  },
+  {
+   "id": "BDNF",
+   "layer": "protein",
+   "hallmark": "clinical",
+   "response_tau_days": 7.0
+  },
+  {
+   "id": "BRAIN_ENERGY",
+   "layer": "process",
+   "hallmark": "clinical",
+   "response_tau_days": 7.0
+  },
+  {
+   "id": "CARTILAGE_COLLAGEN_II",
+   "layer": "structure",
+   "hallmark": "stem_cell_exhaustion",
+   "response_tau_days": 90.0
+  },
+  {
+   "id": "CATALASE",
+   "layer": "enzyme",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 3.0
+  },
+  {
+   "id": "CDKN2A_P16",
+   "layer": "transcription",
+   "hallmark": "cellular_senescence",
+   "response_tau_days": 30.0
+  },
+  {
+   "id": "CHOLINERGIC",
+   "layer": "signaling",
+   "hallmark": "clinical",
+   "response_tau_days": 1.0
+  },
+  {
+   "id": "CIRCADIAN_BMAL1",
+   "layer": "transcription",
+   "hallmark": "epigenetic_alteration",
+   "response_tau_days": 1.0
+  },
+  {
+   "id": "COGNITION",
+   "layer": "outcome",
+   "hallmark": "clinical",
+   "response_tau_days": 30.0
+  },
+  {
+   "id": "CPT1_FAO",
+   "layer": "enzyme",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 7.0
+  },
+  {
+   "id": "CREATINE_PHOSPHATE",
+   "layer": "metabolite",
+   "hallmark": "clinical",
+   "response_tau_days": 14.0
+  },
+  {
+   "id": "CYP3A_CANINE",
+   "layer": "adme",
+   "hallmark": "adme",
+   "response_tau_days": 1.0
+  },
+  {
+   "id": "CYSTEINE_POOL",
+   "layer": "metabolite",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 0.5
+  },
+  {
+   "id": "EIF5A_HYPUSINATION",
+   "layer": "process",
+   "hallmark": "loss_of_proteostasis",
+   "response_tau_days": 5.0
+  },
+  {
+   "id": "ETC_COMPLEX_I",
+   "layer": "complex",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 14.0
+  },
+  {
+   "id": "ETC_ELECTRON_CARRIER",
+   "layer": "complex",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 10.0
+  },
+  {
+   "id": "FOXO3",
+   "layer": "transcription",
+   "hallmark": "deregulated_nutrient_sensing",
+   "response_tau_days": 2.0
+  },
+  {
+   "id": "GABA_A",
+   "layer": "receptor",
+   "hallmark": "clinical",
+   "response_tau_days": 0.1
+  },
+  {
+   "id": "GI_LIPID_ABSORPTION",
+   "layer": "adme",
+   "hallmark": "adme",
+   "response_tau_days": 0.3
+  },
+  {
+   "id": "GLP1",
+   "layer": "endocrine",
+   "hallmark": "deregulated_nutrient_sensing",
+   "response_tau_days": 0.3
+  },
+  {
+   "id": "GLYCINE_POOL",
+   "layer": "metabolite",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 0.5
+  },
+  {
+   "id": "GSH_POOL",
+   "layer": "metabolite",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 1.5
+  },
+  {
+   "id": "IGA_MUCOSAL",
+   "layer": "immune",
+   "hallmark": "dysbiosis",
+   "response_tau_days": 14.0
+  },
+  {
+   "id": "IGF1",
+   "layer": "endocrine",
+   "hallmark": "deregulated_nutrient_sensing",
+   "response_tau_days": 14.0
+  },
+  {
+   "id": "IL1B",
+   "layer": "cytokine",
+   "hallmark": "altered_intercellular_communication",
+   "response_tau_days": 1.0
+  },
+  {
+   "id": "IL6",
+   "layer": "cytokine",
+   "hallmark": "altered_intercellular_communication",
+   "response_tau_days": 1.0
+  },
+  {
+   "id": "INSULIN_SIGNALING",
+   "layer": "signaling",
+   "hallmark": "deregulated_nutrient_sensing",
+   "response_tau_days": 3.0
+  },
+  {
+   "id": "JOINT_PAIN",
+   "layer": "outcome",
+   "hallmark": "clinical",
+   "response_tau_days": 10.0
+  },
+  {
+   "id": "KEAP1",
+   "layer": "signaling",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 0.5
+  },
+  {
+   "id": "KETONE_BHB",
+   "layer": "metabolite",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 0.3
+  },
+  {
+   "id": "KIDNEY_PHOSPHATE_LOAD",
+   "layer": "process",
+   "hallmark": "clinical",
+   "response_tau_days": 30.0
+  },
+  {
+   "id": "LIFESPAN",
+   "layer": "outcome",
+   "hallmark": "clinical",
+   "response_tau_days": 365.0
+  },
+  {
+   "id": "LIVER_OXIDATIVE_STRESS",
+   "layer": "process",
+   "hallmark": "clinical",
+   "response_tau_days": 14.0
+  },
+  {
+   "id": "LPS_TRANSLOCATION",
+   "layer": "process",
+   "hallmark": "dysbiosis",
+   "response_tau_days": 3.0
+  },
+  {
+   "id": "MEMBRANE_PUFA",
+   "layer": "structure",
+   "hallmark": "altered_intercellular_communication",
+   "response_tau_days": 30.0
+  },
+  {
+   "id": "MITOBIOGENESIS",
+   "layer": "process",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 21.0
+  },
+  {
+   "id": "MITOPHAGY",
+   "layer": "process",
+   "hallmark": "disabled_macroautophagy",
+   "response_tau_days": 3.0
+  },
+  {
+   "id": "MMP13",
+   "layer": "enzyme",
+   "hallmark": "altered_intercellular_communication",
+   "response_tau_days": 7.0
+  },
+  {
+   "id": "MTNR1A",
+   "layer": "receptor",
+   "hallmark": "clinical",
+   "response_tau_days": 0.2
+  },
+  {
+   "id": "MTORC1",
+   "layer": "signaling",
+   "hallmark": "deregulated_nutrient_sensing",
+   "response_tau_days": 1.0
+  },
+  {
+   "id": "MUCUS_LAYER",
+   "layer": "structure",
+   "hallmark": "dysbiosis",
+   "response_tau_days": 7.0
+  },
+  {
+   "id": "MUSCLE_MASS",
+   "layer": "outcome",
+   "hallmark": "clinical",
+   "response_tau_days": 60.0
+  },
+  {
+   "id": "MUSCLE_PROTEIN_SYNTHESIS",
+   "layer": "process",
+   "hallmark": "stem_cell_exhaustion",
+   "response_tau_days": 7.0
+  },
+  {
+   "id": "MYOSTATIN",
+   "layer": "protein",
+   "hallmark": "stem_cell_exhaustion",
+   "response_tau_days": 14.0
+  },
+  {
+   "id": "NAD_POOL",
+   "layer": "metabolite",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 2.0
+  },
+  {
+   "id": "NAMPT",
+   "layer": "enzyme",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 3.0
+  },
+  {
+   "id": "NFKB",
+   "layer": "transcription",
+   "hallmark": "altered_intercellular_communication",
+   "response_tau_days": 0.5
+  },
+  {
+   "id": "NRF2",
+   "layer": "transcription",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 1.0
+  },
+  {
+   "id": "OXIDATIVE_DAMAGE",
+   "layer": "process",
+   "hallmark": "genomic_instability",
+   "response_tau_days": 30.0
+  },
+  {
+   "id": "PGC1A",
+   "layer": "transcription",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 7.0
+  },
+  {
+   "id": "PROTEIN_AGGREGATES",
+   "layer": "process",
+   "hallmark": "loss_of_proteostasis",
+   "response_tau_days": 60.0
+  },
+  {
+   "id": "PS_MEMBRANE",
+   "layer": "structure",
+   "hallmark": "clinical",
+   "response_tau_days": 21.0
+  },
+  {
+   "id": "PTGS2_COX2",
+   "layer": "enzyme",
+   "hallmark": "altered_intercellular_communication",
+   "response_tau_days": 0.5
+  },
+  {
+   "id": "RESOLVINS",
+   "layer": "metabolite",
+   "hallmark": "altered_intercellular_communication",
+   "response_tau_days": 14.0
+  },
+  {
+   "id": "ROS_MITO",
+   "layer": "metabolite",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 0.2
+  },
+  {
+   "id": "SASP",
+   "layer": "process",
+   "hallmark": "altered_intercellular_communication",
+   "response_tau_days": 14.0
+  },
+  {
+   "id": "SCFA_BUTYRATE",
+   "layer": "metabolite",
+   "hallmark": "dysbiosis",
+   "response_tau_days": 1.0
+  },
+  {
+   "id": "SENESCENT_BURDEN",
+   "layer": "process",
+   "hallmark": "cellular_senescence",
+   "response_tau_days": 45.0
+  },
+  {
+   "id": "SEROTONIN",
+   "layer": "metabolite",
+   "hallmark": "clinical",
+   "response_tau_days": 0.5
+  },
+  {
+   "id": "SIRT1",
+   "layer": "enzyme",
+   "hallmark": "epigenetic_alteration",
+   "response_tau_days": 2.0
+  },
+  {
+   "id": "SIRT3",
+   "layer": "enzyme",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 3.0
+  },
+  {
+   "id": "SOD",
+   "layer": "enzyme",
+   "hallmark": "mitochondrial_dysfunction",
+   "response_tau_days": 3.0
+  },
+  {
+   "id": "SULT",
+   "layer": "adme",
+   "hallmark": "adme",
+   "response_tau_days": 1.0
+  },
+  {
+   "id": "TELOMERE",
+   "layer": "structure",
+   "hallmark": "telomere_attrition",
+   "response_tau_days": 180.0
+  },
+  {
+   "id": "TIGHT_JUNCTION",
+   "layer": "structure",
+   "hallmark": "dysbiosis",
+   "response_tau_days": 7.0
+  },
+  {
+   "id": "TLR4",
+   "layer": "receptor",
+   "hallmark": "dysbiosis",
+   "response_tau_days": 0.5
+  },
+  {
+   "id": "TNF",
+   "layer": "cytokine",
+   "hallmark": "altered_intercellular_communication",
+   "response_tau_days": 1.0
+  },
+  {
+   "id": "TREG_ORAL_TOLERANCE",
+   "layer": "immune",
+   "hallmark": "altered_intercellular_communication",
+   "response_tau_days": 21.0
+  },
+  {
+   "id": "UGT_GLUCURONIDATION",
+   "layer": "adme",
+   "hallmark": "adme",
+   "response_tau_days": 1.0
+  }
+ ],
+ "edges": [
+  {
+   "source": "AMPK",
+   "target": "MTORC1",
+   "sign": -1,
+   "confidence": 0.9,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "AMPK",
+   "target": "AUTOPHAGY",
+   "sign": 1,
+   "confidence": 0.9,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "AMPK",
+   "target": "PGC1A",
+   "sign": 1,
+   "confidence": 0.8,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "AMPK",
+   "target": "CPT1_FAO",
+   "sign": 1,
+   "confidence": 0.75,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "MTORC1",
+   "target": "AUTOPHAGY",
+   "sign": -1,
+   "confidence": 0.95,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "MTORC1",
+   "target": "MUSCLE_PROTEIN_SYNTHESIS",
+   "sign": 1,
+   "confidence": 0.9,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "MTORC1",
+   "target": "SENESCENT_BURDEN",
+   "sign": 1,
+   "confidence": 0.55,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "INSULIN_SIGNALING",
+   "target": "MTORC1",
+   "sign": 1,
+   "confidence": 0.85,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "IGF1",
+   "target": "MTORC1",
+   "sign": 1,
+   "confidence": 0.8,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "IGF1",
+   "target": "FOXO3",
+   "sign": -1,
+   "confidence": 0.75,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "GLP1",
+   "target": "ADIPOSITY",
+   "sign": -1,
+   "confidence": 0.6,
+   "evidence_tier": "human"
+  },
+  {
+   "source": "FOXO3",
+   "target": "SOD",
+   "sign": 1,
+   "confidence": 0.6,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "FOXO3",
+   "target": "AUTOPHAGY",
+   "sign": 1,
+   "confidence": 0.65,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "NAMPT",
+   "target": "NAD_POOL",
+   "sign": 1,
+   "confidence": 0.9,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "NAD_POOL",
+   "target": "SIRT1",
+   "sign": 1,
+   "confidence": 0.8,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "NAD_POOL",
+   "target": "SIRT3",
+   "sign": 1,
+   "confidence": 0.75,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "CIRCADIAN_BMAL1",
+   "target": "NAMPT",
+   "sign": 1,
+   "confidence": 0.6,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "SIRT1",
+   "target": "PGC1A",
+   "sign": 1,
+   "confidence": 0.75,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "SIRT1",
+   "target": "NFKB",
+   "sign": -1,
+   "confidence": 0.65,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "SIRT1",
+   "target": "FOXO3",
+   "sign": 1,
+   "confidence": 0.65,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "SIRT1",
+   "target": "AUTOPHAGY",
+   "sign": 1,
+   "confidence": 0.6,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "SIRT3",
+   "target": "ROS_MITO",
+   "sign": -1,
+   "confidence": 0.65,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "PGC1A",
+   "target": "MITOBIOGENESIS",
+   "sign": 1,
+   "confidence": 0.85,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "MITOBIOGENESIS",
+   "target": "ETC_COMPLEX_I",
+   "sign": 1,
+   "confidence": 0.7,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "ETC_ELECTRON_CARRIER",
+   "target": "ETC_COMPLEX_I",
+   "sign": 1,
+   "confidence": 0.6,
+   "evidence_tier": "biochem"
+  },
+  {
+   "source": "ETC_COMPLEX_I",
+   "target": "ROS_MITO",
+   "sign": 1,
+   "confidence": 0.55,
+   "evidence_tier": "biochem"
+  },
+  {
+   "source": "ETC_ELECTRON_CARRIER",
+   "target": "ROS_MITO",
+   "sign": -1,
+   "confidence": 0.5,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "ROS_MITO",
+   "target": "NRF2",
+   "sign": 1,
+   "confidence": 0.6,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "ROS_MITO",
+   "target": "OXIDATIVE_DAMAGE",
+   "sign": 1,
+   "confidence": 0.8,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "KEAP1",
+   "target": "NRF2",
+   "sign": -1,
+   "confidence": 0.9,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "NRF2",
+   "target": "GSH_POOL",
+   "sign": 1,
+   "confidence": 0.8,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "NRF2",
+   "target": "SOD",
+   "sign": 1,
+   "confidence": 0.65,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "NRF2",
+   "target": "CATALASE",
+   "sign": 1,
+   "confidence": 0.65,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "CYSTEINE_POOL",
+   "target": "GSH_POOL",
+   "sign": 1,
+   "confidence": 0.85,
+   "evidence_tier": "biochem"
+  },
+  {
+   "source": "GLYCINE_POOL",
+   "target": "GSH_POOL",
+   "sign": 1,
+   "confidence": 0.8,
+   "evidence_tier": "biochem"
+  },
+  {
+   "source": "GSH_POOL",
+   "target": "ROS_MITO",
+   "sign": -1,
+   "confidence": 0.7,
+   "evidence_tier": "biochem"
+  },
+  {
+   "source": "GSH_POOL",
+   "target": "OXIDATIVE_DAMAGE",
+   "sign": -1,
+   "confidence": 0.75,
+   "evidence_tier": "biochem"
+  },
+  {
+   "source": "GSH_POOL",
+   "target": "LIVER_OXIDATIVE_STRESS",
+   "sign": -1,
+   "confidence": 0.7,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "SOD",
+   "target": "ROS_MITO",
+   "sign": -1,
+   "confidence": 0.7,
+   "evidence_tier": "biochem"
+  },
+  {
+   "source": "CATALASE",
+   "target": "ROS_MITO",
+   "sign": -1,
+   "confidence": 0.6,
+   "evidence_tier": "biochem"
+  },
+  {
+   "source": "OXIDATIVE_DAMAGE",
+   "target": "SENESCENT_BURDEN",
+   "sign": 1,
+   "confidence": 0.55,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "OXIDATIVE_DAMAGE",
+   "target": "AMYLOID_BURDEN",
+   "sign": 1,
+   "confidence": 0.55,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "OXIDATIVE_DAMAGE",
+   "target": "PROTEIN_AGGREGATES",
+   "sign": 1,
+   "confidence": 0.6,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "AUTOPHAGY",
+   "target": "PROTEIN_AGGREGATES",
+   "sign": -1,
+   "confidence": 0.7,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "AUTOPHAGY",
+   "target": "MITOPHAGY",
+   "sign": 1,
+   "confidence": 0.7,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "AUTOPHAGY",
+   "target": "SENESCENT_BURDEN",
+   "sign": -1,
+   "confidence": 0.5,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "MITOPHAGY",
+   "target": "ROS_MITO",
+   "sign": -1,
+   "confidence": 0.6,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "EIF5A_HYPUSINATION",
+   "target": "AUTOPHAGY",
+   "sign": 1,
+   "confidence": 0.55,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "PROTEIN_AGGREGATES",
+   "target": "AMYLOID_BURDEN",
+   "sign": 1,
+   "confidence": 0.6,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "BCL2_BCLXL",
+   "target": "SENESCENT_BURDEN",
+   "sign": 1,
+   "confidence": 0.7,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "CDKN2A_P16",
+   "target": "SENESCENT_BURDEN",
+   "sign": 1,
+   "confidence": 0.8,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "SENESCENT_BURDEN",
+   "target": "SASP",
+   "sign": 1,
+   "confidence": 0.85,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "SASP",
+   "target": "NFKB",
+   "sign": 1,
+   "confidence": 0.75,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "NFKB",
+   "target": "SASP",
+   "sign": 1,
+   "confidence": 0.7,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "NFKB",
+   "target": "IL6",
+   "sign": 1,
+   "confidence": 0.85,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "NFKB",
+   "target": "TNF",
+   "sign": 1,
+   "confidence": 0.85,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "NFKB",
+   "target": "IL1B",
+   "sign": 1,
+   "confidence": 0.85,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "NFKB",
+   "target": "PTGS2_COX2",
+   "sign": 1,
+   "confidence": 0.8,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "TLR4",
+   "target": "NFKB",
+   "sign": 1,
+   "confidence": 0.9,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "LPS_TRANSLOCATION",
+   "target": "TLR4",
+   "sign": 1,
+   "confidence": 0.85,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "TIGHT_JUNCTION",
+   "target": "LPS_TRANSLOCATION",
+   "sign": -1,
+   "confidence": 0.75,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "MUCUS_LAYER",
+   "target": "LPS_TRANSLOCATION",
+   "sign": -1,
+   "confidence": 0.6,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "SCFA_BUTYRATE",
+   "target": "TIGHT_JUNCTION",
+   "sign": 1,
+   "confidence": 0.7,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "SCFA_BUTYRATE",
+   "target": "NFKB",
+   "sign": -1,
+   "confidence": 0.55,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "SCFA_BUTYRATE",
+   "target": "TREG_ORAL_TOLERANCE",
+   "sign": 1,
+   "confidence": 0.6,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "IGA_MUCOSAL",
+   "target": "LPS_TRANSLOCATION",
+   "sign": -1,
+   "confidence": 0.5,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "IL1B",
+   "target": "MMP13",
+   "sign": 1,
+   "confidence": 0.8,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "IL1B",
+   "target": "ADAMTS5",
+   "sign": 1,
+   "confidence": 0.7,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "TNF",
+   "target": "MMP13",
+   "sign": 1,
+   "confidence": 0.65,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "MMP13",
+   "target": "CARTILAGE_COLLAGEN_II",
+   "sign": -1,
+   "confidence": 0.8,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "ADAMTS5",
+   "target": "CARTILAGE_COLLAGEN_II",
+   "sign": -1,
+   "confidence": 0.7,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "CARTILAGE_COLLAGEN_II",
+   "target": "JOINT_PAIN",
+   "sign": -1,
+   "confidence": 0.6,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "PTGS2_COX2",
+   "target": "JOINT_PAIN",
+   "sign": 1,
+   "confidence": 0.8,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "ALOX5_LOX",
+   "target": "JOINT_PAIN",
+   "sign": 1,
+   "confidence": 0.6,
+   "evidence_tier": "human"
+  },
+  {
+   "source": "ALOX5_LOX",
+   "target": "NFKB",
+   "sign": 1,
+   "confidence": 0.5,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "TREG_ORAL_TOLERANCE",
+   "target": "IL1B",
+   "sign": -1,
+   "confidence": 0.55,
+   "evidence_tier": "human"
+  },
+  {
+   "source": "TREG_ORAL_TOLERANCE",
+   "target": "JOINT_PAIN",
+   "sign": -1,
+   "confidence": 0.55,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "MEMBRANE_PUFA",
+   "target": "RESOLVINS",
+   "sign": 1,
+   "confidence": 0.7,
+   "evidence_tier": "human"
+  },
+  {
+   "source": "MEMBRANE_PUFA",
+   "target": "PTGS2_COX2",
+   "sign": -1,
+   "confidence": 0.55,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "MEMBRANE_PUFA",
+   "target": "PS_MEMBRANE",
+   "sign": 1,
+   "confidence": 0.55,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "RESOLVINS",
+   "target": "NFKB",
+   "sign": -1,
+   "confidence": 0.6,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "RESOLVINS",
+   "target": "JOINT_PAIN",
+   "sign": -1,
+   "confidence": 0.55,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "PS_MEMBRANE",
+   "target": "CHOLINERGIC",
+   "sign": 1,
+   "confidence": 0.55,
+   "evidence_tier": "human"
+  },
+  {
+   "source": "CHOLINERGIC",
+   "target": "COGNITION",
+   "sign": 1,
+   "confidence": 0.7,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "BDNF",
+   "target": "COGNITION",
+   "sign": 1,
+   "confidence": 0.6,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "AMYLOID_BURDEN",
+   "target": "COGNITION",
+   "sign": -1,
+   "confidence": 0.65,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "BRAIN_ENERGY",
+   "target": "COGNITION",
+   "sign": 1,
+   "confidence": 0.6,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "KETONE_BHB",
+   "target": "BRAIN_ENERGY",
+   "sign": 1,
+   "confidence": 0.75,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "KETONE_BHB",
+   "target": "NFKB",
+   "sign": -1,
+   "confidence": 0.5,
+   "evidence_tier": "in_vitro"
+  },
+  {
+   "source": "CPT1_FAO",
+   "target": "KETONE_BHB",
+   "sign": 1,
+   "confidence": 0.65,
+   "evidence_tier": "biochem"
+  },
+  {
+   "source": "ETC_COMPLEX_I",
+   "target": "BRAIN_ENERGY",
+   "sign": 1,
+   "confidence": 0.55,
+   "evidence_tier": "biochem"
+  },
+  {
+   "source": "MTNR1A",
+   "target": "CIRCADIAN_BMAL1",
+   "sign": 1,
+   "confidence": 0.6,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "CIRCADIAN_BMAL1",
+   "target": "COGNITION",
+   "sign": 1,
+   "confidence": 0.4,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "GABA_A",
+   "target": "COGNITION",
+   "sign": 1,
+   "confidence": 0.3,
+   "evidence_tier": "human"
+  },
+  {
+   "source": "SEROTONIN",
+   "target": "COGNITION",
+   "sign": 1,
+   "confidence": 0.3,
+   "evidence_tier": "human"
+  },
+  {
+   "source": "MYOSTATIN",
+   "target": "MUSCLE_PROTEIN_SYNTHESIS",
+   "sign": -1,
+   "confidence": 0.7,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "MUSCLE_PROTEIN_SYNTHESIS",
+   "target": "MUSCLE_MASS",
+   "sign": 1,
+   "confidence": 0.8,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "CREATINE_PHOSPHATE",
+   "target": "MUSCLE_MASS",
+   "sign": 1,
+   "confidence": 0.4,
+   "evidence_tier": "human"
+  },
+  {
+   "source": "MUSCLE_MASS",
+   "target": "LIFESPAN",
+   "sign": 1,
+   "confidence": 0.4,
+   "evidence_tier": "human"
+  },
+  {
+   "source": "ADIPOSITY",
+   "target": "NFKB",
+   "sign": 1,
+   "confidence": 0.65,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "ADIPOSITY",
+   "target": "IGF1",
+   "sign": 1,
+   "confidence": 0.55,
+   "evidence_tier": "human"
+  },
+  {
+   "source": "ADIPOSITY",
+   "target": "JOINT_PAIN",
+   "sign": 1,
+   "confidence": 0.7,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "ADIPOSITY",
+   "target": "LIFESPAN",
+   "sign": -1,
+   "confidence": 0.8,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "SENESCENT_BURDEN",
+   "target": "LIFESPAN",
+   "sign": -1,
+   "confidence": 0.5,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "OXIDATIVE_DAMAGE",
+   "target": "LIFESPAN",
+   "sign": -1,
+   "confidence": 0.35,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "COGNITION",
+   "target": "LIFESPAN",
+   "sign": 1,
+   "confidence": 0.3,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "AUTOPHAGY",
+   "target": "LIFESPAN",
+   "sign": 1,
+   "confidence": 0.45,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "MTORC1",
+   "target": "LIFESPAN",
+   "sign": -1,
+   "confidence": 0.6,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "KIDNEY_PHOSPHATE_LOAD",
+   "target": "LIFESPAN",
+   "sign": -1,
+   "confidence": 0.6,
+   "evidence_tier": "dog"
+  },
+  {
+   "source": "TELOMERE",
+   "target": "SENESCENT_BURDEN",
+   "sign": -1,
+   "confidence": 0.5,
+   "evidence_tier": "human"
+  },
+  {
+   "source": "LIVER_OXIDATIVE_STRESS",
+   "target": "LIFESPAN",
+   "sign": -1,
+   "confidence": 0.3,
+   "evidence_tier": "dog"
+  }
+ ]
+}

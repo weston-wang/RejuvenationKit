@@ -1,0 +1,222 @@
+# Predicting which supplement combinations depart from additivity
+
+Catalogs of anti-aging supplements grade single agents. Owners do not give single agents.
+A senior dog is typically on a joint supplement, a fish oil, a cognition blend and a
+probiotic at once, and no trial has tested that stack. The question this module answers is
+narrow and mechanistic: **for a pair of agents, does the pair act above, below, or at the
+sum of its parts, and why?**
+
+The answer is a hypothesis, not evidence. Nothing in the model is fitted to combination
+outcomes in dogs, because almost no such outcomes exist. The output is a ranking for
+choosing what to test first, and it feeds
+[`recommend_two_by_two_design`](phase-4-combinations.md) when a pair is worth a factorial
+study.
+
+## Three layers, because one is not enough
+
+A combination can depart from additivity for reasons that live at different levels, and a
+model that only looks at one level cannot see the others.
+
+| Layer | Module | What it can see that the others cannot |
+|---|---|---|
+| Signal | `synergy.pk` | Whether two agents are present at a target at the same time, and whether a once-daily agent with a 30-minute half-life covers a target that responds in hours |
+| Mechanism | `synergy.network` | Whether two agents share a saturating node, or feed two inputs that a node needs at once |
+| Microbial | `synergy.microbiome` | Whether one agent is inactive without a converter taxon, feeds the other's taxon, kills it, or rescues the other's first-pass metabolism |
+
+### Layer 1: a dose schedule is a signal
+
+An oral regimen is a periodic impulse train. One-compartment kinetics with first-order
+absorption is a linear time-invariant system, so steady-state exposure is the train
+convolved with that system. Rather than simulate the convolution and discard a transient,
+the transfer function is evaluated on the dosing harmonics, which is the exact steady
+state:
+
+```
+H(jw) = F ka / ((ka + jw)(ke + jw))        c_n = H(j w_n) / T,  w_n = 2 pi n / T
+```
+
+Each mechanism node is then a one-pole low-pass filter with its own time constant `tau`:
+the lag between a sustained change in exposure and the node reaching its new level. The
+effect signal at a node is the exposure spectrum multiplied by `1 / (1 + j w tau)`.
+
+Two conclusions follow, and both are load-bearing:
+
+* **For slow nodes, dose timing cannot matter.** Membrane phospholipid turnover
+  (`tau` about 30 days) and body composition (`tau` about 90 days) attenuate a 24-hour
+  ripple to under 1%. Splitting a fish-oil dose, or giving it with or away from another
+  supplement, cannot change anything downstream of it. The model therefore refuses to
+  predict timing effects there, and only reports a timing sensitivity for pairs whose
+  shared node is fast.
+* **Short half-lives under-cover fast targets.** Engagement is computed as the
+  time-average of a saturating node response driven by the fluctuating signal, divided by
+  the response to a flat signal of the same mean. Because the response is concave, a spiky
+  exposure engages a fast target less than its average suggests. Once-daily theanine
+  engages a receptor-level target at 0.63 of a flat exposure; melatonin at 0.78. The scan
+  reports every agent whose regimen falls below 0.9 on one of its own targets.
+
+### Layer 2: a saturating, signed mechanism network
+
+76 nodes, 111 signed edges, each with a confidence that the edge holds in dog tissue. Each
+agent drives the nodes it is annotated against; the drive propagates; every node saturates
+through `tanh`. Benefit is scored only at four outcome nodes (lifespan, cognition, joint
+pain, muscle mass) because the simulation has already carried everything upstream into
+them. Scoring intermediate nodes as well would count one mechanism twice.
+
+Two structural features produce departures from additivity with no combination data:
+
+* **Saturation.** Two agents pushing the same node the same way share one saturating
+  response. This is the ordinary reason a stack disappoints, and it is why the model's most
+  negative predictions are pairs like fish oil with algal oil.
+* **Substrate gates.** Five nodes need more than one input at once. Glutathione synthesis
+  needs cysteine and glycine; mitochondrial electron flow needs chain capacity and a
+  carrier; brain energy needs ketones and chain capacity. At a gated node the drive is
+  penalised for imbalance, so raising one input alone does little and raising both does
+  much more than the sum. Liebig's law, in a graph.
+
+Two curation rules keep the graph honest. A target is dropped when another target of the
+same agent has a direct edge to it with a matching net sign, so that annotating a cause and
+its effect does not count one mechanism twice (49 of 297 annotations were dropped this
+way). And node polarity, the signed sensitivity of the outcome basket to each node, is
+computed from the graph rather than hand-labelled: a node with no path to an outcome gets
+polarity zero and cannot contribute, so the graph is never asked to guess.
+
+### Layer 3: the gut
+
+Three interaction classes are invisible in the host graph. A **synbiotic** pair supplies a
+substrate and a taxon that ferments it. A **converter dependency** is an agent that is
+inactive until gut bacteria transform it: ellagitannins are inert without a urolithin
+producer, so a pairing that supplies the producer is synergistic while a pairing of
+ellagitannin with finished urolithin A is redundant. **First-pass interference** covers
+agents that inhibit glucuronidation, sulfation, P-glycoprotein or canine CYP3A and so raise
+a partner's systemic exposure; this is the mechanism behind piperine with curcumin, the one
+supplement interaction in common use with a large replicated effect, and it is also a route
+to toxicity.
+
+## Uncertainty
+
+Confidence is read as the probability that an edge or an annotated action exists in a dog
+at all. Each Monte Carlo draw keeps an edge with that probability and gives the kept edge a
+strength between 0.5 and 1, rather than jittering a weight that is always there. Half-lives
+are drawn log-normally around their prior with the geometric standard deviation recorded in
+the knowledge file, and gate strengths are jittered. The interval a prediction carries is
+therefore over the structure of the mechanism as well as its size, which is the honest
+thing to be uncertain about here: for most of these agents the canine half-life has never
+been measured.
+
+What the interval does **not** cover: whether the graph has the right nodes, whether the
+curated annotations are right at all, and whether the benefit score resembles anything a
+dog owner would notice.
+
+## The one calibrated parameter
+
+A saturation gain sets how far up the saturating curve a single agent sits, and with it the
+overall size of predicted departures. It is the only parameter fitted to measured
+combination data, and there is only one benchmark worth fitting: in the NIA Interventions
+Testing Program cohort C2011, rapamycin with metformin added 98 to 101 days inside the
+1,050-day horizon and departed from additivity by -12 days in females and +14 in males,
+neither significant ([ITP reanalysis](itp-lifespan-reanalysis.md)). Bisection on the gain
+reproduces that ratio (-0.121 measured, -0.122 achieved) at a gain of 0.483.
+
+One data point sets one parameter, and it sets the scale rather than the order: the
+Spearman correlation between the calibrated and uncalibrated rankings over all 7,021 pairs
+is 0.67, so the gain moves magnitudes and reorders the middle of the list, not the extremes.
+
+## What came out
+
+119 of the 161 catalog entries are scorable; the rest are blends scored only as
+combinations, or are excluded as toxic, avoid-rated or graded N. Of the 7,021 pairs:
+
+* **6,782 (96.6%) are additive.** The model's most common answer is that nothing
+  interesting happens, which is the answer most of these pairs deserve.
+* **18 pairs open a substrate gate.** The top one, with no combination data in the model,
+  is N-acetylcysteine with glycine (point-estimate ratio +0.71, the largest predicted
+  departure in the catalog), which is GlyNAC, a combination tested in people and
+  listed separately in the catalog as entry 073. The model recovers it from the two single
+  agents and the graph alone. Next are cysteine or glycine donors paired with each other
+  (collagen peptides, SAMe, MSM, betaine), creatine paired with a muscle-protein-synthesis
+  input (vitamin D, arginine, protein adequacy, HMB), and MCT paired with 5-ALA.
+* **123 pairs are exposure rescues**, where one agent raises the other's systemic exposure
+  through first-pass metabolism or dietary fat. These need the most care: the same
+  mechanism that rescues curcumin raises the exposure of anything else that is a substrate
+  of the same route, including prescription drugs.
+* **58 pairs are frankly redundant.** The most negative are two ways of saying the same
+  thing: keeping the dog lean with avoiding overweight, fish oil with algal oil, two
+  prebiotic fibres.
+* **16 pairs are microbial conflicts**, mostly berberine or an antimicrobial botanical
+  given with a probiotic or with a substrate whose converter it suppresses.
+
+### How confident any of this is
+
+The 394 pairs at the extremes of the point-estimate ranking, plus a random sample, were
+re-scored with 400 structural draws. The result is the most useful thing the model
+produced:
+
+* **No pair reaches a 70% probability of being synergistic.** The highest is
+  N-acetylcysteine with glycine at 0.69, then cysteine donors with glycine donors in the
+  0.55 to 0.63 range. Once you sample whether each edge exists at all, rather than
+  jittering weights that are always present, synergy claims stop being confident.
+* **The confident calls are the redundancies.** 206 of the 394 sit below a 10% probability
+  of synergy. Predicting that a combination will disappoint is far better supported here
+  than predicting that one will deliver, which is worth knowing before buying a second
+  antioxidant.
+* Point estimates and draw medians differ in size, because dropping low-confidence edges
+  shrinks every effect. They agree on sign for the gated and the redundant pairs. The
+  detailed set is selected by point estimate, so its ordering by draw median is not a clean
+  top of the list.
+
+## Validation, and what it fails to show
+
+**Combination recovery.** The catalog contains 18 pairs whose two components are themselves
+scorable entries, drawn from blends and tested combinations. If co-formulation tracked
+mechanistic complementarity, those pairs would rank above the rest. They do not: AUC 0.334
+against a degree-preserving null of 0.411 with a 95% interval of 0.326 to 0.492. The
+permutation null rewires the co-formulation graph while preserving how many combinations
+each agent appears in, so a popular ingredient cannot inflate the result.
+
+The honest reading is that co-formulated pairs are, by this model, slightly *more*
+redundant than chance, sitting at the bottom edge of the null interval. That is what you
+would expect if blends are assembled by stacking agents with the same story: four
+antioxidants in one capsule. It is weak evidence either way, because the test has 18
+positives, and because co-formulation is a marketing decision as much as a biological one.
+It is not evidence that the model is right.
+
+**Ablation.** Removing the substrate gates moves recovery AUC to 0.276 and removing the
+microbial layer to 0.331, so the ranking at the top depends almost entirely on the gates.
+Anyone who disbelieves the five gated nodes should disbelieve the top of the list.
+
+**Direction checks.** The model reproduces the sign of every combination in the catalog
+whose direction is known from outside it: GlyNAC supra-additive, two omega-3 sources
+redundant, two weight-management entries redundant, rapamycin with metformin close to
+additive, which is the ITP result it was calibrated against and so is not independent.
+
+## Limitations worth stating plainly
+
+* The benefit score is dimensionless. It does not convert to days of life or to a pain
+  score, and a ratio of +0.7 does not mean a 70% larger effect in a dog.
+* Pairs only. Owners give five things at once, and a saturating network does not reduce to
+  pairwise terms. The machinery supports triples; the combinatorics and the curation do not
+  yet.
+* The annotations are curated by hand from the catalog's evidence files. 136 of 161 entries
+  are curated and 25 fall back to keyword matching on mechanism text, which is weak and
+  flagged as such in the output.
+* Dog-specific pharmacokinetics are mostly unmeasured, and the dog microbiome is not the
+  mouse or human microbiome. Taxon-level edges are carried over, and the knowledge file
+  records where.
+* Four agents were grounded against ChEMBL mechanism records. The rest are nutrients,
+  botanicals and blends with no structured mechanism-of-action record anywhere, which is
+  itself the reason this had to be built by curation.
+
+## Running it
+
+```bash
+python tools/build_mechanism_graph.py          # regenerate the graph
+python tools/build_agent_annotations.py        # regenerate the annotations, with pruning
+python tools/run_synergy_scan.py \
+    --catalog /path/to/supplement-evidence \
+    --out /path/to/output --draws 400
+```
+
+The scan writes `pair_predictions.csv` (every pair, point estimates),
+`pair_predictions_uncertainty.csv` (the extremes and a random sample, with intervals) and
+`synergy_report.json` (calibration, validation, interaction-type counts, and every agent
+whose regimen under-covers one of its own targets).
