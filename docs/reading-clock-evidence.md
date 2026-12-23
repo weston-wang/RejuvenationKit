@@ -101,6 +101,24 @@ That record is the argument for the tooling. Every check ships as a tested funct
 input it cannot judge, and each was built because a plausible reading of real data turned out to be
 wrong in a way the standard analysis would not have surfaced.
 
+## Why none of this is validated against lifespan, and what it would take
+
+The natural validation is external: collect the along-aging share for many interventions whose
+lifespan effects are known, and test whether the share predicts them. That study cannot currently be
+run, and the reason is specific rather than a matter of effort.
+
+It needs intervention arms, a **young control group** to define the aging direction, and more than
+one tissue, all in one cohort on a methylation array. Searching GEO for mouse intervention
+methylation datasets returns exactly one that has all three — the one used here, with two
+interventions. The others are cross-species panels, primate surveys, or intervention studies with no
+young arm. With two interventions there is no correlation to test, which is why §1 above is a
+consistency check against independent evidence rather than a validation.
+
+So the honest position is that **clock-based intervention screening is unvalidated against
+lifespan, and the data to validate it does not exist in public repositories.** That is not an
+argument against using clocks; it is an argument for depositing the arms that would make validation
+possible. Three or four published cohorts with a young control arm would be enough.
+
 **What would settle the open questions is experimental, and specific:** a reprogramming time course
 with the same donors measured before and after, which needs no new animals; a young treated arm in
 any intervention study; chip identifiers reported with the arrays; and the reset curve measured in

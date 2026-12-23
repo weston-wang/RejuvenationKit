@@ -44,6 +44,19 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **Documented why clock-based intervention screening cannot currently be validated against
+  lifespan, having searched for the data rather than assumed it.** The natural external validation
+  is to collect the along-aging share for many interventions with known lifespan effects and test
+  whether the share predicts them. That needs intervention arms, a YOUNG control group to define the
+  aging direction, and more than one tissue, all in one cohort on a methylation array. A GEO search
+  returns exactly one dataset with all three, the one already used here, carrying two interventions;
+  the others are cross-species panels, primate surveys, or intervention studies with no young arm.
+  Two interventions support no correlation, so the rapamycin-against-exenatide result is a
+  consistency check against independent evidence rather than a validation, and is now described that
+  way. The honest position is that clock-based intervention screening is unvalidated against
+  lifespan and the data to validate it is not in public repositories, which is an argument for
+  depositing the arms that would make it possible rather than against using clocks. Three or four
+  published cohorts with a young control arm would be enough.
 - **The decomposition separates two interventions the clock cannot, and corrects the previous
   entry: rapamycin is NOT a shadow.** 'No resolvable alignment' leaned on a noise ceiling. A cleaner
   test decomposes each drug's effect into a component along the aging direction and one orthogonal
