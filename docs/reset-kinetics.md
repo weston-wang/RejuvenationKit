@@ -80,6 +80,53 @@ like.
     delivery a program intends to use — is a single methylation time course, and it converts
     duration from a guess into a calibrated parameter.
 
+## Conversion has a different trajectory: identity is lost to passage, not to conversion
+
+The same question can be put to direct conversion, which is donor-matched at every stage in
+GSE295849 — day 0, day 14, day 26, low passage and high passage, all from donors measured at
+day 0. An endpoint cannot tell a parallel shift from a path that converges late, so the ordering
+and the spread are followed through the whole trajectory.
+
+| stage | matched donors | donor SD | r with day 0 | `classify_age_change` |
+| --- | ---: | ---: | ---: | --- |
+| day 0 | 12 | 62.31 | — | — |
+| day 14 | 6 | 13.06 | +0.929 (p = 0.008) | subtraction |
+| day 26 | 4 | 17.95 | +0.857 (p = 0.143) | undetermined |
+| low passage | 12 | 33.93 | **+0.863 (p = 0.0003)** | subtraction with narrowing |
+| high passage | 3 | **1.68** | −0.953 | too few donors |
+
+Ordering holds through the conversion and into low passage, on all twelve donors at p = 0.0003.
+Then it goes. Within the **same three donors** that reach high passage:
+
+| stage | values | range | variance |
+| --- | --- | ---: | ---: |
+| day 0 | −0.6, +42.5, +44.9 | 45.5 | 655.9 |
+| low passage | −87.3, −65.8, −49.4 | 37.9 | 361.1 (1.8× collapse) |
+| high passage | −72.3, −75.6, −74.7 | **3.2** | **2.8 (234× collapse)** |
+
+!!! success "De-aging and the loss of donor identity are separable in time, not only in mechanism"
+
+    Donor identity **survives the conversion itself and is lost to continued passaging**. Cells
+    harvested early keep the donor's position on the axis; cells carried on in culture converge on
+    a common value regardless of where they started.
+
+    For a cell-therapy programme that makes this a design parameter: **passage number sits on the
+    same footing as the conversion protocol**, and the two can be chosen independently. A protocol
+    that de-ages while preserving donor structure exists in the early window and stops existing
+    later, which is not something an endpoint measurement can see.
+
+    It also distinguishes the two interventions mechanistically rather than only by outcome.
+    Reprogramming erases donor position at a sharp transition around day 16, during the protocol.
+    Conversion erases it gradually, through culture, after the protocol is over. Same destination,
+    different route, different point of control.
+
+!!! warning "Three donors at high passage"
+
+    The collapse is read from a within-donor contraction — a 45-unit spread becoming 3 in the same
+    three donors — not from a significance test, which three donors cannot support. The low-passage
+    result behind it rests on all twelve donors at p = 0.0003 and is the stronger claim. Whether the
+    convergence point is reproducible, and at what passage it arrives, is unmeasured.
+
 ## Fitting it on your own system
 
 ```python

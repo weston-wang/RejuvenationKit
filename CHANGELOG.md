@@ -44,6 +44,32 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **Direct conversion loses donor identity to PASSAGE, not to the conversion, so de-aging and
+  identity loss are separable in time as well as mechanism.** The endpoint said donor ordering
+  survives conversion, but an endpoint cannot tell a parallel shift from a path that converges
+  late. GSE295849 is donor-matched at every stage, so the ordering and the spread were followed
+  through the whole trajectory. Donor SD and the correlation with day 0: day 0, 12 donors, SD
+  62.31; day 14, 6 donors, SD 13.06, r +0.929 at p 0.008; day 26, 4 donors, SD 17.95, r +0.857 at
+  p 0.143; low passage, 12 donors, SD 33.93, r +0.863 at p 0.0003; high passage, 3 donors, SD 1.68.
+  Ordering holds through the conversion and into low passage on all twelve donors, then goes.
+  Within the same three donors that reach high passage, day 0 reads -0.6, +42.5 and +44.9, a range
+  of 45.5 and a variance of 655.9; low passage reads -87.3, -65.8 and -49.4, a range of 37.9 and a
+  variance of 361.1, a 1.8-fold collapse; high passage reads -72.3, -75.6 and -74.7, a range of 3.2
+  and a variance of 2.81, a 234-fold collapse.
+  So donor identity survives the conversion itself and is lost to continued passaging. Cells
+  harvested early keep the donor's position; cells carried on in culture converge on a common value
+  whatever their starting point. For a cell-therapy programme that makes passage number a design
+  parameter on the same footing as the conversion protocol, and the two can be chosen
+  independently: a protocol that de-ages while preserving donor structure exists in the early
+  window and stops existing later, which no endpoint measurement can see.
+  It also separates the two interventions by route rather than only by outcome. Reprogramming
+  erases donor position at a sharp transition around day 16, during the protocol. Conversion erases
+  it gradually, through culture, after the protocol is over. Same destination, different route,
+  different point of control.
+  Limits: three donors at high passage, so the collapse is read from a within-donor contraction
+  rather than a significance test, which three donors cannot support. The low-passage result behind
+  it rests on all twelve donors at p 0.0003 and is the stronger claim. Whether the convergence point
+  is reproducible, and at what passage it arrives, is unmeasured.
 - **`fit_reset_kinetics` ships the curve as a callable fit, so a lab can measure its own system's
   midpoint.** The curve is only useful if it can be fitted on the cell type and delivery a program
   actually intends to use, since between-line variation in the midpoint is unmeasured and kinetics
