@@ -1002,3 +1002,129 @@ def classify_age_change(
         ordering_p_value=float(result[1]),
         mean_shift=float(post.mean() - pre.mean()),
     )
+
+
+class ResetKinetics(BaseModel):
+    """Where a reprogramming protocol sits on the curve that resets the clock.
+
+    The aging axis does not fall steadily during reprogramming. Measured on a densely sampled
+    human fibroblast trajectory, it is nearly flat for eleven days, falls by two thirds of its
+    total between days eleven and twenty, and is at the embryonic value by day twenty, before any
+    line is established. A logistic fits that at an R-squared of 0.978 against 0.864 for a straight
+    line, with a midpoint at day 16.3 and ten to ninety percent of the reset inside 8.6 days.
+
+    The consequence is that duration is not a dose. Days ten to seventeen of a transient protocol
+    span four to fifty-eight percent of the reset, so two experiments that differ by a few days
+    are not two doses of one treatment, and a missing dose-response is what a sigmoid looks like
+    when it is sampled across its steep part.
+
+    Fit this on the system a protocol actually uses. Between-line variation in the midpoint is
+    unmeasured, and kinetics are not expected to carry across species, cell type or delivery.
+    """
+
+    name: str
+    timepoints: int
+    midpoint_day: float
+    steepness_per_day: float
+    r_squared: float
+    straight_line_r_squared: float
+    baseline: float
+    plateau: float
+
+    @property
+    def is_sigmoid(self) -> bool:
+        """True when a logistic describes the trajectory better than a straight line."""
+        return self.r_squared > self.straight_line_r_squared + 0.02
+
+    @property
+    def transition_window_days(self) -> float:
+        """Days spanned by the middle eighty percent of the reset."""
+        if self.steepness_per_day <= 0:
+            return float("inf")
+        return float(np.log(81.0) / self.steepness_per_day)
+
+    def fraction_at_day(self, day: float) -> float:
+        """Give the share of the total reset reached by this day, from 0 to 1."""
+        return float(1.0 / (1.0 + np.exp(-self.steepness_per_day * (day - self.midpoint_day))))
+
+    def verdict(self) -> str:
+        """Say where the transition sits and what that means for reading a duration as a dose."""
+        head = (
+            f"{self.name}: {self.timepoints} timepoints, midpoint day {self.midpoint_day:.1f}, "
+            f"steepness {self.steepness_per_day:.3f}/day, R^2 {self.r_squared:.3f} against "
+            f"{self.straight_line_r_squared:.3f} for a straight line."
+        )
+        if not self.is_sigmoid:
+            return (
+                head + " NOT RESOLVED AS A SIGMOID: a straight line does as well, so either the"
+                " trajectory really is gradual or the timepoints do not bracket a transition."
+                " Treat the midpoint as meaningless until the sampling covers both plateaus."
+            )
+        return (
+            head + f" SIGMOID: the middle eighty percent of the reset spans"
+            f" {self.transition_window_days:.1f} days. Duration is not a dose across that window --"
+            f" two protocols a few days apart sit at very different fractions, so a missing"
+            f" dose-response is expected rather than evidence of none."
+        )
+
+
+def fit_reset_kinetics(
+    readings_by_day: Mapping[float, Sequence[float]],
+    *,
+    name: str = "trajectory",
+) -> ResetKinetics:
+    """Fit the curve along which an intervention resets a clock.
+
+    ``readings_by_day`` maps a day to that day's readings, one entry per replicate. At least five
+    distinct days are needed, and the sampling must reach both ends: a fit over the steep part
+    alone returns a midpoint that is not identifiable, which ``is_sigmoid`` will not catch, so
+    include days before the fall begins and after it finishes.
+
+    The readings may be on any scale, calibrated or not, since only the shape is fitted.
+    """
+    days = sorted(float(d) for d in readings_by_day)
+    if len(days) < 5:
+        raise ValueError(f"{name}: at least five distinct days are needed, got {len(days)}")
+    x = np.array([d for d in days for _ in readings_by_day[d]], dtype=float)
+    v = np.array([float(r) for d in days for r in readings_by_day[d]], dtype=float)
+    if not np.all(np.isfinite(v)):
+        raise ValueError(f"{name}: readings must all be finite")
+    if float(v.var(ddof=1)) <= 0:
+        raise ValueError(f"{name}: the readings do not change across the trajectory")
+
+    early = float(np.mean(readings_by_day[days[0]]))
+    late = float(np.mean(readings_by_day[days[-1]]))
+    span = late - early
+    if span == 0:
+        raise ValueError(f"{name}: the first and last day read the same, so there is no transition")
+
+    def curve(t: npt.NDArray[np.float64], mid: float, k: float) -> npt.NDArray[np.float64]:
+        out: npt.NDArray[np.float64] = early + span / (1.0 + np.exp(-k * (t - mid)))
+        return out
+
+    from scipy.optimize import curve_fit
+
+    try:
+        popt, _ = curve_fit(
+            curve,
+            x,
+            v,
+            p0=[float(np.median(days)), 4.0 / max(days[-1] - days[0], 1.0)],
+            maxfev=20000,
+        )
+    except (RuntimeError, ValueError) as exc:  # pragma: no cover - rare non-convergence
+        raise ValueError(f"{name}: the curve did not converge ({exc})") from exc
+
+    total = float(np.sum((v - v.mean()) ** 2))
+    fitted = 1.0 - float(np.sum((v - curve(x, *popt)) ** 2)) / total
+    linear = 1.0 - float(np.sum((v - np.polyval(np.polyfit(x, v, 1), x)) ** 2)) / total
+    return ResetKinetics(
+        name=name,
+        timepoints=len(days),
+        midpoint_day=float(popt[0]),
+        steepness_per_day=float(abs(popt[1])),
+        r_squared=fitted,
+        straight_line_r_squared=linear,
+        baseline=early,
+        plateau=late,
+    )

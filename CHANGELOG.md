@@ -44,6 +44,19 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **`fit_reset_kinetics` ships the curve as a callable fit, so a lab can measure its own system's
+  midpoint.** The curve is only useful if it can be fitted on the cell type and delivery a program
+  actually intends to use, since between-line variation in the midpoint is unmeasured and kinetics
+  are not expected to carry across species, cell type or delivery. It takes a day-to-replicates
+  mapping and returns the midpoint, the steepness, the width of the middle eighty percent, and the
+  fraction of the reset reached at any day, with readings on any scale because only the shape is
+  fitted. Its verdict states plainly that duration is not a dose across the transition window, so a
+  missing dose-response there is expected rather than evidence of none.
+  Six tests cover reproducing the measured midpoint and the published protocol windows, refusing to
+  dress a genuinely gradual ramp as a sigmoid, invariance to scale and offset, and four refusals.
+  One test documents the failure the tool CANNOT flag: sampling only the steep part, where a
+  sigmoid looks linear, the fit still converges and the midpoint is not identifiable. That is
+  stated in the docstring and the docs rather than hidden, since no flag can rescue it.
 - **The reset is a sigmoid with a measured midpoint at day 16.3, and one curve explains four
   separate anomalies in this project.** The previous entry inferred a completion threshold from
   three separate studies and supposed it came with establishing a line. GSE54848 measures it

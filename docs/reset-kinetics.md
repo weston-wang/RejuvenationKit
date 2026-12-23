@@ -79,3 +79,28 @@ like.
     commits to the reset. Measuring this curve in the actual target system — the cell type and
     delivery a program intends to use — is a single methylation time course, and it converts
     duration from a guess into a calibrated parameter.
+
+## Fitting it on your own system
+
+```python
+from rejuvenatekit import fit_reset_kinetics
+
+kinetics = fit_reset_kinetics(
+    {0: [-22.0, -23.0], 7: [-21.5, -24.2], 11: [-28.0, -30.2],
+     15: [-38.2, -62.6], 20: [-97.4, -98.8], 28: [-104.0, -111.3]},
+    name="my protocol",
+)
+print(kinetics.verdict())
+print(kinetics.fraction_at_day(12))   # where a 12-day protocol lands
+```
+
+Readings may be on any scale — only the shape is fitted — so an uncalibrated axis is fine. At
+least five distinct days are required.
+
+!!! warning "The one failure this cannot flag for you"
+
+    `is_sigmoid` compares the logistic against a straight line, so it catches a trajectory that
+    really is gradual. It does **not** catch sampling that covers only the steep part: over the
+    transition alone a sigmoid looks linear, the fit still converges, and the midpoint it returns
+    is not identifiable. **Sample before the fall begins and after it finishes**, or the midpoint
+    is an artifact of where you happened to start.
