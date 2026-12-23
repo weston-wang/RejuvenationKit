@@ -86,12 +86,18 @@ like.
 from rejuvenatekit import fit_reset_kinetics
 
 kinetics = fit_reset_kinetics(
-    {0: [-22.0, -23.0], 7: [-21.5, -24.2], 11: [-28.0, -30.2],
-     15: [-38.2, -62.6], 20: [-97.4, -98.8], 28: [-104.0, -111.3]},
+    {
+        0: [-22.0, -23.0],
+        7: [-21.5, -24.2],
+        11: [-28.0, -30.2],
+        15: [-38.2, -62.6],
+        20: [-97.4, -98.8],
+        28: [-104.0, -111.3],
+    },
     name="my protocol",
 )
 print(kinetics.verdict())
-print(kinetics.fraction_at_day(12))   # where a 12-day protocol lands
+print(kinetics.fraction_at_day(12))  # where a 12-day protocol lands
 ```
 
 Readings may be on any scale — only the shape is fitted — so an uncalibrated axis is fine. At
