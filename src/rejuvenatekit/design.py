@@ -124,6 +124,7 @@ class VarianceBudget(BaseModel):
     within_subject: float = Field(ge=0.0)
     observed_contrast_se: float | None = None
     predicted_contrast_se: float | None = None
+    arm_variance_ratio: float | None = None
 
     @property
     def total(self) -> float:
@@ -147,6 +148,11 @@ class VarianceBudget(BaseModel):
         """True when the components reproduce the contrast they are meant to predict."""
         a = self.agreement
         return a is not None and 0.7 < a < 1.4
+
+    @property
+    def arms_differ(self) -> bool:
+        """True when the treated arm carries materially more spread than the control arm."""
+        return self.arm_variance_ratio is not None and self.arm_variance_ratio > 2.0
 
     def per_subject_variance(self, replicates: int | None = None, *, paired: bool = False) -> float:
         """Variance of one subject's averaged reading."""
@@ -182,12 +188,17 @@ class VarianceBudget(BaseModel):
             f"{self.replicates} replicates each."
         )
         if self.agreement is not None and not self.trustworthy:
+            why = (
+                f" The treated arm carries {self.arm_variance_ratio:.1f}x the control arm's "
+                f"variance, so a split measured on controls alone cannot describe this contrast."
+                if self.arms_differ
+                else " Components fitted in sample understated that contrast sevenfold."
+            )
             return (
                 head + f" DO NOT PLAN WITH THIS: it predicts a contrast error of "
                 f"{self.predicted_contrast_se:.4f} where the data shows "
-                f"{self.observed_contrast_se:.4f}, a ratio of {self.agreement:.2f}. Components "
-                f"fitted in sample understated the mouse 4F contrast about sevenfold, so a "
-                f"split that cannot reproduce its own contrast is not a planning tool."
+                f"{self.observed_contrast_se:.4f}, a ratio of {self.agreement:.2f}.{why} A split "
+                f"that cannot reproduce its own contrast is not a planning tool."
             )
         return (
             head + f" Averaging more replicates approaches a floor of "
@@ -200,6 +211,8 @@ def measure_variance_budget(
     residuals: Mapping[str, Sequence[float]],
     *,
     observed_contrast_se: float | None = None,
+    arms: tuple[int, int] | None = None,
+    treated_residuals: Mapping[str, Sequence[float]] | None = None,
     name: str = "design",
 ) -> VarianceBudget:
     """Split residual noise into between-subject and within-subject parts.
@@ -209,8 +222,15 @@ def measure_variance_budget(
     fitted on the same subjects understate the variance badly, which on the mouse 4F data meant
     a predicted contrast error of 0.0118 years against an observed 0.0297.
 
-    Pass ``observed_contrast_se`` whenever a real contrast is available. The split is then
-    checked against it, and :attr:`VarianceBudget.trustworthy` records whether it survived.
+    Pass ``observed_contrast_se`` whenever a real contrast is available, with ``arms`` giving
+    the two arm sizes so the prediction matches that contrast rather than an assumed split. The
+    components are then checked against it and :attr:`VarianceBudget.trustworthy` records whether
+    they survived.
+
+    Pass ``treated_residuals`` as well where the treated arm's spread may differ from the
+    control arm's. On the mouse 4F data it differed by about fourfold even after the
+    batch-confounded age group was dropped, which is why a control-derived split under-predicted
+    that contrast by 1.8x and why the check reports the reason rather than only the mismatch.
     """
     usable = {k: [float(x) for x in v] for k, v in residuals.items() if len(v) >= 1}
     if len(usable) < 3:
@@ -233,12 +253,25 @@ def measure_variance_budget(
     between = max((reps * var_mean - var_single) / (reps - 1), 0.0)
     within = max(var_single - between, 0.0)
 
+    ratio = None
+    if treated_residuals:
+        tr = np.asarray([v for v in treated_residuals.values() if len(v) == reps], dtype=float)
+        if len(tr) >= 3:
+            control_var = float(arr.mean(axis=1).var(ddof=1))
+            treated_var = float(tr.mean(axis=1).var(ddof=1))
+            if control_var > 0:
+                ratio = treated_var / control_var
+
     predicted = None
     if observed_contrast_se is not None:
-        n = len(usable)
-        half = max(n // 2, 2)
+        if arms is not None:
+            treated_n, control_n = arms
+            if treated_n < 2 or control_n < 2:
+                raise ValueError("each arm needs at least two subjects")
+        else:
+            treated_n = control_n = max(len(usable) // 2, 2)
         v = between + within / reps
-        predicted = float(np.sqrt(v / half + v / half))
+        predicted = float(np.sqrt(v / treated_n + v / control_n))
     return VarianceBudget(
         name=name,
         subjects=len(usable),
@@ -247,6 +280,7 @@ def measure_variance_budget(
         within_subject=within,
         observed_contrast_se=observed_contrast_se,
         predicted_contrast_se=predicted,
+        arm_variance_ratio=ratio,
     )
 
 

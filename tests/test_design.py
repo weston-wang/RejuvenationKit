@@ -137,3 +137,31 @@ def test_dispersion_reports_the_mean_alongside_the_spread() -> None:
         dispersion_test([1.0, 2.0], [1.0, 2.0, 3.0], draws=1000)
     with pytest.raises(ValueError, match="at least 200"):
         dispersion_test([1.0, 2.0, 3.0], [1.0, 2.0, 3.0], draws=10)
+
+
+def test_the_budget_matches_the_arms_it_is_asked_about() -> None:
+    """Arm sizes given, the prediction is for those arms rather than an assumed split."""
+    res = _residuals(30, 6, 0.05, 0.03, seed=4)
+    wide = measure_variance_budget(res, observed_contrast_se=0.03, arms=(4, 4), name="small")
+    narrow = measure_variance_budget(res, observed_contrast_se=0.03, arms=(40, 40), name="large")
+    assert wide.predicted_contrast_se > narrow.predicted_contrast_se
+    with pytest.raises(ValueError, match="at least two subjects"):
+        measure_variance_budget(res, observed_contrast_se=0.03, arms=(1, 9))
+
+
+def test_an_unequal_treated_arm_is_named_as_the_reason() -> None:
+    """The 4F treated arm stayed about fourfold wider after the bad batch was dropped."""
+    budget = measure_variance_budget(
+        _residuals(14, 6, 0.01, 0.02, seed=6),
+        treated_residuals=_residuals(12, 6, 0.09, 0.02, seed=7),
+        observed_contrast_se=0.09,
+        arms=(12, 14),
+        name="4F",
+    )
+    assert budget.arm_variance_ratio is not None
+    assert budget.arms_differ
+    assert not budget.trustworthy
+    assert "treated arm carries" in budget.verdict()
+    quiet = measure_variance_budget(_residuals(14, 6, 0.05, 0.03, seed=8), name="no contrast")
+    assert quiet.arm_variance_ratio is None
+    assert not quiet.arms_differ

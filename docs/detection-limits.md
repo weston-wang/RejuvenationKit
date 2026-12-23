@@ -116,9 +116,22 @@ Only a paired design, in which an animal is its own control, removes it.
 !!! danger "Variance components must be checked against the contrast they predict"
 
     Fitted in sample, the components predicted a contrast error of 0.0118 y where the data showed
-    0.0297 — optimistic by 2.5×, and by about sevenfold before leave-one-animal-out calibration
-    was used at all. `measure_variance_budget` takes the observed contrast error and refuses to
-    be used for planning when its own prediction does not reproduce it.
+    0.0297, and were optimistic by about sevenfold before leave-one-animal-out calibration was
+    used at all. `measure_variance_budget` takes the observed contrast error and refuses to be
+    used for planning when its own prediction does not reproduce it.
+
+    On the mouse 4F data it refuses, and names why: **the treated arm carries 10.8× the control
+    arm's variance**, so a split measured on controls cannot describe that contrast. Dropping the
+    batch-confounded age group does not rescue it — the ratio is still 8.4× and the agreement
+    0.43. Whether that inflation is a real heterogeneous response or small-sample noise is
+    unresolved at this size; the permutation test on it did not survive the jackknife. What the
+    tool can say is that planning a cross-sectional design from control variance alone would
+    under-price it by more than twofold.
+
+    That same comparison moves the headline split. The 25% between-animal share is itself carried
+    by the confounded group: with it removed the share falls to **6%**, so averaging tissues gets
+    closer to the floor than the full-cohort number suggests, and the floor is lower than it
+    appears. Both figures come from 10–11 animals and neither should be quoted as settled.
 
 ## Using it
 

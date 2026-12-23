@@ -68,6 +68,12 @@ Keep a Changelog format.
   `measure_variance_budget` splits the noise (about 25 per cent between-animal, 75 within) and
   REFUSES to be used for planning unless it reproduces the contrast error actually observed:
   fitted in sample the components predicted 0.0118 y against an observed 0.0297.
+  `measure_variance_budget` also takes the two arm sizes, so its prediction is for the contrast
+  actually run rather than an assumed even split, and optional treated-arm residuals, so it can
+  name WHY it refuses: on the 4F data the treated arm carries 10.8x the control arm's variance,
+  and still 8.4x once the batch-confounded age group is dropped. That group also carries the
+  headline split -- the between-animal share falls from 25 per cent to 6 once it is removed, so
+  neither figure is settled at 10 to 11 animals.
   `assert_batch_not_confounded` refuses a layout where a batch is almost all one arm, which is
   what produced the dispersion result. `dispersion_test` ships the energy detector with the
   jackknife that killed it. `docs/detection-limits.md` records all seven.
