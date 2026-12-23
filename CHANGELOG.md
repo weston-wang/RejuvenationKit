@@ -44,6 +44,32 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **Epigenetic age is not one direction, and that buys a test any reprogramming experiment can
+  run.** Every clock in this field reports a scalar, which presumes one direction carries the age
+  information. In reference liver, 839 training and 280 held-out arrays, a ridge clock reads
+  held-out age at r = 0.982. Project that clock's own direction entirely out and refit, and the
+  remainder still reads held-out age at r = 0.968. Repeating the deflation builds six mutually
+  orthogonal clocks, each validated on held-out reference arrays first, reading held-out age at
+  r from 0.982 down to 0.840 with calibration slopes 0.93 to 0.66. A clock reading is one of many
+  possible age measurements, not the age.
+  Tissues also age along different directions: per-probe aging directions sit 64 to 84 degrees
+  apart, against a split-half noise ceiling within tissue of 15.0 degrees for liver on 1,119
+  arrays. All ten pairs exceed their own ceiling, median excess 29.9 degrees, and restricting
+  every tissue to a common 0.25 to 2.25 year window keeps 10 of 10 positive at median 24.2. This
+  does NOT mean clocks fail to transfer, and the transfer test is what shows it: liver's clock
+  reads muscle at r = 0.83 and spleen at 0.92. The near-orthogonality lives in the 12,000-odd
+  probe-specific components while the age-predictive part is shared.
+  The test: a genuine reversal must move EVERY axis the same way, and something that moves one
+  axis and not the others is moving along that axis. On the 4F liver arrays, 13 treated against
+  15 control animals, all six axes point the same way with a spread 0.63 of their own typical
+  error, combining to -0.0918 years (-0.2298, +0.0462) at p = 0.202.
+  `assess_axis_consistency` reports this with the asymmetry stated, because it governs the
+  reading. Disagreement is strong evidence, since independent readings of one quantity should not
+  point different ways. Agreement is weak: the axes share subjects, their per-subject errors
+  correlate at +0.582 WITHIN arm, and by the effective-size correction these six are worth about
+  1.5 independent readings rather than six. Averaging them cut nothing, SE 0.0704 against 0.0478
+  for the best single axis. The correlation is measured within arm because on raw readings the
+  treatment effect is identical across axes and inflates it.
 - **The rejuvenation-or-unnatural-state question tested in vivo, and a guard for the trap it
   sets.** Epigenetic age is reported as a scalar, one matched-filter output from 12,518
   channels, and a scalar cannot tell a move backward along the aging axis from a move to a state

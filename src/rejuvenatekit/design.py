@@ -722,3 +722,158 @@ def manifold_departure(
         treated_coherence=coherence(tc),
         control_coherence=coherence(cc),
     )
+
+
+class AxisConsistency(BaseModel):
+    """Whether independent age axes agree about a treatment, or only the first one moves.
+
+    Epigenetic age is reported as a single scalar, which presumes one direction carries the
+    age information. It does not. In reference liver, projecting out the single best
+    age-predictive direction and refitting leaves held-out correlation at 0.968, down from
+    0.982, and six mutually orthogonal clocks can be built that each read held-out age at
+    correlation 0.84 to 0.98. A clock reading is therefore one of many possible age
+    measurements, not the age.
+
+    That gives a test a treatment must pass. A genuine reversal of aging moves every axis the
+    same way; something that moves one axis without the others is moving along that axis, not
+    reversing age.
+
+    The test is **asymmetric**, and this matters when reading it. Disagreement is strong
+    evidence, because axes that read the same quantity should not point different ways.
+    Agreement is weak evidence, because the axes share subjects: on the mouse 4F liver arrays
+    their per-subject errors correlated at +0.594, so six agreeing axes are nowhere near six
+    independent confirmations, and combining them cut nothing from the error.
+    """
+
+    name: str
+    axes: int
+    effects: tuple[float, ...]
+    standard_errors: tuple[float, ...]
+    cross_axis_error_correlation: float
+    combined_effect: float
+    combined_standard_error: float
+    combined_p_value: float
+
+    @property
+    def all_same_sign(self) -> bool:
+        """True when every axis moved the treated arm the same way."""
+        return all(e > 0 for e in self.effects) or all(e < 0 for e in self.effects)
+
+    @property
+    def spread_over_noise(self) -> float:
+        """Give the spread between axes against their own typical error.
+
+        Near one means the axes agree within what their individual noise allows. Well above one
+        means they are reading different things.
+        """
+        if len(self.effects) < 2:
+            return 0.0
+        mean_se = float(np.mean(self.standard_errors))
+        if mean_se <= 0:
+            return 0.0
+        return float(np.std(self.effects, ddof=1) / mean_se)
+
+    @property
+    def axes_disagree(self) -> bool:
+        """True when the axes point different ways, or scatter beyond their own noise."""
+        return not self.all_same_sign or self.spread_over_noise > 2.0
+
+    @property
+    def independent_confirmations(self) -> float:
+        """Give how many independent readings the agreeing axes are really worth.
+
+        Positively correlated errors mean the axes do not each confirm the result afresh. This
+        is the usual effective-sample-size correction, ``n / (1 + (n - 1) * rho)``.
+        """
+        rho = max(self.cross_axis_error_correlation, 0.0)
+        return float(self.axes / (1.0 + (self.axes - 1) * rho))
+
+    def verdict(self) -> str:
+        """Say what the axes agree or disagree about, and how much that is worth."""
+        head = (
+            f"{self.name}: {self.axes} mutually orthogonal age axes give effects "
+            + ", ".join(f"{e:+.4f}" for e in self.effects)
+            + f"; combined {self.combined_effect:+.4f} "
+            f"(SE {self.combined_standard_error:.4f}, p = {self.combined_p_value:.3f})."
+        )
+        if self.axes_disagree:
+            return (
+                head + " THE AXES DISAGREE: independent readings of the same quantity should "
+                "not point different ways or scatter beyond their own noise. A single clock "
+                "number cannot stand for aging here -- report the axes, and treat a move on "
+                "one of them as a move along that axis rather than a reversal of age."
+            )
+        return (
+            head + f" The axes agree, which is the weaker half of this test: their per-subject "
+            f"errors correlate at {self.cross_axis_error_correlation:+.3f}, so these "
+            f"{self.axes} axes are worth about {self.independent_confirmations:.1f} independent "
+            f"readings, not {self.axes}. Agreement does not multiply the evidence; disagreement "
+            f"would have refuted it."
+        )
+
+
+def assess_axis_consistency(
+    readings: Sequence[Sequence[float]],
+    treated: Sequence[bool],
+    *,
+    draws: int = 20000,
+    seed: int = 0,
+    name: str = "axes",
+) -> AxisConsistency:
+    """Check whether orthogonal age axes agree about a treatment.
+
+    ``readings`` is subjects by axes: each row one subject, each column that subject's age
+    residual on one axis, with every axis already validated as a clock on held-out reference
+    data. ``treated`` marks the treated subjects. One row per subject, never per array.
+    """
+    arr = np.asarray(readings, dtype=float)
+    flags = np.asarray(treated, dtype=bool)
+    if arr.ndim != 2:
+        raise ValueError(f"{name}: readings must be two-dimensional, subjects by axes")
+    if arr.shape[1] < 2:
+        raise ValueError(f"{name}: at least two axes are needed to check consistency")
+    if len(flags) != len(arr):
+        raise ValueError(f"{name}: {len(flags)} treatment flags for {len(arr)} subjects")
+    if not np.all(np.isfinite(arr)):
+        raise ValueError(f"{name}: readings must all be finite")
+    if int(flags.sum()) < 3 or int((~flags).sum()) < 3:
+        raise ValueError(f"{name}: at least three subjects are needed in each arm")
+
+    effects, errors = [], []
+    for axis in range(arr.shape[1]):
+        t, c = arr[flags, axis], arr[~flags, axis]
+        effects.append(float(t.mean() - c.mean()))
+        errors.append(float(np.sqrt(t.var(ddof=1) / len(t) + c.var(ddof=1) / len(c))))
+
+    # The correlation must be measured WITHIN arm. On raw readings the treatment effect is
+    # identical across axes and inflates it, which would understate how much independent
+    # confirmation agreeing axes carry.
+    within = arr.copy()
+    within[flags] -= arr[flags].mean(axis=0)
+    within[~flags] -= arr[~flags].mean(axis=0)
+    corr = np.corrcoef(within.T)
+    upper = np.triu_indices(arr.shape[1], 1)
+    rho = float(np.nanmean(corr[upper]))
+    if not np.isfinite(rho):
+        rho = 0.0
+
+    averaged = arr.mean(axis=1)
+    t, c = averaged[flags], averaged[~flags]
+    combined = float(t.mean() - c.mean())
+    combined_se = float(np.sqrt(t.var(ddof=1) / len(t) + c.var(ddof=1) / len(c)))
+    rng = np.random.default_rng(seed)
+    hits = 0
+    for _ in range(draws):
+        shuffled = rng.permutation(flags)
+        if abs(averaged[shuffled].mean() - averaged[~shuffled].mean()) >= abs(combined):
+            hits += 1
+    return AxisConsistency(
+        name=name,
+        axes=arr.shape[1],
+        effects=tuple(effects),
+        standard_errors=tuple(errors),
+        cross_axis_error_correlation=rho,
+        combined_effect=combined,
+        combined_standard_error=combined_se,
+        combined_p_value=(hits + 1) / (draws + 1),
+    )
