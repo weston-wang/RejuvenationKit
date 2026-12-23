@@ -44,6 +44,23 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **The leakage inflation replicates on an independent cohort, at roughly threefold.** The first
+  measurement came from one GLP-1 cohort, which the previous entry flagged as its main limit. The
+  second cohort is independent in every way that matters: a different laboratory, a different
+  intervention (in vivo partial reprogramming with four factors), a different array of 12,518 probes
+  against 23,498, a different design, and its own young arm.
+  There, fitting the axis on the scored animals gives an age d-prime of 21.89 against 8.01 held out
+  over 120 splits, an effect AUC of 0.645 against 0.539, and a per-arm sample size of 69 against
+  254. The age-separation inflation is 2.7-fold, the same point estimate as the first cohort.
+  Honestly stated: what replicates solidly is the direction and order of magnitude, since the
+  per-split inflation ratio has a median of 2.87 with a 2.5 to 97.5 percentile range of 1.55 to
+  6.04. That interval excludes one, so the inflation is real in this cohort too, but the study has
+  only FOUR young animals, each split scoring two, so agreement with the first cohort at two
+  significant figures is partly luck. The claim is 'roughly threefold', not '2.7-fold', and the
+  factor should not be quoted as a calibration constant.
+  The held-out effect AUC of 0.539 is essentially chance, consistent with this cohort's published
+  null, and here even the leaked estimate demands 69 animals per arm against the 13 actually run, so
+  leakage alone would not have rescued this design.
 - **A significant group mean is not a per-animal readout, and fitting the axis on the scored
   animals moves the required sample size by a factor of 70.** The exenatide effect is unambiguous as
   a group mean, minus 0.129 at p below 0.0001 with a within-chip paired control at p 0.0002, and it

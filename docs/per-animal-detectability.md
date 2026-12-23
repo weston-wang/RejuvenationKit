@@ -47,6 +47,35 @@ The study ran 14 control and 13 treated animals.
     controls in the claimed direction at the level of one animal. The group effect is real and
     depends on the within-chip pairing; it does not survive as a per-animal signal.
 
+## Does it replicate? An independent cohort
+
+The inflation above is a claim about a *practice*, so it should reappear in an unrelated study. The
+second cohort is independent in every way that matters: a different laboratory, a different
+intervention (in vivo partial reprogramming with four factors, not a GLP-1 agonist), a different
+array (12,518 probes against 23,498), a different design, and its own young arm.
+
+| 4F cohort | age d′ | age AUC | effect d′ | effect AUC | animals/arm for 80% power |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| axis fitted on the scored animals | 21.89 | 1.000 | 0.48 | 0.645 | **69** |
+| axis fitted on held-out animals | 8.01 | 1.000 | 0.25 | 0.539 | **254** |
+
+**Age separation inflation: 2.7× — the same point estimate as the GLP-1 cohort.**
+
+!!! success "The phenomenon replicates; the precise factor is less certain than it looks"
+
+    What replicates solidly is the direction and order of magnitude: leakage inflates the age
+    separation roughly threefold, and the per-animal sample size several-fold, in two unrelated
+    cohorts. The per-split inflation ratio here has a median of 2.87 and a 2.5–97.5 percentile range
+    of **1.55 to 6.04** — an interval that excludes 1, so the inflation is real in this cohort too.
+
+    But this study has only **4 young animals**, so each held-out split scores 2. The agreement with
+    the first cohort at two significant figures is therefore partly luck, and should not be quoted
+    as a calibration constant. Treat "roughly threefold" as the finding.
+
+    The held-out effect AUC of 0.539 is essentially chance, consistent with this cohort's published
+    null. Note that here even the *leaked* estimate demands 69 animals per arm against the 13 run —
+    so in this study leakage alone would not have rescued the design.
+
 ## The check, as a call
 
 ```python

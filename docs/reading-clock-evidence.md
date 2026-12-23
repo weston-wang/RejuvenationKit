@@ -118,8 +118,14 @@ inflates the age separation 2.7-fold and flips the verdict. A programme powering
 concludes a dozen animals is ample when the per-animal question needs hundreds.
 → [Per-animal detectability](per-animal-detectability.md) · `assess_per_animal_detectability`
 
-**Limits:** one cohort, 11 tissues; the power column is an order-of-magnitude statement; whether
-the 2.7-fold inflation generalises is untested, though testable in any study with a young arm.
+**It replicates.** An independent cohort — different laboratory, intervention (4F partial
+reprogramming), array and design — gives the same 2.7× age-separation inflation, moving its own
+sample-size answer from 69 to 254 animals per arm. The per-split interval there is 1.55 to 6.04,
+excluding 1, so the inflation is real in both; but with only 4 young animals the two-figure
+agreement is partly luck. **"Roughly threefold" is the claim, not 2.7×.**
+
+**Limits:** two cohorts, 6 and 11 tissues; the power columns assume normality and are
+order-of-magnitude statements; the second cohort's young arm is small.
 
 ## Why none of this is validated against lifespan, and what it would take
 
