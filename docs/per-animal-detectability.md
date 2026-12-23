@@ -76,6 +76,49 @@ array (12,518 probes against 23,498), a different design, and its own young arm.
     null. Note that here even the *leaked* estimate demands 69 animals per arm against the 13 run —
     so in this study leakage alone would not have rescued the design.
 
+## A third cohort, where sample size is not a limit
+
+Both animal cohorts are small. The core claim needs no intervention arm to test — only young
+subjects, old subjects, and enough of both. This cohort has **656 human whole-blood samples aged 19
+to 101** on a human array with plate recorded, so the inflation can be estimated precisely and then
+checked against batch structure.
+
+| 656 human samples (60 young, 313 old, 9 plates) | age d′ | age AUC |
+| --- | ---: | ---: |
+| axis fitted on the scored subjects | 16.33 | 1.000 |
+| held out **by subject** | 3.70 (SD 0.27, 200 splits) | 0.991 |
+| held out **by plate** | **2.60** (SD 0.63) | — |
+
+**Inflation 4.39×, 95% interval 3.85 to 5.15** against the subject-held-out estimate, and **6.27×**
+against the plate-held-out one.
+
+!!! danger "Holding out subjects is not enough — hold out whole batches"
+
+    Subject-level cross-validation removes most of the leakage but leaves a further **1.42×**: an
+    axis fitted on subjects from the same plates it is then scored on still borrows batch structure.
+    The d′ falls 16.33 → 3.70 → 2.60 as first subjects and then plates are properly separated.
+
+    This is a second mechanism, independent of the first, and it is the one most likely to survive
+    a careful analyst's attention, because splitting by subject *feels* like enough.
+
+!!! note "What is inflated is the effect size, not whether clocks track age"
+
+    Held-out AUC stays at **0.991** — the readout separates young from old subjects almost perfectly
+    even when fully held out. Clocks track age; that is not in question. What inflates is **d′**, and
+    d′ is what every power calculation and every per-subject detectability claim is built on.
+
+### Across three cohorts
+
+| cohort | young subjects | inflation |
+| --- | ---: | ---: |
+| GLP-1 mouse | 22 | 2.7× |
+| 4F mouse | 4 | 2.7× (interval 1.55–6.04) |
+| **human blood** | **60** | **4.39× (3.85–5.15)**, 6.27× batch-held-out |
+
+The honest summary is **several-fold, and larger once batch structure is held out too** — not a
+single constant. The direction and the order of magnitude replicate in three independent cohorts
+across two species and three arrays.
+
 ## The check, as a call
 
 ```python

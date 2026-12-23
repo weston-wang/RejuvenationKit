@@ -44,6 +44,26 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **Measured the leakage inflation where sample size is not a limit, and found a second, larger
+  mechanism: holding out subjects is not enough, whole batches must be held out.** Both animal
+  cohorts are small and the second has only four young animals, so the core claim was tested on 656
+  human whole-blood samples aged 19 to 101 on a human array with plate recorded, which needs no
+  intervention arm.
+  Fitting the axis on the scored subjects gives an age d-prime of 16.33; holding out by subject over
+  200 splits gives 3.70 with an SD of 0.27; holding out by PLATE gives 2.60. The inflation is
+  therefore 4.39-fold with a 95 percent interval of 3.85 to 5.15 against the subject-held-out
+  estimate, and 6.27-fold against the plate-held-out one. Larger than the mouse cohorts' 2.7-fold,
+  and far more precisely estimated.
+  The new mechanism: subject-level cross-validation removes most of the leakage but leaves a further
+  1.42-fold, because an axis fitted on subjects drawn from the same plates it is then scored on still
+  borrows batch structure. This is independent of the first mechanism and is the one most likely to
+  survive a careful analyst's attention, because splitting by subject feels like enough.
+  What inflates is the effect size, not whether clocks track age: held-out AUC stays at 0.991, so the
+  readout separates young from old almost perfectly even fully held out. But d-prime is what every
+  power calculation and every per-subject detectability claim is built on.
+  Across three independent cohorts, two species and three arrays the inflation is 2.7-fold, 2.7-fold
+  and 4.39-fold, so the honest summary is several-fold and larger once batch structure is held out,
+  rather than any single constant.
 - **The leakage inflation replicates on an independent cohort, at roughly threefold.** The first
   measurement came from one GLP-1 cohort, which the previous entry flagged as its main limit. The
   second cohort is independent in every way that matters: a different laboratory, a different

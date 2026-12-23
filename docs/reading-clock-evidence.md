@@ -118,7 +118,11 @@ inflates the age separation 2.7-fold and flips the verdict. A programme powering
 concludes a dozen animals is ample when the per-animal question needs hundreds.
 → [Per-animal detectability](per-animal-detectability.md) · `assess_per_animal_detectability`
 
-**It replicates.** An independent cohort — different laboratory, intervention (4F partial
+**It replicates in three cohorts, and gets worse.** In 656 human blood samples the inflation is
+**4.39× (95% interval 3.85–5.15)**, rising to **6.27×** when whole plates rather than just subjects
+are held out — so subject-level cross-validation, which feels sufficient, still leaves a 1.42× batch
+component. Held-out AUC stays at 0.991: clocks track age fine; what inflates is d′, which is what
+every power calculation rests on. An independent mouse cohort — different laboratory, intervention (4F partial
 reprogramming), array and design — gives the same 2.7× age-separation inflation, moving its own
 sample-size answer from 69 to 254 animals per arm. The per-split interval there is 1.55 to 6.04,
 excluding 1, so the inflation is real in both; but with only 4 young animals the two-figure
