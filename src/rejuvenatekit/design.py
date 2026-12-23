@@ -1128,3 +1128,142 @@ def fit_reset_kinetics(
         baseline=early,
         plateau=late,
     )
+
+
+class InterventionDirection(BaseModel):
+    """Whether an intervention reverses age or compresses the axis toward a shared state.
+
+    An aged-treated-against-aged-control study cannot tell these apart, and that is how nearly
+    every intervention study is run. A GLP-1 receptor agonist moves aged mice 0.129 of the
+    young-to-aged gap toward young at p below 0.0001, chip-controlled -- which read alone is a
+    thirteen percent rejuvenation. The same drug moves YOUNG mice 0.192 the other way, so both arms
+    converge and a third of the age separation disappears.
+
+    The discriminator is the young arm, which costs one more group of animals that are not aged.
+    Genuine reversal moves the aged arm toward young and leaves the young arm where it is.
+    Compression moves both arms toward a common point, and the young arm moves the wrong way.
+    """
+
+    name: str
+    young_shift: float
+    aged_shift: float
+    control_separation: float
+    treated_separation: float
+    interaction_p_value: float
+
+    @property
+    def compression(self) -> float:
+        """Share of the young-to-aged separation the intervention removes."""
+        if self.control_separation == 0:
+            return float("nan")
+        return 1.0 - self.treated_separation / self.control_separation
+
+    #: Share of the aged arm's movement that the young arm must move the WRONG way before the
+    #: pattern counts as compression rather than reversal. A genuine reversal also shrinks the
+    #: young-to-aged separation, so a significant interaction alone cannot separate the two, and
+    #: noise in the young arm will put its shift slightly the wrong way often enough to matter.
+    #: At a quarter, the measured GLP-1 readings (young +0.192 against aged -0.129, a share of
+    #: 1.49) are compression, while a young arm that merely jitters is not.
+    compression_share_threshold: float = 0.25
+
+    @property
+    def young_arm_share(self) -> float:
+        """Give the young arm's wrong-way movement as a share of the aged arm's movement."""
+        if self.aged_shift == 0:
+            return float("inf") if self.young_shift > 0 else 0.0
+        return float(self.young_shift / abs(self.aged_shift))
+
+    @property
+    def arms_move_oppositely(self) -> bool:
+        """True when the young arm moves toward aged by enough to matter against the aged arm."""
+        return (
+            self.young_shift > 0 > self.aged_shift
+            and self.young_arm_share >= self.compression_share_threshold
+        )
+
+    @property
+    def verdict_is_rejuvenation(self) -> bool:
+        """True only when the aged arm improves and the young arm is not pushed the other way."""
+        return self.aged_shift < 0 and not (
+            self.arms_move_oppositely and self.interaction_p_value < 0.05
+        )
+
+    def verdict(self) -> str:
+        """Say whether the readings support reversal or compression, and what is missing."""
+        head = (
+            f"{self.name}: aged arm {self.aged_shift:+.3f}, young arm {self.young_shift:+.3f}, "
+            f"separation {self.control_separation:.3f} to {self.treated_separation:.3f} "
+            f"({self.compression * 100:.1f}% removed, young-arm share "
+            f"{self.young_arm_share:+.2f}, interaction p = {self.interaction_p_value:.4f})."
+        )
+        if self.arms_move_oppositely and self.interaction_p_value < 0.05:
+            return (
+                head + " COMPRESSION, NOT REJUVENATION: the arms move toward each other, so the"
+                " aged arm's improvement is a convergence on a shared state rather than a move"
+                " toward youth. Reported without the young arm this reads as rejuvenation."
+            )
+        if self.aged_shift >= 0:
+            return head + " NO BENEFIT: the aged arm did not move toward young."
+        return (
+            head + " CONSISTENT WITH REJUVENATION: the aged arm improved and the young arm was"
+            " not pushed the other way. That rules out compression on this axis; it does not"
+            " establish that the change is age itself rather than anything else the axis reads."
+        )
+
+
+def assess_intervention_direction(
+    young_control: Sequence[float],
+    young_treated: Sequence[float],
+    aged_control: Sequence[float],
+    aged_treated: Sequence[float],
+    *,
+    draws: int = 20000,
+    seed: int = 0,
+    name: str = "intervention",
+) -> InterventionDirection:
+    """Say whether an intervention reverses age or compresses the clock axis.
+
+    Each argument is one reading per SUBJECT, not per sample: average a subject's tissues or
+    replicates first, or arrays will be counted as animals. Readings may be on any scale, though a
+    scale on which control arms sit at 0 and 1 makes the shifts easy to read.
+
+    A young treated arm is required, because it is the only thing that separates the two
+    explanations. Without one, no amount of aged-arm significance distinguishes them.
+    """
+    arms = {
+        "young_control": np.asarray(young_control, dtype=float),
+        "young_treated": np.asarray(young_treated, dtype=float),
+        "aged_control": np.asarray(aged_control, dtype=float),
+        "aged_treated": np.asarray(aged_treated, dtype=float),
+    }
+    for label, values in arms.items():
+        if len(values) < 3:
+            raise ValueError(f"{name}: {label} needs at least three subjects, got {len(values)}")
+        if not np.all(np.isfinite(values)):
+            raise ValueError(f"{name}: {label} must be all finite")
+
+    yc, yt = arms["young_control"], arms["young_treated"]
+    ac, at = arms["aged_control"], arms["aged_treated"]
+    sep_c = float(ac.mean() - yc.mean())
+    sep_t = float(at.mean() - yt.mean())
+    observed = sep_t - sep_c
+
+    rng = np.random.default_rng(seed)
+    young = np.concatenate([yc, yt])
+    aged = np.concatenate([ac, at])
+    y_drug = np.array([0] * len(yc) + [1] * len(yt))
+    a_drug = np.array([0] * len(ac) + [1] * len(at))
+    null = np.empty(draws, dtype=float)
+    for i in range(draws):
+        yp, ap = rng.permutation(y_drug), rng.permutation(a_drug)
+        null[i] = (aged[ap == 1].mean() - young[yp == 1].mean()) - (
+            aged[ap == 0].mean() - young[yp == 0].mean()
+        )
+    return InterventionDirection(
+        name=name,
+        young_shift=float(yt.mean() - yc.mean()),
+        aged_shift=float(at.mean() - ac.mean()),
+        control_separation=sep_c,
+        treated_separation=sep_t,
+        interaction_p_value=float((np.abs(null) >= abs(observed)).mean()),
+    )

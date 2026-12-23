@@ -44,6 +44,43 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **A clock reduction in an aged-only design is not evidence of rejuvenation: the GLP-1 agonist
+  exenatide COMPRESSES the age axis from both ends, and `assess_intervention_direction` ships the
+  check.** Every other result here concerns reprogramming, but the reset-or-subtraction question
+  applies to anything that lowers a clock. GSE279437 tests exenatide and rapamycin in aged mice on
+  the mammalian array: 72 animals, up to 11 tissues each, and sample names that are sentrix
+  identifiers so chip can be controlled rather than assumed. The axis is a young-against-aged
+  discriminant built from CONTROLS only, validated with splits by animal, held-out AUC 0.964 plus or
+  minus 0.019, scaled so young control is 0 and aged control is 1.
+  The aged arm alone looks like rejuvenation: exenatide moves aged animals -0.129 at Welch p below
+  0.0001 and rapamycin -0.123 at p 0.0095, about a thirteen percent reduction, with variance not
+  collapsed so it is not a reset. It survives the control the 4F arrays could never support, since
+  16 of 32 chips carry both aged arms and the within-chip paired contrast across those 16 chips is
+  -0.198 at SE 0.041 and p 0.0002.
+  The young arm says otherwise. The same drug moves YOUNG animals +0.192 toward the aged end at p
+  below 1e-6, further than it moves aged animals toward young. The young-to-aged separation falls
+  from 0.990 to 0.669, so 32.4 percent of the age separation is removed, with an age-by-drug
+  interaction of -0.321 at permutation p below 0.0001 and simple effects pointing in opposite
+  directions. The drug's effect on this axis is a COMPRESSION toward a shared state, not a
+  translation toward youth, and an aged-treated-against-aged-control design, which is how
+  essentially all of these are run, would report the thirteen percent reduction and call it
+  rejuvenation. Only a young treated arm distinguishes them, and almost no study includes one,
+  though it is the cheapest possible addition to the design.
+  assess_intervention_direction ships the check and refuses a design without a young treated arm.
+  Building it exposed a flaw in the first version of the logic, caught by a test on simulated
+  reversal: a genuine reversal ALSO shrinks the separation, so a significant interaction cannot
+  discriminate, and noise puts the young arm slightly the wrong way often enough to matter. The
+  discriminator is young_arm_share, the young arm's movement as a share of the aged arm's, with
+  compression called only above a quarter; the GLP-1 readings sit at 1.48.
+  What this does NOT establish: the young effect may be real biology, since a GLP-1 agonist
+  plausibly shifts metabolic state in a healthy young animal, and if the axis partly reads metabolic
+  status both movements are genuine. That is the point rather than a discount, because the
+  measurement cannot separate younger from shifted-toward-a-drug-specific-state and the aged arm
+  alone cannot reveal which happened. It does not say the drugs are useless, since they may act
+  through mechanisms this axis does not track. Rapamycin is unresolved, as there is no young
+  rapamycin arm and its -0.123 carries the same ambiguity. Limits: 8 young treated animals, an axis
+  that is a discriminant rather than a calibrated clock so units are fractions of the young-to-aged
+  gap and not years, and one axis in one cohort.
 - **Direct conversion loses donor identity to PASSAGE, not to the conversion, so de-aging and
   identity loss are separable in time as well as mechanism.** The endpoint said donor ordering
   survives conversion, but an endpoint cannot tell a parallel shift from a path that converges
