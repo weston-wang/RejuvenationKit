@@ -74,25 +74,54 @@ Six of nine chips carry both arms, 44 of the 60 samples. The finding survives ev
     (p = 0.153). A *partial* reset cannot be excluded, and the tool says so rather than rounding
     to the cleaner claim.
 
-!!! warning "The two mechanisms rest on different evidence, not one test run twice"
+!!! danger "The decisive test has now been run on reprogramming, and it does not support the contrast"
 
-    The iPSC panel has 21 somatic donors and 6 iPSC donors, and **they are not the same donors**.
-    No paired ordering correlation can be computed there, so the reset was established by the
-    variance collapse and by the distance to embryonic cells instead. Only the direct-conversion
-    dataset is donor-paired. The contrast between the two mechanisms is therefore a comparison
-    across study designs, not the same measurement applied twice, and it would be worth far more
-    if someone ran the paired test on a reprogramming time course.
+    The iPSC panel's somatic and iPSC samples come from different donors, so the reset was
+    established there **without** a paired ordering test — by the variance collapse and the distance
+    to embryonic cells. One paired reprogramming dataset does exist. The Sendai experiment sorts
+    SSEA4-positive cells, on the pluripotency route, against CD13-positive fibroblasts that are not,
+    from the **same dish, same donor, same day**, so culture and batch are identical by
+    construction. CD13 is the before reading and SSEA4 the after one, for the same donor.
 
-!!! success "Epigenetic age can fall without resetting cell identity"
+    | axis | dish-matched pairs | pair-level r | donor-level r | mechanism |
+    | ---: | ---: | ---: | ---: | --- |
+    | 1 (clock) | 11 | +0.474 (p = 0.141) | **+0.935 (p = 0.066)** | undetermined |
+    | 2 | 11 | +0.270 (p = 0.422) | +0.673 (p = 0.327) | undetermined |
 
-    iPSC reprogramming destroys donor age ordering; direct conversion preserves it at r ≈ 0.97,
-    under the strictest control the data allows. The age reduction and the identity reset are
-    **separable**, and direct conversion separates them.
+    Four donors cannot resolve a correlation, so `classify_age_change` returns **undetermined** on
+    both axes rather than naming a mechanism. But the point estimate on the clock axis is +0.935:
+    donors largely **keep their order** through reprogramming, which leans toward subtraction, not
+    reset.
 
-    That matters therapeutically. The standing objection to reprogramming is that rejuvenation
-    looks inseparable from dedifferentiation, which is where the teratoma risk lives. It is not
-    inseparable — these are two mechanisms, they leave different fingerprints on the same
-    measurement, and the fingerprint costs nothing extra to read.
+    **So the two-mechanism contrast on this page is not established.** The reprogramming side rests
+    on unpaired evidence, and the only paired test available leans against it while being too small
+    to settle it. The direct-conversion result (r = +0.976, 12 donors, same-chip controlled) stands
+    on its own; the claim that reprogramming *differs* from it does not yet.
+
+    What would settle it is unchanged and still cheap: the paired ordering test on a reprogramming
+    time course with enough donors. It needs no new experiment, only a dataset with the same donors
+    measured before and after.
+
+!!! info "What survives, and what the discriminator is for"
+
+    The direct-conversion result stands on its own and is the solid part: across 12 donors, under
+    the strictest control the data allows, **donor age ordering comes through a change of cell
+    identity at r ≈ 0.97**. Whatever that clock axis measures was lowered without erasing where each
+    donor started. That is worth knowing on its own terms, because it is the first reading here that
+    a chip control could not break.
+
+    What is **not** established is the contrast — that reprogramming behaves differently. The
+    paired test above leans the other way and cannot resolve, and the unpaired evidence for a reset
+    (variance collapse, distance to embryonic cells, no donor-age dependence) is consistent with a
+    reset but does not demonstrate one against the paired alternative.
+
+    The durable contribution is therefore the **discriminator**, not a verdict on either
+    intervention. A clock reading going down is compatible with two mechanisms whose therapeutic
+    implications differ completely, and almost nobody reports which one produced it. It costs
+    nothing to check: a paired before-and-after reading per subject, which these experiments already
+    generate. `classify_age_change` runs it, and on the data available it returns *undetermined*
+    twice and *subtraction with narrowing* once — which is the honest state of the evidence, and an
+    argument for collecting the paired designs that would resolve it.
 
 !!! warning "What the year counts are not"
 

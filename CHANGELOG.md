@@ -44,6 +44,23 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **The decisive paired test has now been RUN on reprogramming, and it does not support the
+  two-mechanism contrast.** The iPSC panel's somatic and iPSC samples come from different donors,
+  so the reset was established there without a paired ordering test, by the variance collapse and
+  the distance to embryonic cells. One paired reprogramming dataset does exist: the Sendai
+  experiment sorts SSEA4-positive cells, on the pluripotency route, against CD13-positive
+  fibroblasts that are not, from the same dish, same donor and same day, so culture and batch are
+  identical by construction. CD13 is the before reading and SSEA4 the after one.
+  Across 11 dish-matched pairs and 4 donors: axis 1 gives a pair-level r of +0.474 (p = 0.141) and
+  a donor-level +0.935 (p = 0.066); axis 2 gives +0.270 (p = 0.422) and +0.673 (p = 0.327).
+  classify_age_change returns UNDETERMINED on both, because four donors cannot resolve a
+  correlation. But the point estimate on the clock axis is +0.935: donors largely KEEP their order
+  through reprogramming, which leans toward subtraction rather than reset.
+  So the contrast is not established. The reprogramming side rests on unpaired evidence and the only
+  paired test available leans against it while being too small to settle it. The direct-conversion
+  result stands on its own; the claim that reprogramming DIFFERS from it does not yet. What would
+  settle it needs no new experiment, only a reprogramming time course with the same donors measured
+  before and after.
 - **`classify_age_change` ships the reset-against-subtraction discriminator as a tested call.**
   The distinction was recorded in the documentation but not in the API, so no one could run it. It
   now takes a subject-keyed reading before and after, paired, and reports the variance ratio, the
