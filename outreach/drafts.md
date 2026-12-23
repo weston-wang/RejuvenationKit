@@ -4,6 +4,14 @@ Ready-to-send text. Every number here comes from the repository's reproducible s
 (`paper/reproduce.py`, `examples/itp_lifespan_reanalysis.py`). Send these from your own accounts
 and edit them freely; do not send them as written without reading them.
 
+**Superseded lead.** Since these were written, the strongest result in the project changed. Open any
+cold email to a reprogramming or geroprotector group with the per-animal detectability finding
+(`docs/per-animal-detectability.md`): a 70-fold swing in required sample size from one analysis
+choice that is standard practice, replicated in three cohorts across two species. It is immediately
+useful to a lab whatever they conclude about reprogramming, which is what gets a reply. Numbers in
+the drafts below that concern effect sizes should be checked against
+`docs/what-survives.md` before sending.
+
 **Updated after the OSK work.** Draft 6 below is the strongest material and did not exist when
 these were written: it leads with a methodological finding that is useful to a reprogramming lab
 regardless of what they think of the null, which is the only kind of cold email that gets read.
