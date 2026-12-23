@@ -76,6 +76,7 @@ from rejuvenatekit.combinations import (
 )
 from rejuvenatekit.design import (
     AdaptiveFeasibility,
+    AgeChangeMechanism,
     AxisConsistency,
     DispersionTest,
     EffectiveChannels,
@@ -84,6 +85,7 @@ from rejuvenatekit.design import (
     adaptive_processing_affordable,
     assert_batch_not_confounded,
     assess_axis_consistency,
+    classify_age_change,
     dispersion_test,
     effective_channel_count,
     manifold_departure,
@@ -287,6 +289,7 @@ from rejuvenatekit.workflow import (
 __all__ = [
     "AdaptiveFeasibility",
     "AgeAcceleration",
+    "AgeChangeMechanism",
     "AggregationPolicy",
     "ArmBalance",
     "ArmComparison",
@@ -478,6 +481,7 @@ __all__ = [
     "balanced_factorial_allocation",
     "calibrate_in_experiment",
     "check_arm_balance",
+    "classify_age_change",
     "clock_calibration_spread",
     "clock_gain",
     "clock_observations",

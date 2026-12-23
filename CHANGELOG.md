@@ -44,6 +44,22 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **`classify_age_change` ships the reset-against-subtraction discriminator as a tested call.**
+  The distinction was recorded in the documentation but not in the API, so no one could run it. It
+  now takes a subject-keyed reading before and after, paired, and reports the variance ratio, the
+  ordering correlation and which mechanism they point to. The ordering correlation is the
+  discriminator to trust because it is scale-free: an offset, an arm with more noise, or cells read
+  far outside a clock's training range cannot fool it, and all three applied to the data this came
+  from.
+  It is stricter than the prose it came from. On the real direct-conversion readings it returns
+  'subtraction with narrowing' rather than clean subtraction, because the spread ratio of 0.37 does
+  fall below half even though Levene cannot resolve it at twelve donors (p = 0.153), so a partial
+  reset cannot be excluded. The documentation has been corrected to match.
+  Building it also exposed an asymmetry worth stating: the iPSC panel has 21 somatic and 6 iPSC
+  donors and they are NOT the same donors, so no paired ordering test can be run there and the
+  reset rests on the variance collapse and the distance to embryonic cells instead. Only the
+  direct-conversion dataset is donor-paired, so the contrast between the two mechanisms is a
+  comparison across study designs rather than one measurement applied twice.
 - **Epigenetic age can fall WITHOUT resetting cell identity: direct conversion subtracts where
   iPSC reprogramming resets.** A clock going down does not say how it went down. A reset moves
   every cell to one fixed destination, so donor spread collapses and donor age ordering is

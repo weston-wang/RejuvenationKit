@@ -38,7 +38,7 @@ with the Sendai result, where the effect was identical in young and old donors a
 span the axes resolve between them, and with the identity-subspace finding that 85–90% of the in
 vitro effect lies inside the identity subspace. Three routes, one answer: a reset.
 
-## Direct conversion subtracts
+## Direct conversion subtracts, with some narrowing
 
 GSE295849 converts human blood endothelial progenitors **directly** into induced neural stem
 cells, never passing through pluripotency, across **12 donors** — and reports epigenetic de-aging
@@ -65,6 +65,23 @@ Six of nine chips carry both arms, 44 of the 60 samples. The finding survives ev
 | all donors | 12 | −36.50 y (SE 7.75) | r = +0.976 |
 | chips carrying both arms | 10 | −41.98 y (SE 5.52) | r = +0.967 |
 | **same donor, same chip** | 10 | **−37.45 y (SE 6.42)** | — |
+
+!!! note "The shipped classifier is stricter than the heading"
+
+    `classify_age_change` calls this **"subtraction with narrowing"**, not clean subtraction. The
+    ordering survived, so the subjects did not converge on one destination — but the spread ratio
+    of 0.37 does fall below half, even though Levene cannot resolve it at twelve donors
+    (p = 0.153). A *partial* reset cannot be excluded, and the tool says so rather than rounding
+    to the cleaner claim.
+
+!!! warning "The two mechanisms rest on different evidence, not one test run twice"
+
+    The iPSC panel has 21 somatic donors and 6 iPSC donors, and **they are not the same donors**.
+    No paired ordering correlation can be computed there, so the reset was established by the
+    variance collapse and by the distance to embryonic cells instead. Only the direct-conversion
+    dataset is donor-paired. The contrast between the two mechanisms is therefore a comparison
+    across study designs, not the same measurement applied twice, and it would be worth far more
+    if someone ran the paired test on a reprogramming time course.
 
 !!! success "Epigenetic age can fall without resetting cell identity"
 
