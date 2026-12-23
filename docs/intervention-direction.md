@@ -125,9 +125,9 @@ has no resolvable relationship to aging.
     along the aging direction. Any sufficiently large change in the methylome has *some* component
     on the axis, and the clock cannot report that the change was off-axis.
 
-    **This resolves rapamycin without a young arm.** Its missing young group left the compression
-    reading ambiguous; its *direction* settles it. Orthogonal to aging, and orthogonal to the other
-    drug, its clock reduction is the same kind of shadow.
+    **Rapamycin is not the same case — see the decomposition below.** An earlier version of this
+    page concluded from the angles that its reduction was "the same kind of shadow". A direct test
+    of the along-aging component does not support that, and the claim is withdrawn.
 
 !!! warning "Stated precisely"
 
@@ -138,6 +138,51 @@ has no resolvable relationship to aging.
     The 88.2° between tissues also means there is no single aging direction to be aligned with —
     each tissue has its own, which agrees with this project's earlier finding that tissue aging
     directions are 64° to 84° apart. The comparisons above are therefore within-tissue throughout.
+
+## How much of each effect lies along aging: the decomposition
+
+"No resolvable alignment" leans on a noise ceiling. A cleaner test decomposes each drug's effect
+into a component **along** the aging direction and a component orthogonal to it, and tests the
+along-aging component against a null built by permuting treatment labels among that tissue's aged
+animals. The permutation carries the same noise as the estimate, so no ceiling is needed.
+
+A genuine reversal puts a large **negative** share along aging, consistently across tissues. A
+shadow puts a share near zero, in inconsistent directions, however large the total movement.
+
+| drug | median share along aging | tissues negative | sign test | Wilcoxon (share < 0) | tissues at p<0.05 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| **exenatide** | **+7.8%** | 5 of 11 | p = 0.726 | **p = 0.585** | 1, chance expects 0.6 |
+| **rapamycin** | **−21.1%** | 6 of 7 | p = 0.0625 | **p = 0.0156** | 1 (adipose, −88.7%, p = 0.005) |
+
+!!! success "The decomposition separates two interventions that the clock cannot"
+
+    The clock scalar calls them the same: −0.129 and −0.123. The decomposition does not.
+
+    - **Exenatide is a shadow.** Its along-aging share is +7.8%, the sign splits 5 against 6 across
+      tissues, and the single tissue reaching p < 0.05 is what 11 tests produce by chance — and it
+      points the *wrong* way (+46.5%). The clock reduction is a projection of a large off-axis
+      movement.
+    - **Rapamycin is not.** Its share is negative in 6 of 7 tissues with a median of −21%, Wilcoxon
+      p = 0.0156, and −88.7% at p = 0.005 in adipose. Modest, but consistently along the aging
+      direction.
+
+    Between drugs the difference is marginal on its own (Mann–Whitney p = 0.075); the asymmetry in
+    the within-drug consistency is the stronger signal.
+
+    **This is the clearest validation the method gets.** Rapamycin is the intervention with robust
+    cross-species lifespan evidence; GLP-1 agonism is not an established geroprotector. Given only
+    the methylation data and a clock, the two are indistinguishable. Given the decomposition, they
+    separate — and in the direction the independent evidence already points.
+
+!!! warning "The correction this forced"
+
+    The angle analysis above concluded that **both** drugs were shadows. For rapamycin that was too
+    strong, and it is withdrawn. Angles near 90° in 23,000 dimensions are a weak instrument; the
+    decomposition with a permutation null is the right test, and it says the two drugs differ.
+
+    Limits: 5 rapamycin animals across 7 tissues, so the Wilcoxon rests on 7 values; the "share
+    along aging" is relative to each tissue's own aging direction, which is itself estimated from 22
+    young and 14 aged animals; and a modest real alignment in exenatide is not excluded.
 
 ## The check, as a call
 

@@ -44,6 +44,29 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **The decomposition separates two interventions the clock cannot, and corrects the previous
+  entry: rapamycin is NOT a shadow.** 'No resolvable alignment' leaned on a noise ceiling. A cleaner
+  test decomposes each drug's effect into a component along the aging direction and one orthogonal
+  to it, with a null built by permuting treatment labels among that tissue's aged animals, so the
+  permutation carries the same noise as the estimate and no ceiling is needed.
+  Exenatide is a shadow: its along-aging share is +7.8 percent, the sign splits 5 against 6 across
+  eleven tissues, sign test p 0.726 and Wilcoxon p 0.585, and the single tissue reaching p below
+  0.05 is what eleven tests give by chance and points the WRONG way at +46.5 percent.
+  Rapamycin is not: its share is negative in 6 of 7 tissues with a median of -21 percent, sign test
+  p 0.0625, Wilcoxon p 0.0156, and -88.7 percent at p 0.005 in adipose. Modest, but consistently
+  along the aging direction. Between drugs the difference is marginal alone (Mann-Whitney p 0.075);
+  the asymmetry in within-drug consistency is the stronger signal.
+  The clock scalar calls the two identical at -0.129 and -0.123. The decomposition does not, and
+  that is the clearest validation this method gets: rapamycin is the intervention with robust
+  cross-species lifespan evidence while GLP-1 agonism is not an established geroprotector, so given
+  only a clock the two are indistinguishable, and given the decomposition they separate in the
+  direction the independent evidence already points.
+  THE CORRECTION: the previous entry concluded from angles that BOTH drugs were shadows. For
+  rapamycin that was too strong and is withdrawn. Angles near 90 degrees in 23,000 dimensions are a
+  weak instrument; the decomposition with a permutation null is the right test.
+  Limits: 5 rapamycin animals across 7 tissues, so the Wilcoxon rests on 7 values; the share is
+  relative to each tissue's own aging direction, itself estimated from 22 young and 14 aged animals;
+  and a modest real alignment in exenatide is not excluded.
 - **The clock reads a shadow: neither drug moves along the aging direction, and two orthogonal
   mechanisms produce the same clock reduction.** A projection onto one axis cannot say whether a
   drug moves cells ALONG the aging direction or somewhere else, with the clock reading an
