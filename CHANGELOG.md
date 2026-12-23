@@ -56,12 +56,18 @@ Keep a Changelog format.
   signs, every tissue.
   Since the in vitro result is routinely what justifies in vivo programs, that inference does not
   hold: the two interventions leave different fingerprints on the same measurement.
-  It also reframes the in vivo question. A collapse means every subject arrives at one place; a
-  spread means some moved and others did not. The field measures MEAN epigenetic age, which is the
-  wrong statistic for a spread: a trial where a third of animals respond strongly and the rest not
-  at all reads as a null in the mean and as a variance increase in the spread, which is what these
-  arrays look like. In vivo analyses should report whether treated spread rose and identify
-  responders, not test the mean alone.
+  A spread invites the conclusion that in vivo analyses should identify RESPONDERS rather than
+  test means. That conclusion is testable and it FAILS, so it is withdrawn. Each animal is
+  measured in six tissues, and a real responder must respond across its tissues, so its six
+  readings will agree; that test's support is tissues per animal, not animals. After removing the
+  batch group, within-animal ICC across tissues is +0.051 in treated animals against +0.056 in
+  controls, and cross-tissue consistency is -0.136 against -0.090, difference p = 0.26. Treated
+  animals are no more internally consistent than controls. With all animals the treated ICC looks
+  like +0.347, but that is carried entirely by animals 303 and 304, both age 2.08, the
+  batch-confounded group, showing 5 of 6 and 6 of 6 tissues below zero while every other treated
+  animal sits near zero or positive. The apparent responders ARE the batch artifact, so the
+  variance increase lives in tissue-level readings rather than animal-level response, which is what
+  a technical cause looks like and no chip identifier exists to rule one out.
   Solid: the ABSENCE of the collapse, since every point estimate sits on the other side of 1, which
   does not depend on the increase being significant. Not solid: the size of the increase. These
   tissues share animals so six tests are not six confirmations, the pooled six-tissue test falls to

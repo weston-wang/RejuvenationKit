@@ -195,21 +195,37 @@ batch-confounded age group removed:
     routinely what justifies in vivo programs, that inference does not hold: the two interventions
     leave different fingerprints on the same measurement.
 
-!!! success "It also reframes the in vivo question"
+!!! failure "The responder reading does not survive — withdrawn"
 
     A collapse means every subject arrives at one place; a spread means some moved and others did
-    not. The in vivo data shows spread. The field measures **mean** epigenetic age, which is the
-    wrong statistic for that: a trial where a third of animals respond strongly and the rest not at
-    all reads as a null in the mean and as a variance increase in the spread — which is what these
-    arrays look like. In vivo analyses should report whether treated spread rose, and identify
-    responders, rather than testing the mean alone.
+    not. That invites the conclusion that in vivo analyses should identify **responders** rather
+    than test means. The conclusion is testable, and it fails.
 
-    What is **solid** is the absence of the collapse: every point estimate sits on the other side
-    of 1, and that does not depend on the increase being significant. What is **not** solid is the
-    size of the increase — these tissues share animals, so six tests are not six confirmations,
-    the pooled six-tissue test falls to p = 0.23 after the batch control because averaging shrinks
-    both arms to 7 against 10 animals, and no chip identifier is available for these arrays, so a
-    technical contribution cannot be excluded.
+    Each animal is measured in six tissues, so a real responder — one whose biology changed — must
+    respond *across* its tissues, and its six readings will agree. That test's support is tissues
+    per animal, not animals, so the cohort size does not bind it.
+
+    | after removing the batch group | treated | control |
+    | --- | ---: | ---: |
+    | within-animal ICC across tissues | **+0.051** | **+0.056** |
+    | cross-tissue consistency | −0.136 | −0.090 (difference p = 0.26) |
+
+    Treated animals are **no more internally consistent than controls**. With all animals included
+    the treated ICC looks like +0.347, but that is carried entirely by animals 303 and 304 — both
+    age 2.08, the batch-confounded group — which show 5 of 6 and 6 of 6 tissues below zero while
+    every other treated animal sits near zero or positive.
+
+    So the apparent responders are the batch artifact. **The in vivo variance increase does not
+    have responder structure**: it lives in tissue-level readings rather than in animal-level
+    response. That is what a technical or per-array cause looks like, and no chip identifier is
+    available for these arrays to rule one out. Any claim that these data reveal responders,
+    including the one this page made before this test was run, is not supported.
+
+    The surviving claim is narrower and still useful: the in vitro collapse is **absent** in vivo,
+    every point estimate on the other side of 1, so the in vitro result is not evidence for the in
+    vivo one. What the in vivo spread *is* remains unresolved, and distinguishing real
+    heterogeneity from measurement noise needs the chip metadata or a replicate design, not more
+    analysis of these arrays.
 
 ## No dose-response in duration
 
