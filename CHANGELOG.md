@@ -44,6 +44,39 @@ Keep a Changelog format.
   declared, never silently allowed.
   The projection re-orthonormalises the basis after restricting it to the clock's CpGs, since
   restriction breaks orthonormality and an un-normalised basis would misreport the share.
+- **The reset is a property of COMPLETION, not of switching the factors on, which reconciles the
+  paired and unpaired evidence and bears directly on partial-reprogramming therapy.** The paired
+  test on mid-reprogramming cells and the unpaired reset evidence looked contradictory. GSE34688
+  resolves them: it is the one case where the same donors are measured before and after a COMPLETED
+  round trip through pluripotency, taking MSCs from five donors, reprogramming three to iPSCs and
+  re-differentiating those back to MSCs, with three embryonic lines as the destination.
+  MSC start: mean -26.61, SD 5.92. iP-MSC after the round trip: -123.98, SD 1.40. Embryonic
+  destination: -109.31, SD 7.58. Every donor lands about 14 from the embryonic mean and about 98
+  from its own starting point, seven times closer to the destination than to itself. On the three
+  paired donors the variance falls from 4.90 to 0.99, a 4.9-fold collapse, and no donor signature
+  remains on the aging axis (ICC +0.19, permutation p = 0.340). The ordering test still refuses to
+  run on three donors, correctly.
+  Four regimes then line up: direct conversion that is never pluripotent carries ordering at
+  r = +0.976 over 12 donors; Sendai SSEA4 cells at days 9 to 15, mid-reprogramming, carry it at
+  +0.935 with no collapse; a completed round trip has no donor signature and a 0.203 spread ratio;
+  unpaired iPSC against somatic gives 0.23. The aging axis is intact at days 9 to 15 and erased
+  after the pluripotent transition, and the erasure survives re-differentiation. The reset is
+  therefore not a graded quantity that a partial protocol collects a fraction of.
+  Why that matters for a therapy: every in vivo partial-reprogramming protocol operates in the
+  regime where donor ordering is still intact. For safety that is encouraging, since the clock
+  reduction is not a partial slide toward pluripotency on the aging axis and the therapeutic window
+  is the regime that has not erased cell identity. For inference it is a warning, since results from
+  FULL reprogramming cannot predict partial-protocol outcomes: they are different regimes rather
+  than different doses of one. It also explains this project's earlier no-dose-response finding, as
+  a reset appearing at completion rather than accumulating predicts no graded effect of duration
+  within the partial window.
+  On validation: the published claim is that donor-derived differences are RETAINED. On the aging
+  axis they are not (p = 0.340), which refines rather than contradicts it. Whatever donor memory
+  survives reprogramming genome-wide, and some demonstrably does, age is not part of it.
+  Limits: three paired donors here, four in the Sendai arm at p = 0.066, twelve only for direct
+  conversion; the iP-MSC reading is a round trip rather than the pluripotent state itself; and the
+  completion threshold is an inference from three regimes, not a measured transition, which would
+  need a time course sampled across the pluripotent transition in the same donors.
 - **The decisive paired test has now been RUN on reprogramming, and it does not support the
   two-mechanism contrast.** The iPSC panel's somatic and iPSC samples come from different donors,
   so the reset was established there without a paired ordering test, by the variance collapse and

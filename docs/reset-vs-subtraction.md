@@ -102,6 +102,70 @@ Six of nine chips carry both arms, 44 of the 60 samples. The finding survives ev
     time course with enough donors. It needs no new experiment, only a dataset with the same donors
     measured before and after.
 
+## The reset is a property of completion
+
+The paired test on mid-reprogramming cells and the unpaired reset evidence looked contradictory.
+A third dataset resolves them, and it is the one case where the same donors are measured before
+and after a **completed** round trip through pluripotency.
+
+GSE34688 takes mesenchymal stromal cells from five donors, reprograms three of them to iPSCs, and
+re-differentiates those back to MSCs, with three embryonic lines as the destination. Its published
+title reports that the clones *retain donor-derived differences*.
+
+| group | n | mean | SD |
+| --- | ---: | ---: | ---: |
+| MSC (start) | 5 | −26.61 | 5.92 |
+| iP-MSC (completed round trip) | 8 | −123.98 | **1.40** |
+| embryonic (destination) | 3 | −109.31 | 7.58 |
+
+Every donor lands about 14 from the embryonic mean and about 98 from its own starting point —
+**seven times closer to the destination than to itself**. On the three paired donors the variance
+falls from 4.90 to 0.99, a **4.9× collapse**, and no donor signature remains on the aging axis
+(ICC +0.19, permutation p = 0.340). The ordering test still refuses to run on three donors, and
+correctly so.
+
+!!! success "Four regimes, one ordering"
+
+    | state | donor ordering | spread | donors |
+    | --- | --- | ---: | ---: |
+    | direct conversion, never pluripotent | **carried**, r = +0.976 | 0.37× | 12 |
+    | Sendai SSEA4 at days 9–15, mid-reprogramming | **carried**, r = +0.935 | 1.69×, no collapse | 4 |
+    | iP-MSC, completed round trip | **gone**, p = 0.340 | **0.203×** | 3 |
+    | iPSC against somatic, unpaired | not testable | 0.23× | 6 vs 21 |
+
+    The aging axis is **intact at days 9–15 and erased after the pluripotent transition**, and the
+    erasure survives re-differentiation. So the reset is a property of **completion**, not of
+    switching the factors on. It is not a graded quantity that a partial protocol collects a
+    fraction of.
+
+!!! warning "Why that matters for a therapy"
+
+    Every in vivo partial-reprogramming protocol operates in the regime where donor ordering is
+    still intact. Two consequences follow, pulling in opposite directions:
+
+    - **For safety, this is the encouraging reading.** Partial reprogramming's clock reduction is
+      not a partial slide toward pluripotency on the aging axis — at days 9–15 the donor's position
+      is still there. The therapeutic window is the regime that has not erased cell identity.
+    - **For inference, it is a warning.** Results from *full* reprogramming cannot be used to
+      predict partial-protocol outcomes, because they are different regimes rather than different
+      doses of one. A full-reprogramming clock reduction is a destination; a partial one is not.
+
+    This also explains the session's earlier no-dose-response finding: if the reset appears at
+    completion rather than accumulating, duration within the partial window should not produce a
+    graded clock effect, which is what was measured.
+
+!!! note "What this does and does not validate"
+
+    The published claim is that donor-derived differences are retained. On the **aging axis** they
+    are not (p = 0.340). That refines rather than contradicts it: whatever donor memory survives
+    reprogramming genome-wide — and some demonstrably does — **age is not part of it**. The two
+    readings answer different questions, and the discriminator was built to tell them apart.
+
+    Limits: three paired donors here, four in the Sendai arm at p = 0.066, twelve only for direct
+    conversion. The iP-MSC reading is a round trip rather than the pluripotent state itself. The
+    completion threshold is an inference from three regimes, not a measured transition — placing it
+    would need a time course sampled across the pluripotent transition in the same donors.
+
 !!! info "What survives, and what the discriminator is for"
 
     The direct-conversion result stands on its own and is the solid part: across 12 donors, under
