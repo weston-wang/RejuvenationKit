@@ -20,6 +20,7 @@ from rejuvenatekit.synergy.lifespan import (
     lifespan_scores,
     strip_direct_lifespan_edges,
 )
+from rejuvenatekit.synergy.network import MechanismNetwork
 from rejuvenatekit.synergy.stack import StackScorer, StackSearch
 
 FIXTURE = Path(__file__).parent / "data" / "synergy_catalog"
@@ -518,3 +519,61 @@ def test_a_substrate_gate_makes_two_agents_worth_more_than_their_sum() -> None:
     # so the gate is judged on the draws where both agents actually act.
     acted = together != alone
     assert float(np.mean(together[acted] > alone[acted])) == pytest.approx(1.0)
+
+
+def test_the_hill_response_is_convex_below_its_half_point() -> None:
+    """The alternative response must actually be able to produce supra-additivity."""
+    network = MechanismNetwork.load()
+    sampled = network.sample(1)
+    node = network.index["AMPK"]
+    drive = np.zeros(network.size)
+
+    def at(level: float, response: str) -> float:
+        drive[node] = level
+        state = network.simulate(sampled, drive, gain=1.0, response=response)
+        return float(state[0, node])
+
+    # Two sub-threshold inputs, under a cooperative response, are worth more than their sum;
+    # under tanh they never are. The half point is 0.5, so 0.2 each is well below it.
+    assert at(0.4, "hill") > 2 * at(0.2, "hill")
+    assert at(0.4, "tanh") < 2 * at(0.2, "tanh")
+
+
+def test_competing_hazards_compound_across_different_hallmarks() -> None:
+    """Cutting two independent causes of death is worth more than cutting either twice."""
+    from rejuvenatekit.synergy.alternatives import CompetingHazards
+
+    network = MechanismNetwork.load()
+    hazards = CompetingHazards(network, {"cellular_senescence": 0.5, "dysbiosis": 0.5})
+    polarity = np.ones(network.size)
+    one = np.zeros((1, network.size))
+    other = np.zeros((1, network.size))
+    for position, hallmark in enumerate(network.hallmark):
+        if hallmark == "cellular_senescence":
+            one[0, position] = 0.5
+        if hallmark == "dysbiosis":
+            other[0, position] = 0.5
+    apart = hazards.percent(one, polarity) + hazards.percent(other, polarity)
+    together = hazards.percent(one + other, polarity)
+    assert float(together[0]) > float(apart[0])
+
+
+def test_relief_lowers_a_hazard_but_cannot_argue_it_away() -> None:
+    """An agent can soften another's organ hazard, never cancel it."""
+    from rejuvenatekit.synergy.alternatives import relieved_organ_risks
+    from rejuvenatekit.synergy.toxicity import AgentToxicity, ToxEndpoint
+
+    record = AgentToxicity(
+        agent_id="a",
+        dose_low=10.0,
+        dose_high=10.0,
+        dose_basis="",
+        endpoints=(
+            ToxEndpoint(
+                "HEPATOCYTE_INJURY", "dose_threshold_mg_per_kg_day", 30.0, "dog", "NOAEL", 1.0, ""
+            ),
+        ),
+    )
+    plain = relieved_organ_risks(record, {})["HEPATOCYTE_INJURY"]
+    relieved = relieved_organ_risks(record, {"GSH_POOL": 1.0})["HEPATOCYTE_INJURY"]
+    assert 0.0 < relieved < plain

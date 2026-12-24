@@ -634,3 +634,43 @@ This was not a small correction. Before the fix the sweep showed departures of u
 points and a plausible-looking list of synergistic pairs; after it the largest departure in
 the catalog is +0.30. Most of the synergy the model appeared to find was the order the
 agents happened to be scored in.
+
+## Does the null survive a different model?
+
+"Combinations are not worth more than their parts" is a claim about dogs only if it is not a
+claim about tanh. The concave response, the single lifespan node and harm that ignores what
+else is in the bowl all push towards sub-additivity, so each was replaced by its opposite
+and the sweep re-run. `tools/run_synergy_sensitivity.py` does this over the 190 pairs of the
+top 20 entries.
+
+| Structure | Pairs beating additive | Largest departure | Median departure |
+| --- | --- | --- | --- |
+| Concave tanh, as calibrated | 1 of 190 | +0.34 | −0.19 |
+| Hill response, cooperativity 2, same gain | 21 of 190 | +15.0 | +2.27 |
+| Hill response, recalibrated to the ITP result | 13 of 190 | +1.49 | +0.40 |
+| Lifespan as competing hallmark hazards | 105 of 190 | +0.30 | 0.00 |
+| Net of harm, one agent relieving another | 6 of 190 | +0.34 | −0.19 |
+
+The second row is the honest hit: with a cooperative node response, two sub-threshold agents
+can be worth far more than their sum, and the model produces exactly that. The null as first
+stated did rest on the response shape.
+
+It does not survive as a *mechanism* claim, but it does survive as a *decision*. The third
+row is why. A model is only comparable to another once both are calibrated against the same
+measurement, and there is one measured combination outcome available: the ITP found
+rapamycin plus metformin 12 days short of additive on a 99.5-day gain. The Hill model
+reproduces that at a gain of 0.683, and at that gain the catalog's best pair beats its own
+sum by 1.5 percentage points, with a median departure of 0.4 — inside the 2.2-point
+resolution the same model has against known lifespan outcomes. So the two structures
+disagree about the sign of the typical interaction and agree that no pair in this catalog is
+worth choosing *for its combination effect*.
+
+The competing-hazards readout behaves exactly as the algebra says it should: cutting two
+independent causes of death compounds, so a majority of pairs turn supra-additive, and the
+amounts are tiny because the hallmarks these agents touch overlap heavily. Harm cancellation
+reaches six pairs, all of them an antioxidant relieving an oxidative organ hazard, and
+relief is capped so that a hazard can be softened but never argued away.
+
+What would settle it is data this model does not have: a measured dose-response curve for
+one of these agents at a canine outcome. Cooperativity is a statement about the shape of
+that curve, and nothing in the catalog measures one.

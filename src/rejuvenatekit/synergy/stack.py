@@ -185,7 +185,13 @@ class StackScorer:
             polarity=self.model.sampled.polarity,
             node_ids=self.model.sampled.node_ids,
         )
-        return self.model.network.simulate(network, drive, gain=self.model.gain)
+        return self.model.network.simulate(
+            network,
+            drive,
+            gain=self.model.gain,
+            response=self.model.response,
+            hill_exponent=self.model.hill_exponent,
+        )
 
     def benefit(self, agent_ids: tuple[str, ...]) -> npt.NDArray[np.float64]:
         """Per-draw benefit of giving every agent in ``agent_ids`` together.

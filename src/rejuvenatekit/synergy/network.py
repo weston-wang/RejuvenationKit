@@ -25,7 +25,7 @@ that reflects how little is known about the underlying biology in dogs.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -67,6 +67,23 @@ def _beta_draw(
     alpha = concentration * clipped
     beta = concentration * (1.0 - clipped)
     return rng.beta(alpha, beta)
+
+
+def _response_function(
+    response: str, exponent: float, half: float
+) -> Callable[[npt.NDArray[np.float64]], npt.NDArray[np.float64]]:
+    """Return the node response by name: a concave tanh, or a cooperative Hill curve."""
+    if response == "tanh":
+        return np.tanh
+    if response != "hill":
+        raise ValueError(f"unknown node response {response!r}")
+
+    def hill(x: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+        magnitude = np.abs(x) ** exponent
+        shaped: npt.NDArray[np.float64] = np.sign(x) * magnitude / (half**exponent + magnitude)
+        return shaped
+
+    return hill
 
 
 @dataclass(frozen=True)
@@ -241,6 +258,9 @@ class MechanismNetwork:
         iterations: int = 60,
         damping: float = 0.3,
         gain: float = 1.0,
+        response: str = "tanh",
+        hill_exponent: float = 2.0,
+        hill_half: float = 0.5,
     ) -> npt.NDArray[np.float64]:
         """Relax the network to a steady state under an external ``drive``.
 
@@ -253,8 +273,15 @@ class MechanismNetwork:
         curve a single agent sits. It is the one parameter of this model calibrated against
         measured combination data rather than taken from the knowledge base; see
         :func:`rejuvenatekit.synergy.evaluation.calibrate_gain`.
+
+        ``response`` chooses the node response. ``"tanh"`` is concave everywhere above
+        zero, so two inputs to one node are always sub-additive; ``"hill"`` is a signed Hill
+        curve with cooperativity, convex below its half-saturation point, where two
+        sub-threshold inputs can be worth more than their sum. The second is here so that
+        the model's answer about synergy can be shown not to be an artefact of the first.
         """
         drive = np.broadcast_to(drive, (network.draws, self.size)).astype(float)
+        shape = _response_function(response, hill_exponent, hill_half)
         state = np.zeros_like(drive)
         has_gate = bool(self.gate_parents)
         for _ in range(iterations):
@@ -271,7 +298,7 @@ class MechanismNetwork:
                     gated = (1.0 - alpha) * balanced + alpha * limiting
                     others = total[:, node_position] - parent_contribution.sum(axis=1)
                     total[:, node_position] = others + gated + negative
-            target = np.tanh(gain * (drive + total))
+            target = shape(gain * (drive + total))
             state = (1.0 - damping) * state + damping * target
         return state
 
