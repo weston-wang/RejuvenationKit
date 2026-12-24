@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "description": "Factors that make one dog's answer differ from the catalog average: how mortality divides by cause at each body size, which mechanism nodes act on which cause, how an existing condition spends an organ's reserve, and what changes a dog's exposure at the same dose.",
+  "cause_shares_by_size": {
+    "basis": "Direction from Fleming, Creevy and Promislow 2011, Mortality in North American dogs 1984-2004 (PMID 21352376, doi 10.1111/j.1939-1676.2011.0695.x): neoplastic and musculoskeletal deaths rise with breed-standard mass, endocrine deaths fall with it, cardiovascular and urogenital deaths rise with age. The shares below are a prior consistent with those directions, not a table copied from the paper, and they are deliberately smooth across the size classes.",
+    "toy": {"neoplasia": 0.26, "cardiac": 0.24, "renal": 0.16, "endocrine": 0.12, "neurologic": 0.10, "infection": 0.06, "other": 0.06},
+    "small": {"neoplasia": 0.32, "cardiac": 0.22, "renal": 0.15, "endocrine": 0.10, "neurologic": 0.10, "infection": 0.05, "other": 0.06},
+    "medium": {"neoplasia": 0.40, "cardiac": 0.17, "renal": 0.13, "endocrine": 0.08, "neurologic": 0.10, "infection": 0.05, "other": 0.07},
+    "large": {"neoplasia": 0.48, "cardiac": 0.13, "renal": 0.11, "endocrine": 0.06, "neurologic": 0.09, "infection": 0.05, "other": 0.08},
+    "giant": {"neoplasia": 0.53, "cardiac": 0.12, "renal": 0.09, "endocrine": 0.05, "neurologic": 0.08, "infection": 0.05, "other": 0.08}
+  },
+  "size_classes": {"toy": [0, 7], "small": [7, 12], "medium": [12, 25], "large": [25, 40], "giant": [40, 200]},
+  "node_cause_weights": {
+    "basis": "Which cause of death each mechanism node bears on. Weights are shares within a node and sum to one; a node with no entry contributes to no cause and so cannot be credited for the dog's own risk profile.",
+    "MTORC1": {"neoplasia": 0.6, "cardiac": 0.15, "renal": 0.15, "neurologic": 0.1},
+    "IGF1": {"neoplasia": 0.7, "cardiac": 0.15, "renal": 0.15},
+    "INSULIN_SIGNALING": {"endocrine": 0.5, "neoplasia": 0.25, "cardiac": 0.25},
+    "SENESCENT_BURDEN": {"neoplasia": 0.35, "cardiac": 0.25, "renal": 0.25, "neurologic": 0.15},
+    "SASP": {"neoplasia": 0.3, "cardiac": 0.3, "renal": 0.25, "neurologic": 0.15},
+    "NFKB": {"cardiac": 0.35, "renal": 0.25, "neoplasia": 0.25, "neurologic": 0.15},
+    "IL6": {"cardiac": 0.4, "renal": 0.3, "neoplasia": 0.3},
+    "TNF": {"cardiac": 0.4, "renal": 0.3, "neoplasia": 0.3},
+    "AUTOPHAGY": {"neoplasia": 0.3, "cardiac": 0.25, "neurologic": 0.3, "renal": 0.15},
+    "MITOPHAGY": {"cardiac": 0.4, "neurologic": 0.3, "renal": 0.3},
+    "OXIDATIVE_DAMAGE": {"cardiac": 0.3, "renal": 0.3, "neoplasia": 0.25, "neurologic": 0.15},
+    "ROS_MITO": {"cardiac": 0.35, "renal": 0.3, "neurologic": 0.35},
+    "KIDNEY_PHOSPHATE_LOAD": {"renal": 1.0},
+    "AMYLOID_BURDEN": {"neurologic": 1.0},
+    "COGNITION": {"neurologic": 1.0},
+    "BDNF": {"neurologic": 1.0},
+    "ADIPOSITY": {"endocrine": 0.5, "cardiac": 0.3, "neoplasia": 0.2},
+    "GLP1": {"endocrine": 1.0},
+    "TELOMERE": {"neoplasia": 0.6, "renal": 0.2, "cardiac": 0.2},
+    "IGA_MUCOSAL": {"infection": 1.0},
+    "TREG_ORAL_TOLERANCE": {"infection": 0.6, "neoplasia": 0.4},
+    "LPS_TRANSLOCATION": {"infection": 0.5, "cardiac": 0.25, "renal": 0.25}
+  },
+  "condition_organ_reserve": {
+    "basis": "An existing condition has already spent part of an organ's reserve, so the threshold at which the next insult shows is lower. The factor divides the adjusted threshold, which is the same arithmetic as an uncertainty factor and is reported as one.",
+    "chronic_kidney_disease": {"RENAL_TUBULAR_INJURY": 3.0, "GENERAL_TOXICITY": 1.5},
+    "proteinuria": {"RENAL_TUBULAR_INJURY": 2.0},
+    "liver_disease": {"HEPATOCYTE_INJURY": 3.0, "CHOLESTASIS": 2.0, "GENERAL_TOXICITY": 1.5},
+    "diabetes": {"HYPOGLYCEMIA": 3.0, "GENERAL_TOXICITY": 1.5, "IMMUNOSUPPRESSION": 2.0},
+    "borderline_glucose": {"HYPOGLYCEMIA": 1.5},
+    "pancreatitis_history": {"PANCREATIC_INJURY": 3.0},
+    "heart_disease": {"CARDIAC_REPOLARIZATION": 3.0},
+    "chronic_infection": {"IMMUNOSUPPRESSION": 3.0},
+    "immune_mediated_disease": {"IMMUNOSUPPRESSION": 3.0, "MARROW_SUPPRESSION": 2.0},
+    "seizure_history": {"SEIZURE_RISK": 3.0},
+    "anemia": {"OXIDATIVE_HEMOLYSIS": 3.0, "MARROW_SUPPRESSION": 2.0},
+    "gi_disease": {"GI_MUCOSAL_INJURY": 2.0},
+    "hypercalcemia": {"HYPERCALCEMIA": 3.0}
+  },
+  "exposure_modifiers": {
+    "basis": "Same dose, different blood level. Each multiplies the dose used in the margin of exposure, and the same multiplier scales the agent's exposure on the benefit side, so a dog who sees more of a drug gets both more of its effect and more of its risk.",
+    "mdr1": {
+      "basis": "The ABCB1-1-delta (MDR1) deletion removes P-glycoprotein at the gut and blood-brain barrier. Multipliers are the conventional dosing allowance for P-glycoprotein substrates in affected herding breeds, applied only to agents flagged as substrates.",
+      "wildtype": 1.0, "carrier": 1.7, "affected": 3.0
+    },
+    "cyp3a_inhibitor_co_medication": {
+      "basis": "A co-medication that competes for CYP3A clearance (ketoconazole, itraconazole, clarithromycin, diltiazem, grapefruit) raises the blood level of a CYP3A substrate several-fold.",
+      "none": 1.0, "weak": 1.5, "moderate": 2.5, "strong": 4.0
+    },
+    "sex": {
+      "basis": "Female mice reached higher blood rapamycin levels and gained more lifespan than males at every dose tested (Miller et al. 2014, PMID 24341993, doi 10.1111/acel.12194). Measured in mice, not dogs, so the multiplier is small and is flagged as weak evidence wherever it is used.",
+      "female": 1.15, "male": 1.0, "unknown": 1.0
+    }
+  },
+  "transport_substrates": {
+    "basis": "Which catalog agents are handled by P-glycoprotein or cleared by CYP3A, so that the exposure modifiers apply to them at all.",
+    "142-rapamycin": {"pgp": true, "cyp3a": true, "basis": "Sirolimus is a well-established P-glycoprotein substrate and is cleared by CYP3A."},
+    "069-berberine": {"pgp": true, "cyp3a": true, "basis": "Berberine is a P-glycoprotein substrate and a CYP3A substrate and inhibitor (PMID 37057922)."},
+    "009-cbd": {"pgp": true, "cyp3a": true, "basis": "Cannabidiol is cleared by CYP3A and CYP2C and inhibits both."},
+    "057-curcumin-alone": {"pgp": true, "cyp3a": true, "basis": "Curcumin down-regulates intestinal P-glycoprotein and CYP3A (PMID 20727390)."}
+  }
+}

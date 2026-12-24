@@ -1,0 +1,115 @@
+"""One dog's numbers: start age, breed, biological age, conditions, exposure, sex."""
+
+from __future__ import annotations
+
+import pytest
+
+from rejuvenatekit.synergy.individual import (
+    REFERENCE_START_FRACTION,
+    Dog,
+    Gompertz,
+    IndividualFactors,
+    cause_weight,
+    exposure_multiplier,
+    individual_risks,
+    start_age_band,
+)
+from rejuvenatekit.synergy.toxicity import load_toxicity
+
+FACTORS = IndividualFactors.load()
+
+
+def test_the_mortality_curve_reproduces_the_median_it_was_built_from() -> None:
+    """Half the dogs must reach the median, or every number downstream is on a wrong curve."""
+    curve = Gompertz(14.0)
+    assert curve.age_at_mortality(0.5) == pytest.approx(14.0, abs=0.05)
+    # A dog already alive at 10 outlives the population median: survivor selection, not a bug.
+    assert curve.age_at_mortality(0.5, start=10.0) > 14.0
+
+
+def test_the_two_structures_agree_at_the_reference_age_and_part_later() -> None:
+    """The band is narrow where the trials are and widens for a dog that starts late."""
+    reference = REFERENCE_START_FRACTION * 14.0
+    at_reference = start_age_band(13.1, reference, 14.0)
+    late = start_age_band(13.1, 12.0, 14.0)
+    assert at_reference.rate_months == pytest.approx(at_reference.level_months, rel=0.05)
+    low, high = late.months
+    assert high > 2 * low
+    # Slowing the rate must pay less the later it starts; cutting the level need not.
+    assert late.rate_months < at_reference.rate_months
+
+
+def test_a_later_start_is_never_worth_more_in_months_under_rate_slowing() -> None:
+    """Monotone by construction: less climb left to slow."""
+    months = [start_age_band(13.1, age, 14.0).rate_months for age in (4, 6, 8, 10, 12)]
+    assert months == sorted(months, reverse=True)
+
+
+def test_an_mtor_agent_is_worth_more_to_a_breed_that_dies_of_cancer() -> None:
+    """Credit an agent for the causes this dog will actually die of."""
+    effects = {"MTORC1": -0.6, "IGF1": -0.4}
+    big = Dog(weight_kg=45.0, breed_median_years=10.0, age_years=6.0)
+    small = Dog(weight_kg=5.0, breed_median_years=15.0, age_years=6.0)
+    assert cause_weight(effects, big, FACTORS) > 1.0
+    assert cause_weight(effects, small, FACTORS) < 1.0
+    # An agent acting on the kidney goes the other way.
+    renal = {"KIDNEY_PHOSPHATE_LOAD": 0.8}
+    assert cause_weight(renal, big, FACTORS) < cause_weight(renal, small, FACTORS)
+
+
+def test_exposure_only_moves_for_agents_the_transporter_handles() -> None:
+    """An MDR1 deletion does nothing to a mineral and triples a P-glycoprotein substrate."""
+    affected = Dog(weight_kg=20.0, breed_median_years=12.0, age_years=8.0, mdr1="affected")
+    assert exposure_multiplier("142-rapamycin", affected, FACTORS) == pytest.approx(3.0)
+    assert exposure_multiplier("028-vitamin-d3", affected, FACTORS) == pytest.approx(1.0)
+    both = Dog(
+        weight_kg=20.0,
+        breed_median_years=12.0,
+        age_years=8.0,
+        mdr1="carrier",
+        cyp3a_inhibitor_co_medication="strong",
+        sex="female",
+    )
+    assert exposure_multiplier("142-rapamycin", both, FACTORS) == pytest.approx(1.7 * 4.0 * 1.15)
+
+
+def test_more_exposure_narrows_the_margin_in_proportion() -> None:
+    """Three times the blood level is three times the dose, so a third of the margin."""
+    rapamycin = load_toxicity()["142-rapamycin"]
+    plain = Dog(weight_kg=20.0, breed_median_years=12.0, age_years=8.0)
+    affected = Dog(weight_kg=20.0, breed_median_years=12.0, age_years=8.0, mdr1="affected")
+    before = individual_risks(rapamycin, "142-rapamycin", plain, FACTORS)
+    after = individual_risks(rapamycin, "142-rapamycin", affected, FACTORS)
+    assert after["GI_MUCOSAL_INJURY"].margin_of_exposure == pytest.approx(
+        before["GI_MUCOSAL_INJURY"].margin_of_exposure / 3.0, rel=1e-6
+    )
+    assert after["GI_MUCOSAL_INJURY"].probability > before["GI_MUCOSAL_INJURY"].probability
+
+
+def test_a_condition_spends_reserve_at_its_own_organ_only() -> None:
+    """Kidney disease must not make the gut lining look riskier."""
+    rapamycin = load_toxicity()["142-rapamycin"]
+    plain = Dog(weight_kg=20.0, breed_median_years=12.0, age_years=8.0)
+    sick = Dog(
+        weight_kg=20.0,
+        breed_median_years=12.0,
+        age_years=8.0,
+        conditions=("chronic_kidney_disease",),
+    )
+    before = individual_risks(rapamycin, "142-rapamycin", plain, FACTORS)
+    after = individual_risks(rapamycin, "142-rapamycin", sick, FACTORS)
+    assert after["GI_MUCOSAL_INJURY"].margin_of_exposure == pytest.approx(
+        before["GI_MUCOSAL_INJURY"].margin_of_exposure
+    )
+    assert "chronic_kidney_disease" in FACTORS.condition_organ_reserve
+
+
+def test_biological_age_displaces_the_birthday() -> None:
+    """Where the dog sits on the curve is what the start-age model uses."""
+    old_for_its_age = Dog(
+        weight_kg=20.0, breed_median_years=12.0, age_years=8.0, biological_age_years=11.0
+    )
+    assert old_for_its_age.effective_age == 11.0
+    by_biology = start_age_band(13.1, old_for_its_age.effective_age, 12.0)
+    by_birthday = start_age_band(13.1, old_for_its_age.age_years, 12.0)
+    assert by_biology.rate_months < by_birthday.rate_months

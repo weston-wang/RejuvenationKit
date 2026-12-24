@@ -808,3 +808,54 @@ the weekly schedule (severity 0.3), so its 0.52 probability is 0.15 of expected 
 Berberine's is cardiac repolarisation (0.9), so its 0.73 is 0.66, and it is the riskiest
 single agent in the catalog that anybody would actually give. CBD's general toxicity at
 0.96 becomes 0.48.
+
+## One dog, not an average dog
+
+A catalog percentage is written for a dog that starts a full adult course and dies of what
+the average dog dies of. `rejuvenatekit.synergy.individual` turns six facts about a real
+animal into its own numbers, and `tools/run_individual_profile.py` writes them out.
+
+**Age at start** goes through a mortality curve. Survival is Gompertz, and the shape
+constant is fitted to the shape of a control survival curve — the ratio of the age at 90%
+mortality to the median — rather than assumed; carried to dogs it puts the mortality
+doubling time of a 14-year breed at 2.9 years, which is close to the figure usually quoted
+and so is a check rather than an input. An intervention can act two ways that are easy to
+confuse. It can **slow the rate**, so the hazard climbs more gently from the day it starts,
+or **cut the level**, multiplying the hazard from that day. Rate slowing pays less the
+later it starts; a level cut pays almost the same at any age.
+
+The late-start mouse trials are the only data that separate them and they barely do.
+Rapamycin from 9 months gained 10% in males and 18% in females
+([PMID 20974732](https://doi.org/10.1093/gerona/glq178)); from 600 days it gained 9% and
+14% at 90% mortality ([PMID 19587680](https://doi.org/10.1038/nature08221)). Fitted to the
+early result, pure rate slowing predicts 7.0% and 12.5% late, a pure level cut 7.3% and
+13.2%. The sum of squares moves from 6.3 to 3.5 across the whole mixture, which is not a
+discrimination. So the model reports a **band** between the two structures. For a 12-year-old
+dog of a 14-year breed, rapamycin is worth **5 to 16 months**, or 6 to 20% of the remaining
+life; at the reference start age the two structures agree to within 5%.
+
+**Breed** enters as the mix of causes of death. Each mechanism node is mapped to the causes
+it bears on, which gives the share of mortality an agent addresses; that share is computed
+for this dog's size class and for the reference class, and the ratio scales the percentage.
+Directions for the size classes come from Fleming, Creevy and Promislow
+([PMID 21352376](https://doi.org/10.1111/j.1939-1676.2011.0695.x)): neoplastic deaths rise
+with breed-standard mass, endocrine deaths fall with it. An mTOR and IGF-1 agent is worth
+about 5% more to a 45 kg dog than to the reference and about 5% less to a 5 kg dog;
+phosphorus restriction moves the other way, 0.85 against 1.15.
+
+**Biological age** simply displaces calendar age on the same curve, which is the whole
+point of measuring it: two ten-year-olds can be years apart.
+
+**Existing conditions** are charged on the harm side as spent organ reserve. A condition
+divides the adjusted threshold at the organs it has already spent and nowhere else, which
+is the same arithmetic as an uncertainty factor and is reported as one.
+
+**Drug handling and sex** are exposure multipliers on the dose, applied only to agents the
+knowledge file marks as P-glycoprotein substrates or CYP3A-cleared. The MDR1 deletion
+multiplies exposure by 3 in an affected dog, a strong CYP3A inhibitor by 4, and female sex
+by 1.15, the last from blood levels in mice
+([PMID 24341993](https://doi.org/10.1111/acel.12194)) and flagged as weak. For a 35 kg
+MDR1-affected dog, rapamycin's margin falls from 9.3 to 3.1 and its limiting organ changes
+from the gut lining to immune suppression; berberine's expected harm rises to 0.82. The
+multiplier is a statement about dose equivalence, not about benefit: such a dog needs
+proportionally less drug to sit where the catalog dose sits.
