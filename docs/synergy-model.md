@@ -724,3 +724,47 @@ combination gain, 1.1 points, sits inside its own enlarged error bar.
 That is the honest state of it: three combinations survive a model built to favour
 combinations, all of them on the same axis, and none of them by more than the model's own
 error.
+
+## Every pair, with nothing filtered out first
+
+The sweeps above paired the top 20 to 30 entries by single-agent score. That is the wrong
+experiment for the question, in two ways. A pair's joint score is dominated by its members,
+so whatever scores best alone appears in most of the top pairs by construction — which is
+why every earlier result had rapamycin in it. And a cooperative response produces synergy
+precisely where two agents are each *below* a threshold on their own, so ranking by
+single-agent effect discards the cases the model was built to find.
+
+`tools/run_full_synergy_sweep.py` pairs everything with everything: all 12,880 pairs of all
+161 entries, ranked by departure from additivity rather than by joint score. It is
+affordable because `StackScorer.states_many` relaxes a whole batch of regimens in one
+batched matrix multiply — 23 ms a pair against roughly a second — and a test holds that
+batching changes no number.
+
+| | Saturating response | Cooperative response |
+| --- | --- | --- |
+| Pairs scored | 12,880 | 12,880 |
+| Beat their own sum in over half the draws | 8 | 7 |
+| Largest departure | +0.65 | +2.46 |
+| Median departure | 0.00 | −0.02 |
+| Top 50 by departure *without* rapamycin | 46 | 42 |
+| Pairs of two weak agents (both under +3%) | 9,180 | 7,140 |
+| …of those, beating additive | 2 | 1 |
+
+So the rapamycin pattern was an artefact of the pre-filter, and it is gone: most of the top
+of the full sweep does not involve rapamycin. The null is not: out of 12,880 pairs, seven or
+eight clear the bar, and they are the same family either way — berberine, the metformin
+class, quercetin and rapamycin, which all act on AMPK and mTORC1, plus N-acetylcysteine with
+glycine, which is the glutathione gate turning up unprompted.
+
+The pairs of two individually weak agents, the case the cooperative model exists to find,
+produce one hit in seven thousand.
+
+### A positive departure is not a benefit
+
+Ranking by departure alone puts vitamin D3 with high-dose vitamin D at the top: two entries
+that shorten predicted lifespan, whose harm saturates when given together, so the pair is
+less bad than the sum of its parts. The report therefore carries a second list that requires
+the combination to gain something, to be built of entries that are not themselves predicted
+to shorten life, and to exclude anything the catalog grades as failed or toxic or calls
+avoid. That exclusion is not hypothetical: the model likes alpha-lipoic acid as an AMPK
+activator, and the catalog has it as "8 Avoid", with deaths in dogs near 100 mg/kg.

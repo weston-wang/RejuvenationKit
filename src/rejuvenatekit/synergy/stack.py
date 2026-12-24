@@ -27,13 +27,14 @@ the graph rather than over any clinical effect.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from itertools import combinations
 
 import numpy as np
 import numpy.typing as npt
 
-from rejuvenatekit.synergy.network import SampledNetwork
+from rejuvenatekit.synergy.network import SampledNetwork, _response_function
 from rejuvenatekit.synergy.pk import temporal_overlap
 from rejuvenatekit.synergy.risk import RiskProfile, stack_harm
 from rejuvenatekit.synergy.scoring import SynergyModel
@@ -80,6 +81,22 @@ class StackPrediction:
     def efficiency(self) -> float:
         """Predicted benefit per agent, which is what a stack has to justify."""
         return self.benefit_mean / max(self.size, 1)
+
+
+def _response_shape(
+    response: str,
+    exponent: float | npt.NDArray[np.float64],
+    size: int,
+    batch: int,
+) -> Callable[[npt.NDArray[np.float64]], npt.NDArray[np.float64]]:
+    """Node response for a batched state array, shaped ``(draws, nodes, regimens)``.
+
+    A per-node exponent is a vector over nodes, so it has to be given the batch axis before
+    it can multiply a batched state.
+    """
+    if response == "hill" and isinstance(exponent, np.ndarray):
+        return _response_function(response, exponent.reshape(1, size, 1), 0.5)
+    return _response_function(response, exponent, 0.5)
 
 
 class StackScorer:
@@ -192,6 +209,58 @@ class StackScorer:
             response=self.model.response,
             hill_exponent=self.model.hill_exponent,
         )
+
+    def states_many(self, regimens: Sequence[tuple[str, ...]]) -> npt.NDArray[np.float64]:
+        """States for several regimens at once, shaped ``(regimens, draws, nodes)``.
+
+        One regimen at a time spends its whole budget rebuilding the same influence matrix
+        against one state vector, which numpy does as a broadcast and a sum rather than as
+        a matrix product. Every regimen shares the sampled network, so the relaxation for a
+        batch is one batched matrix multiply per iteration with the states as its columns.
+        That is what makes a sweep of every pair in the catalog affordable instead of a
+        choice about which pairs are worth looking at. A test holds that it agrees with
+        :meth:`states` exactly.
+        """
+        if not regimens:
+            return np.zeros((0, self.model.draws, self.model.network.size))
+        network = self.model.network
+        draws = self.model.draws
+        size = network.size
+        batch = len(regimens)
+        drives = np.zeros((draws, size, batch))
+        gates = np.zeros((draws, size, batch))
+        for position, agent_ids in enumerate(regimens):
+            key = tuple(sorted(set(agent_ids)))
+            multipliers = self._exposure_multipliers(key)
+            for agent_id in key:
+                drives[:, :, position] += self.model.drive_for(
+                    agent_id, multipliers[agent_id]
+                ).drive
+            gates[:, :, position] = self._gate_strength(key)[0]
+
+        weights = self.model.sampled.weights
+        shape = _response_shape(self.model.response, self.model.hill_exponent, size, batch)
+        state: npt.NDArray[np.float64] = np.zeros((draws, size, batch))
+        damping = 0.3
+        for _ in range(60):
+            total = weights @ state
+            for node_position, parents in network.gate_parents.items():
+                columns = list(parents)
+                parent_contribution = (
+                    weights[:, node_position, columns][:, :, None] * state[:, columns, :]
+                )
+                positive = np.clip(parent_contribution, 0.0, None)
+                negative = np.clip(parent_contribution, None, 0.0).sum(axis=1)
+                balanced = positive.sum(axis=1)
+                limiting = positive.min(axis=1) * len(columns)
+                alpha = gates[:, node_position, :]
+                gated = (1.0 - alpha) * balanced + alpha * limiting
+                others = total[:, node_position, :] - parent_contribution.sum(axis=1)
+                total[:, node_position, :] = others + gated + negative
+            target = shape(self.model.gain * (drives + total))
+            state = (1.0 - damping) * state + damping * target
+        out: npt.NDArray[np.float64] = np.transpose(state, (2, 0, 1))
+        return out
 
     def benefit(self, agent_ids: tuple[str, ...]) -> npt.NDArray[np.float64]:
         """Per-draw benefit of giving every agent in ``agent_ids`` together.

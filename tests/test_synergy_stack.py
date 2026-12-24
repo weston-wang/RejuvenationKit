@@ -600,3 +600,12 @@ def test_a_per_node_response_is_used_when_no_exponent_is_given() -> None:
     model = SynergyModel(agents, draws=4, seed=2, gain=0.5, response="hill")
     assert isinstance(model.hill_exponent, np.ndarray)
     assert model.hill_exponent.shape == (model.network.size,)
+
+
+def test_a_batch_of_regimens_matches_them_one_at_a_time(scorer: StackScorer) -> None:
+    """Batching is an optimisation, so it must not move a single number."""
+    ids = tuple(sorted(scorer.model.agents))[:4]
+    regimens = [(ids[0],), (ids[1],), (ids[0], ids[1]), (ids[0], ids[2], ids[3])]
+    batched = scorer.states_many(regimens)
+    for position, regimen in enumerate(regimens):
+        assert np.allclose(batched[position], scorer.states(regimen))
