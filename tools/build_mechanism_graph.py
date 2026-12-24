@@ -32,6 +32,7 @@ NODES: dict[str, tuple[str, str, float]] = {
     # NAD and sirtuins
     "NAD_POOL": ("metabolite", "mitochondrial_dysfunction", 2.0),
     "NAMPT": ("enzyme", "mitochondrial_dysfunction", 3.0),
+    "CD38_NADASE": ("enzyme", "altered_intercellular_communication", 3.0),
     "SIRT1": ("enzyme", "epigenetic_alteration", 2.0),
     "SIRT3": ("enzyme", "mitochondrial_dysfunction", 3.0),
     "PGC1A": ("transcription", "mitochondrial_dysfunction", 7.0),
@@ -228,6 +229,30 @@ EDGES: list[tuple[str, str, int, float, str]] = [
     # Added 2026-12 from the per-agent literature pass (see knowledge/annotation_evidence.json).
     ("MITOPHAGY", "MUSCLE_MASS", +1, 0.30, "human"),
     ("EIF5A_HYPUSINATION", "COGNITION", +1, 0.30, "mouse"),
+    # Added 2026-12: the feedback loops. Without a loop, a saturating network can only be
+    # additive or redundant, because two inputs to the same node share one tanh. A loop is
+    # what lets one agent change how much the other is worth: relieving a brake, or
+    # breaking a vicious circle. Each of these is a textbook or well-replicated loop that
+    # the first graph simply did not carry.
+    #
+    # mTORC1 -> S6K1 -> IRS-1 serine phosphorylation is the canonical negative feedback on
+    # insulin signalling, and it is why mTORC1 inhibition improves insulin sensitivity in
+    # the tissues where the feedback dominates.
+    ("MTORC1", "INSULIN_SIGNALING", -1, 0.70, "textbook"),
+    # Paracrine senescence: the SASP drives neighbouring cells into senescence, so
+    # senescent burden feeds itself. A senolytic and a SASP inhibitor each weaken the other
+    # arm of the same circle.
+    ("SASP", "SENESCENT_BURDEN", +1, 0.60, "mouse"),
+    # CD38 is induced by inflammatory signalling and is the main NAD consumer in aged
+    # tissue, so inflammation drains NAD. This is why an NAD precursor alone does less in an
+    # inflamed animal than its pharmacology suggests.
+    ("NFKB", "CD38_NADASE", +1, 0.70, "mouse"),
+    ("CD38_NADASE", "NAD_POOL", -1, 0.75, "mouse"),
+    # The NAD salvage loop: SIRT1 raises NAMPT transcription, which regenerates NAD.
+    ("SIRT1", "NAMPT", +1, 0.50, "mouse"),
+    # Mitochondrial ROS activate NF-kB, closing the oxidative-inflammatory circle that an
+    # antioxidant and an anti-inflammatory each enter from one side.
+    ("ROS_MITO", "NFKB", +1, 0.60, "mouse"),
 ]
 
 HALLMARKS = sorted({meta[1] for meta in NODES.values()})

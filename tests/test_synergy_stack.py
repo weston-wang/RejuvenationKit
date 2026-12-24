@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -472,3 +473,48 @@ def test_a_dose_per_animal_is_divided_by_a_reference_dog() -> None:
     # International units are a measure of activity, not mass, so they cannot divide into a
     # threshold in milligrams and are refused rather than guessed at.
     assert derive_dose_per_kg("400 IU daily") is None
+
+
+def test_a_pair_scores_the_same_whatever_was_scored_before_it() -> None:
+    """Agent sampling is seeded per agent, so evaluation order cannot move a departure."""
+    agents = load_agents(FIXTURE / "entries.json", FIXTURE / "data")
+    ids = tuple(sorted(agents))[:3]
+    first = StackScorer(SynergyModel(agents, draws=16, seed=11, gain=0.5))
+    second = StackScorer(SynergyModel(agents, draws=16, seed=11, gain=0.5))
+    # Warm the second scorer on a different agent before asking it the same question.
+    second.benefit((ids[2],))
+    assert np.allclose(first.benefit((ids[0], ids[1])), second.benefit((ids[0], ids[1])))
+    assert np.allclose(first.benefit((ids[0],)), second.benefit((ids[0],)))
+
+
+def test_a_substrate_gate_makes_two_agents_worth_more_than_their_sum() -> None:
+    """The one route to supra-additivity in this network must actually produce it.
+
+    Two agents each supplying one parent of a gated node should beat their own sum at that
+    node, because the gate penalises imbalance. Everything else in the network is concave,
+    so without this the model could not express synergy at all.
+    """
+    from rejuvenatekit.synergy.catalog import AgentRecord, TargetLink
+
+    def supplier(agent_id: str, node: str) -> AgentRecord:
+        return replace(
+            next(iter(load_agents(FIXTURE / "entries.json", FIXTURE / "data").values())),
+            agent_id=agent_id,
+            name=agent_id,
+            targets=(TargetLink(node, 1, 0.95, True),),
+            annotated=True,
+        )
+
+    agents = {
+        "cysteine": supplier("cysteine", "CYSTEINE_POOL"),
+        "glycine": supplier("glycine", "GLYCINE_POOL"),
+    }
+    scorer = StackScorer(SynergyModel(agents, draws=64, seed=5, gain=0.5))
+    gsh = scorer.model.network.index["GSH_POOL"]
+    alone = scorer.states(("cysteine",))[:, gsh] + scorer.states(("glycine",))[:, gsh]
+    together = scorer.states(("cysteine", "glycine"))[:, gsh]
+    assert together.mean() > alone.mean()
+    # Draws that dropped one agent's single annotation are ties, not evidence either way,
+    # so the gate is judged on the draws where both agents actually act.
+    acted = together != alone
+    assert float(np.mean(together[acted] > alone[acted])) == pytest.approx(1.0)

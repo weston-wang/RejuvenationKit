@@ -90,6 +90,12 @@
    "response_tau_days": 3.0
   },
   {
+   "id": "CD38_NADASE",
+   "layer": "enzyme",
+   "hallmark": "altered_intercellular_communication",
+   "response_tau_days": 3.0
+  },
+  {
    "id": "CDKN2A_P16",
    "layer": "transcription",
    "hallmark": "cellular_senescence",
@@ -1264,6 +1270,48 @@
    "target": "COGNITION",
    "sign": 1,
    "confidence": 0.3,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "MTORC1",
+   "target": "INSULIN_SIGNALING",
+   "sign": -1,
+   "confidence": 0.7,
+   "evidence_tier": "textbook"
+  },
+  {
+   "source": "SASP",
+   "target": "SENESCENT_BURDEN",
+   "sign": 1,
+   "confidence": 0.6,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "NFKB",
+   "target": "CD38_NADASE",
+   "sign": 1,
+   "confidence": 0.7,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "CD38_NADASE",
+   "target": "NAD_POOL",
+   "sign": -1,
+   "confidence": 0.75,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "SIRT1",
+   "target": "NAMPT",
+   "sign": 1,
+   "confidence": 0.5,
+   "evidence_tier": "mouse"
+  },
+  {
+   "source": "ROS_MITO",
+   "target": "NFKB",
+   "sign": 1,
+   "confidence": 0.6,
    "evidence_tier": "mouse"
   }
  ]

@@ -570,3 +570,67 @@ margin does: it says how far below its own threshold a product of this kind is u
 dosed, and it is dimensionless. `predict_margin` takes the geometric mean of the
 neighbours' margins, with the geometric standard deviation as the spread, requires at least
 three measured neighbours, and charges the read-across factor on top.
+
+## Where synergy can come from, and whether it is there
+
+The combination question deserves to be asked of the model directly: of every pair that can
+be built from the entries worth taking seriously, which are worth more together than apart?
+`tools/run_lifespan_synergy.py` scores all 435 pairs of the top 30 entries on the lifespan
+percentage scale, three times each — the two agents alone and the two together, 300
+structural draws apiece — and reports the departure from the sum with the share of draws in
+which the pair beats it.
+
+The answer is that almost nothing is. Two pairs in 435 beat their own sum in more than half
+the draws, and the best of them, rapamycin with berberine, does so by 0.2 of a percentage
+point. 198 of the 435 are additive to within a tenth of a point. The largest departure in
+the whole sweep is +0.30 points against a resolution of 2.2.
+
+### Why, structurally
+
+This is not a shortage of data, it is the shape of the response. Each node settles at
+`s = tanh(gain·(u + W s))`, and tanh is concave for positive argument, so two inputs
+arriving at the same node always sum to less than the sum of their separate effects. A
+linear feedback loop does not change that: a loop of gain `g` multiplies the whole response
+by about `1/(1−g)`, and multiplying both agents and their sum by the same factor leaves
+their ratio alone. Supra-additivity needs convexity somewhere, and this model has exactly
+three places it can come from:
+
+1. **A substrate gate**, where a node's response is limited by the smaller of two inputs.
+   This is the only convex element in the graph, and it works: two agents each supplying one
+   parent of the glutathione gate beat their sum at that node in every draw where both act,
+   and N-acetylcysteine plus glycine come out +81% over the sum at the glutathione pool
+   (P 0.88).
+2. **Relief of a negative influence**, where one agent removes a brake that was holding the
+   other's node down, raising its effective slope.
+3. **Exposure**, where one agent raises another's absorption or slows its clearance. That is
+   the pharmacokinetic and microbiome layer, not the graph.
+
+Six feedback loops were added to the graph to test the second route: mTORC1 braking insulin
+signalling through S6K1, the SASP driving paracrine senescence, NF-kB inducing CD38 which
+drains NAD, the SIRT1–NAMPT salvage loop, and mitochondrial ROS activating NF-kB. Measured
+loop gains run from 0.15 to 0.60. The sweep was then run against the graph as it stood
+before: **1 pair in 435 beat additive before the loops, and 2 after**, with the largest
+departure moving from +0.32 to +0.30 points. The loops are real biology and they belong in
+the graph, but they did not create synergy, and the reason is the one above.
+
+### What that leaves
+
+The useful output of the sweep is therefore not a synergy league table but its opposite: the
+pairs to avoid stacking, and the honest observation that the glutathione gate — the one
+place this model finds genuine supra-additivity — raises lifespan by about four tenths of a
+point, because it acts on redox and not on the nutrient-sensing axis that the lifespan node
+is mostly reached through.
+
+### Sampling has to be order-independent
+
+The departures involved are a few tenths of a point, so the model may not move them by
+accident. Agent-level randomness (half-lives, which annotations a draw keeps) was being
+taken from the model's single random stream as agents were first scored, which made an
+agent's draws depend on how many agents had been scored before it: the same pair, swept in a
+different order, gave a different departure. Each agent now seeds its own generator from its
+id, so a pair scores the same whatever was scored before it, and a test holds that.
+
+This was not a small correction. Before the fix the sweep showed departures of up to +0.96
+points and a plausible-looking list of synergistic pairs; after it the largest departure in
+the catalog is +0.30. Most of the synergy the model appeared to find was the order the
+agents happened to be scored in.
