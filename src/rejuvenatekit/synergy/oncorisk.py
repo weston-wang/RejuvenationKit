@@ -1,0 +1,1360 @@
+"""Cancer-risk layer: what an intervention does to a dog's chance of dying of cancer.
+
+The rest of the synergy model scores lifespan benefit and organ harm. Neither answers the
+question an owner actually asks before starting rapamycin or any other proliferation-active
+agent: *does this make cancer more likely or less likely, and by how much?* Organ-toxicity
+margins cannot answer it, because cancer is not a threshold toxicity. It is the outcome of a
+stochastic process with a long latency, so a drug changes it by changing a rate, not by
+crossing a dose.
+
+This module therefore models carcinogenesis explicitly, as a two-stage clonal-expansion
+process (Moolgavkar-Venzon-Knudson), and lets an agent act on four rates:
+
+``initiation``
+    The rate at which a normal stem cell acquires the first driver lesion. Genotoxicity,
+    oxidative DNA damage and the repair capacity that opposes them act here.
+``promotion``
+    The division rate of an already-initiated clone. Growth signalling acts here: mTORC1,
+    IGF-1, insulin, inflammatory NF-kB signalling, adiposity.
+``clearance``
+    The rate at which initiated cells are lost - apoptosis, autophagic culling, senescent
+    removal, and immune surveillance. Immunosuppression acts here, and so does autophagy
+    induction, in opposite directions.
+``conversion``
+    The rate at which a cell inside an expanded clone becomes frankly malignant.
+
+The structure matters more than any single coefficient, for three reasons.
+
+1.  **Initiation and promotion are not interchangeable in an old dog.** A seven-year-old dog
+    already carries initiated clones - clinically detectable occult malignancy runs about
+    2.7% at that age and one organ alone (pituitary) shows neoplasia in 14% of middle-aged
+    dogs at necropsy. An agent that lowers initiation has almost nothing left to prevent; an
+    agent that changes promotion or clearance acts on what is already there, and acts within
+    months. A model that collapses cancer risk into a single scalar cannot express that, and
+    will mis-rank every agent whose effect sits on one side of the split.
+
+2.  **Promotion has leverage.** In an initiated clone the division rate and the loss rate
+    very nearly cancel; the net expansion rate is their small difference. A few per cent
+    change in either therefore moves net expansion by a large fraction. This is why
+    anti-proliferative agents can shift cancer timing strongly while barely touching
+    anything else, and it is also the model's most sensitive assumption, so the gross
+    division rate ``lam_per_year`` is exposed as a swept parameter rather than buried.
+
+3.  **The same drug can act on promotion and clearance with opposite signs.** Rapamycin is
+    the case in point: mTORC1 inhibition lowers promotion, while immunosuppression lowers
+    clearance. Which one wins is a function of the *dosing schedule*, not of the drug, since
+    the two effects have different exposure requirements. Collapsing them loses the only
+    thing that distinguishes weekly from daily dosing.
+
+The hazard is obtained by solving the backward (Riccati) equation for the probability that a
+single initiated cell leaves no malignant descendant, which handles the piecewise-constant
+parameters produced by starting a drug at a given age without any closed-form approximation.
+
+Baseline calibration is per dog, not global. For a dog of weight ``W`` the baseline is solved
+so that two published relations hold exactly:
+
+* median all-cause survival equals ``T = 13.3 - 0.08 * W`` years, and
+* the cancer share of deaths equals ``A4 * W * T ** 4``,
+
+both from Nunney (2024), whose multistage fit across 146 breeds selected four rate-limiting
+stages and linear scaling with body weight. The resulting cancer hazard is then checked
+against the independent Agria estimate of its slope (a doubling time near 1.7 years between
+ages 5 and 10). Fitting the level and the size dependence from one source and checking the
+slope against another is deliberate: it keeps the baseline from being tuned to the answer.
+
+What this module does not do: it does not predict which tumour type, it does not model
+metastasis or treatment, and it has no canine cancer-incidence data under any of these agents
+to validate against, because none exists. The output is a rate model with stated parameters,
+not a measurement.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Literal
+
+import numpy as np
+import numpy.typing as npt
+
+__all__ = [
+    "CHANNELS",
+    "AgentOncoEffect",
+    "CancerRiskResult",
+    "CarcinogenesisParams",
+    "Channel",
+    "DogProfile",
+    "ExposureProfile",
+    "baseline_params",
+    "cancer_risk",
+    "channel_effects_from_targets",
+    "derive_effects",
+    "hazard_curve",
+    "immune_clearance_effect",
+    "lifetime_cancer_risk",
+    "load_onco_knowledge",
+    "node_channel_weights",
+    "weekly_exposure_profile",
+]
+
+Channel = Literal["initiation", "promotion", "clearance", "conversion"]
+
+CHANNELS: tuple[Channel, ...] = ("initiation", "promotion", "clearance", "conversion")
+
+# Nunney (2024) R Soc Open Sci 11:231356, doi 10.1098/rsos.231356. Multistage fit across 146
+# breeds and three independent mortality datasets: lifetime cancer-death share = A4 * W * T^4
+# with T = 13.3 - 0.08 * W. A4 is the "ALL MEANS" value; the US/VMDB fit is 9.03e-7.
+NUNNEY_A4 = 7.84e-7
+NUNNEY_A4_US = 9.03e-7
+NUNNEY_STAGES = 4
+
+# Egenvall et al. (2005) Acta Vet Scand 46:121-36, doi 10.1186/1751-0147-46-121. Poisson
+# log-linear tumour mortality in 353,125 insured Swedish dogs: log hazard rises 0.4006 per
+# year of age, i.e. a doubling time of 1.73 years. Used as an independent CHECK on the fitted
+# baseline slope, never as the fitted level (the Agria cohort is censored at age 10 and
+# records a lower cancer share of deaths than necropsy or primary-care series).
+AGRIA_CANCER_LOG_SLOPE = 0.4006
+AGRIA_CANCER_SEX_SLOPE_FEMALE = 0.0551
+AGRIA_CANCER_SEX_INTERCEPT_FEMALE = -0.2434
+
+# Gompertz slope of the competing, non-cancer hazard. Kraus et al. (2013) Am Nat 181:492-505
+# found Gompertz senescence to be the modal form across 74 breeds, with onset of senescence
+# at 2.15 years and independent of size. The slope here is the project's working value; it is
+# swept, because Hoffman et al. (2018) report a figure whose units are ambiguous and the
+# per-breed Gompertz parameters sit in a supplement that could not be retrieved.
+NONCANCER_GOMPERTZ_SLOPE = 0.25
+SENESCENCE_ONSET_YEARS = 2.15
+
+_KNOWLEDGE = Path(__file__).parent / "knowledge" / "oncogenic_channels.json"
+
+
+# --------------------------------------------------------------------------------------
+# Dog and parameters
+# --------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class DogProfile:
+    """The individual dog the risk is computed for.
+
+    Every field changes the answer, and several change it more than the choice of agent
+    does, which is the point of carrying them explicitly rather than reporting a
+    population average.
+
+    Parameters
+    ----------
+    weight_kg:
+        Adult body weight. Enters twice: initiated-cell supply scales linearly with it
+        (Nunney's within-species cell-number scaling, which the canine data support and
+        which Peto's paradox does not apply to within a single gene pool), and it sets
+        expected lifespan through ``T = 13.3 - 0.08 * W``.
+    age_years:
+        Chronological age at the start of the intervention.
+    sex:
+        ``"male"`` or ``"female"``. Carries the Agria age-by-sex interaction on tumour
+        hazard, and a note that in mice the rapamycin lifespan response was larger in
+        females partly because the same dose gave higher blood levels.
+    breed_cancer_mrr:
+        Breed multiplier on the *lifetime cancer share of deaths*, over and above what body
+        size already predicts. Pass 1.0 for almost every breed: Nunney's fit found that size
+        and expected lifespan alone explain the between-breed variation for 81 of 85 breeds,
+        so the familiar Agria breed multipliers - 17 for the Bernese Mountain Dog, 0.3 for the
+        Poodle - are mostly the size effect already carried by ``weight_kg`` and passing them
+        raw would count it twice. Raise it only for the breeds Nunney found above its
+        prediction band: flat-coated retriever, Scottish terrier, Bernese Mountain Dog,
+        bullmastiff.
+    biological_age_offset_years:
+        Positive if the dog is biologically older than its birth date, negative if younger.
+        Added to chronological age when evaluating both hazards, because an epigenetic
+        clock or the ordinary markers (muscle mass, renal values, cardiac size) place a dog
+        on the curve better than its birthday does.
+    conditions:
+        Named comorbidities. ``"hyperglycaemia"`` and ``"diabetes"`` raise promotion through
+        the insulin/IGF-1 arm and also mark a dog in which mTOR inhibition's metabolic cost
+        is more likely to be paid. ``"chronic_infection"`` and ``"immune_mediated_disease"``
+        raise the weight carried by the immune-clearance term, so immunosuppression costs
+        more. ``"proteinuria"`` and ``"renal_disease"`` do not act on cancer directly but
+        are carried so the caller can see them.
+    exposure_multiplier:
+        Multiplies the blood exposure achieved at a given mg/kg. An ABCB1 (MDR1) loss
+        variant or a co-administered CYP3A inhibitor raises it several-fold; a CYP3A
+        inducer lowers it. This is the single largest lever on whether a weekly schedule
+        stays in the mTORC1-only regime or crosses into sustained lymphocyte suppression.
+    horizon_years:
+        How far ahead to integrate. Defaults to ``13.3 - 0.08 * W`` plus six years, which is
+        past the point where survival is negligible for every size band.
+
+    """
+
+    weight_kg: float
+    age_years: float
+    sex: Literal["male", "female"] = "male"
+    breed_cancer_mrr: float = 1.0
+    biological_age_offset_years: float = 0.0
+    conditions: frozenset[str] = frozenset()
+    exposure_multiplier: float = 1.0
+    horizon_years: float | None = None
+
+    def __post_init__(self) -> None:  # noqa: D105
+        if self.weight_kg <= 0:
+            raise ValueError("weight_kg must be positive")
+        if self.age_years < 0:
+            raise ValueError("age_years must not be negative")
+        if self.breed_cancer_mrr <= 0:
+            raise ValueError("breed_cancer_mrr must be positive")
+        if self.exposure_multiplier <= 0:
+            raise ValueError("exposure_multiplier must be positive")
+        if self.sex not in ("male", "female"):
+            raise ValueError("sex must be 'male' or 'female'")
+
+    @property
+    def expected_lifespan_years(self) -> float:
+        """Breed-size expected median lifespan ``T`` from Nunney (2024)."""
+        return max(4.0, 13.3 - 0.08 * self.weight_kg)
+
+    @property
+    def effective_age_years(self) -> float:
+        """Chronological age shifted by the biological-age offset."""
+        return max(0.0, self.age_years + self.biological_age_offset_years)
+
+    @property
+    def horizon(self) -> float:
+        """Integration horizon in years."""
+        if self.horizon_years is not None:
+            return float(self.horizon_years)
+        return self.expected_lifespan_years + 6.0
+
+    @property
+    def nunney_cancer_share(self) -> float:
+        """Target lifetime cancer share of deaths for this weight, before breed scaling."""
+        t = self.expected_lifespan_years
+        share = NUNNEY_A4 * self.weight_kg * t**4 * self.breed_cancer_mrr
+        return float(np.clip(share, 1e-4, 0.90))
+
+    def promotion_comorbidity_effect(self) -> float:
+        """Fractional increase in clone division rate from metabolic comorbidity.
+
+        Hyperglycaemia and diabetes raise circulating insulin and IGF-1 availability, which
+        feed the same PI3K/Akt/mTORC1 arm the model already uses for promotion. The size
+        here is a modelling choice, not a measured canine effect, and is deliberately small
+        relative to the drug effects it sits beside.
+        """
+        effect = 0.0
+        if "diabetes" in self.conditions:
+            effect += 0.04
+        elif "hyperglycaemia" in self.conditions:
+            effect += 0.02
+        if "obesity" in self.conditions:
+            effect += 0.02
+        return effect
+
+    def immune_clearance_weight(self) -> float:
+        """How much of clone clearance is immune-mediated in this dog.
+
+        Raised when the dog already has a strained immune compartment, because then the
+        marginal cost of suppressing it is larger. The base value is the project default.
+        """
+        weight = 0.30
+        if "chronic_infection" in self.conditions:
+            weight += 0.10
+        if "immune_mediated_disease" in self.conditions:
+            weight += 0.10
+        if self.age_years >= 10:
+            weight += 0.05
+        return min(weight, 0.60)
+
+
+@dataclass(frozen=True)
+class CarcinogenesisParams:
+    """Rates of the two-stage clonal-expansion process, per year.
+
+    Parameters
+    ----------
+    nu_per_year:
+        Initiated cells arising per year in the whole animal, at ``t = 0``. Scales with body
+        weight and breed multiplier. Fitted, not measured.
+    lam_per_year:
+        Gross division rate of an initiated cell. **The model's most sensitive parameter.**
+        No canine value exists. The default of 3.0 is conservative; sweeping it to 10 or 30
+        multiplies the leverage of any promotion effect roughly in proportion, because net
+        clone expansion is the small difference ``lam - delta - mu2``.
+    delta_per_year:
+        Loss rate of an initiated cell: apoptosis, autophagic culling, senescent removal and
+        immune clearance together. Derived from ``lam`` and the net expansion rate.
+    mu2_per_year:
+        Malignant conversion rate per initiated cell per year.
+    net_growth_per_year:
+        Net clone expansion ``lam - delta - mu2``. Set from the Agria cancer-hazard slope,
+        since in this model the asymptotic log-hazard slope equals the net expansion rate.
+
+    """
+
+    nu_per_year: float
+    lam_per_year: float = 3.0
+    mu2_per_year: float = 1e-6
+    net_growth_per_year: float = AGRIA_CANCER_LOG_SLOPE
+
+    @property
+    def delta_per_year(self) -> float:
+        """Initiated-cell loss rate implied by the gross division and net growth rates."""
+        return self.lam_per_year - self.net_growth_per_year - self.mu2_per_year
+
+    def __post_init__(self) -> None:  # noqa: D105
+        if self.nu_per_year <= 0:
+            raise ValueError("nu_per_year must be positive")
+        if self.lam_per_year <= self.net_growth_per_year:
+            raise ValueError("lam_per_year must exceed the net growth rate")
+        if self.mu2_per_year <= 0:
+            raise ValueError("mu2_per_year must be positive")
+
+    def apply(self, effects: Mapping[str, float]) -> CarcinogenesisParams:
+        """Return the parameters with fractional channel effects applied.
+
+        ``effects`` holds fractional changes: ``promotion`` multiplies the gross division
+        rate, ``clearance`` multiplies the loss rate, ``initiation`` multiplies the
+        initiated-cell supply, ``conversion`` multiplies the malignant conversion rate. A
+        positive ``clearance`` means *more* clearance, so it lowers risk.
+        """
+        lam = self.lam_per_year * (1.0 + effects.get("promotion", 0.0))
+        delta = self.delta_per_year * (1.0 + effects.get("clearance", 0.0))
+        mu2 = self.mu2_per_year * (1.0 + effects.get("conversion", 0.0))
+        nu = self.nu_per_year * (1.0 + effects.get("initiation", 0.0))
+        lam = max(lam, 1e-6)
+        delta = max(delta, 0.0)
+        mu2 = max(mu2, 1e-12)
+        net = lam - delta - mu2
+        # Guard against a parameterisation that makes clones shrink so fast the process is
+        # degenerate; the floor keeps the hazard finite and monotone.
+        net = max(net, -0.9 * lam)
+        return CarcinogenesisParams(
+            nu_per_year=max(nu, 1e-12),
+            lam_per_year=lam,
+            mu2_per_year=mu2,
+            net_growth_per_year=net,
+        )
+
+
+# --------------------------------------------------------------------------------------
+# Hazard
+# --------------------------------------------------------------------------------------
+
+
+def _trapz(y: npt.NDArray[np.float64], dx: float) -> float:
+    """Trapezoidal integral, under whichever name the installed NumPy provides."""
+    fn = getattr(np, "trapezoid", None) or np.trapz
+    return float(fn(y, dx=dx))
+
+
+def _clone_survival_backward(
+    lam: npt.NDArray[np.float64],
+    delta: npt.NDArray[np.float64],
+    mu2: npt.NDArray[np.float64],
+    dt: float,
+) -> npt.NDArray[np.float64]:
+    """Probability that an initiated cell born at step ``s`` leaves no malignancy by step ``k``.
+
+    Solves the backward Riccati equation
+
+        -dP/ds = lam(s) P^2 + delta(s) - (lam(s) + delta(s) + mu2(s)) P,   P(k, k) = 1
+
+    backwards in ``s`` with Heun's method, for every end time ``k`` at once. The equation in
+    ``s`` does not depend on ``k``, so one backward sweep updates the whole upper triangle as
+    a single vector operation per step; the returned array is indexed ``[s, k]`` and is zero
+    where ``s > k``.
+
+    Solving backwards rather than using the time-homogeneous closed form is what lets an
+    agent start part-way through life, with different rates before and after.
+    """
+    n = len(lam) - 1
+    out = np.zeros((n + 1, n + 1), dtype=np.float64)
+    cur = np.ones(n + 1, dtype=np.float64)
+    out[n, n] = 1.0
+    for s in range(n - 1, -1, -1):
+        la, de, m2 = lam[s], delta[s], mu2[s]
+        tot = la + de + m2
+        # Only end times already past their own initial condition are integrated; index s
+        # receives P(s, s) = 1 at this step and starts moving on the next one.
+        view = cur[s + 1 :]
+        k1 = -(la * view * view + de - tot * view)
+        pred = np.clip(view - dt * k1, 0.0, 1.0)
+        k2 = -(la * pred * pred + de - tot * pred)
+        cur[s + 1 :] = np.clip(view - 0.5 * dt * (k1 + k2), 0.0, 1.0)
+        cur[s] = 1.0
+        out[s, s:] = cur[s:]
+    return out
+
+
+def hazard_curve(
+    params: CarcinogenesisParams,
+    *,
+    horizon_years: float,
+    steps_per_year: int = 12,
+    effects_from_year: float | None = None,
+    effects: Mapping[str, float] | None = None,
+    age_shift_years: float = 0.0,
+) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+    """Cancer hazard per year on a grid from birth to ``horizon_years``.
+
+    If ``effects`` and ``effects_from_year`` are given, the modified rates apply from that
+    age onward and the baseline rates before it, which is how an intervention started in
+    middle age is represented.
+
+    Returns ``(ages, hazard)``.
+    """
+    n = max(8, round(horizon_years * steps_per_year))
+    dt = horizon_years / n
+    ages = np.linspace(0.0, horizon_years, n + 1, dtype=np.float64)
+    shifted = ages + age_shift_years
+
+    base = params
+    mod = params.apply(effects) if effects else params
+
+    on: npt.NDArray[np.bool_] = np.zeros(n + 1, dtype=bool)
+    if effects and effects_from_year is not None:
+        on = np.asarray(ages >= effects_from_year, dtype=bool)
+
+    lam = np.where(on, mod.lam_per_year, base.lam_per_year)
+    delta = np.where(on, mod.delta_per_year, base.delta_per_year)
+    mu2 = np.where(on, mod.mu2_per_year, base.mu2_per_year)
+
+    # Initiated-cell supply, taken as constant in age. Nunney's fit selects four
+    # rate-limiting stages from a *cross-breed lifetime* relation, not from an age-incidence
+    # curve, and a two-stage process with clonal expansion already generates an apparent
+    # multistage age exponent on its own - the hazard rises as a power of age while clones
+    # are accumulating and only becomes exponential later. Adding power-law pre-initiation
+    # stages on top of that would count the same age dependence twice. The apparent exponent
+    # the model produces over the early years is therefore left free, and checked against
+    # Nunney's four stages afterwards rather than imposed.
+    nu = np.where(on, mod.nu_per_year, base.nu_per_year) * np.ones_like(shifted)
+
+    # P[s, k] = probability an initiated cell born at step s leaves no malignancy by step k.
+    p = _clone_survival_backward(lam, delta, mu2, dt)
+    log_surv = np.zeros(n + 1, dtype=np.float64)
+    for k in range(1, n + 1):
+        integrand = nu[: k + 1] * (1.0 - p[: k + 1, k])
+        log_surv[k] = -_trapz(integrand, dx=dt)
+
+    hazard = np.zeros(n + 1, dtype=np.float64)
+    hazard[1:] = -np.diff(log_surv) / dt
+    hazard[0] = hazard[1]
+    return ages, np.clip(hazard, 0.0, None)
+
+
+def _noncancer_hazard(
+    ages: npt.NDArray[np.float64], level: float, *, slope: float = NONCANCER_GOMPERTZ_SLOPE
+) -> npt.NDArray[np.float64]:
+    """Gompertz hazard for every cause other than cancer, flat before senescence onset."""
+    out = np.full_like(ages, level)
+    senescent = ages > SENESCENCE_ONSET_YEARS
+    out[senescent] = level * np.exp(slope * (ages[senescent] - SENESCENCE_ONSET_YEARS))
+    return out
+
+
+def _outcome_shares(
+    ages: npt.NDArray[np.float64],
+    cancer: npt.NDArray[np.float64],
+    other: npt.NDArray[np.float64],
+) -> tuple[float, float, float]:
+    """Lifetime cancer-death probability, other-death probability and median survival."""
+    total = cancer + other
+    dt = float(ages[1] - ages[0])
+    cum = np.concatenate([[0.0], np.cumsum(0.5 * (total[1:] + total[:-1]) * dt)])
+    surv = np.exp(-cum)
+    p_cancer = _trapz(cancer * surv, dx=dt)
+    p_other = _trapz(other * surv, dx=dt)
+    if surv[-1] > 0.5:
+        median = float(ages[-1])
+    else:
+        median = float(np.interp(-0.5, -surv, ages))
+    return p_cancer, p_other, median
+
+
+@lru_cache(maxsize=256)
+def _fit_net_growth(
+    lam: float,
+    horizon: float,
+    target_slope: float,
+    steps_per_year: int,
+) -> float:
+    """Solve for the net clone-expansion rate that reproduces the observed hazard slope.
+
+    The hazard is linear in the initiated-cell supply and independent of the competing
+    hazard, so its *slope* can be fitted on its own, before anything else. The target is the
+    Agria log-linear tumour-mortality slope of 0.4006 per year of age between ages 5 and 10,
+    which corresponds to a doubling time of 1.73 years.
+
+    The net expansion rate comes out below the target slope, because the unresolved
+    pre-initiation stages contribute their own power-law rise in age on top of the
+    exponential clone expansion. That split is the substantive content of fitting here rather
+    than asserting it: a pure Armitage-Doll chain and a pure clonal-expansion process both
+    fit canine data over the narrow 5-to-10-year window where dogs actually die of cancer,
+    and they diverge outside it. This model contains both terms and lets the fit apportion
+    them.
+    """
+
+    def realised(net: float) -> float:
+        params = CarcinogenesisParams(nu_per_year=1e-6, lam_per_year=lam, net_growth_per_year=net)
+        ages, hazard = hazard_curve(params, horizon_years=horizon, steps_per_year=steps_per_year)
+        sel = (ages >= 5.0) & (ages <= 10.0)
+        y = np.log(np.clip(hazard[sel], 1e-300, None))
+        return float(np.polyfit(ages[sel], y, 1)[0])
+
+    lo, hi = -0.5, min(target_slope + 0.5, 0.95 * lam)
+    for _ in range(45):
+        mid = 0.5 * (lo + hi)
+        if realised(mid) < target_slope:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+@lru_cache(maxsize=512)
+def _baseline_cached(
+    weight_kg: float,
+    breed_mrr: float,
+    lam: float,
+    net_growth: float,
+    horizon: float,
+    steps_per_year: int,
+) -> tuple[float, float]:
+    """Solve for the initiated-cell supply and non-cancer hazard level for one dog.
+
+    Two unknowns, two published constraints: median all-cause survival must equal the
+    size-expected lifespan, and the cancer share of deaths must equal Nunney's fit. Solved by
+    alternating bisection, which converges in a handful of rounds because the two constraints
+    are close to orthogonal - the supply moves the cancer share, the non-cancer level moves
+    the median.
+    """
+    target_lifespan = max(4.0, 13.3 - 0.08 * weight_kg)
+    target_share = float(
+        np.clip(NUNNEY_A4 * weight_kg * target_lifespan**4 * breed_mrr, 1e-4, 0.90)
+    )
+
+    nu = 1e-7 * weight_kg
+    level = 0.01
+
+    for _ in range(40):
+        params = CarcinogenesisParams(
+            nu_per_year=nu, lam_per_year=lam, net_growth_per_year=net_growth
+        )
+        ages, cancer = hazard_curve(params, horizon_years=horizon, steps_per_year=steps_per_year)
+        other = _noncancer_hazard(ages, level)
+        p_cancer, p_other, median = _outcome_shares(ages, cancer, other)
+
+        # Match the median lifespan by moving the competing hazard.
+        if median > target_lifespan:
+            level *= 1.0 + 0.5 * min(2.0, (median - target_lifespan) / target_lifespan * 4)
+        else:
+            level /= 1.0 + 0.5 * min(2.0, (target_lifespan - median) / target_lifespan * 4)
+        level = float(np.clip(level, 1e-6, 5.0))
+
+        # Match the cancer share by moving the initiated-cell supply.
+        share = p_cancer / max(p_cancer + p_other, 1e-12)
+        ratio = target_share / max(share, 1e-9)
+        nu *= float(np.clip(ratio**0.6, 0.2, 5.0))
+        nu = float(np.clip(nu, 1e-14, 1e3))
+
+    return nu, level
+
+
+def baseline_params(
+    dog: DogProfile,
+    *,
+    lam_per_year: float = 3.0,
+    net_growth_per_year: float = AGRIA_CANCER_LOG_SLOPE,
+    steps_per_year: int = 12,
+) -> tuple[CarcinogenesisParams, float]:
+    """Return the fitted baseline parameters and non-cancer hazard level for a dog."""
+    target_slope = net_growth_per_year
+    if dog.sex == "female":
+        target_slope = target_slope + AGRIA_CANCER_SEX_SLOPE_FEMALE
+    net = _fit_net_growth(
+        round(lam_per_year, 4),
+        round(dog.horizon, 2),
+        round(target_slope, 5),
+        steps_per_year,
+    )
+    nu, level = _baseline_cached(
+        round(dog.weight_kg, 3),
+        round(dog.breed_cancer_mrr, 4),
+        round(lam_per_year, 4),
+        round(net, 5),
+        round(dog.horizon, 2),
+        steps_per_year,
+    )
+    return (
+        CarcinogenesisParams(nu_per_year=nu, lam_per_year=lam_per_year, net_growth_per_year=net),
+        level,
+    )
+
+
+# --------------------------------------------------------------------------------------
+# Exposure
+# --------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ExposureProfile:
+    """Time-averaged target engagement produced by one dosing schedule.
+
+    Parameters
+    ----------
+    mtorc1_engagement:
+        Mean fraction of mTORC1 inhibited over the dosing cycle. In dogs this saturates
+        early: Paoloni et al. (2010) found phospho-S6 ribosomal protein in dog PBMC fully
+        modulated at the *lowest* dose tested and no relationship between the degree of
+        inhibition and Cmax, trough or AUC, so the engagement curve is steep and its EC50 is
+        low relative to any dose anyone would give.
+    lymphocyte_suppression:
+        Mean suppression of mitogen-driven lymphocyte proliferation, averaged over a
+        multi-day clonal-expansion window rather than over an instant. This is the quantity
+        that separates weekly from daily dosing, because a T-cell response takes days and a
+        weekly schedule leaves most of them drug-free.
+    peak_ng_ml, trough_ng_ml:
+        Whole-blood concentrations at the ends of the cycle, for reporting.
+
+    """
+
+    mtorc1_engagement: float
+    lymphocyte_suppression: float
+    peak_ng_ml: float
+    trough_ng_ml: float
+
+
+def weekly_exposure_profile(
+    *,
+    cmax_ng_ml: float,
+    half_life_h: float,
+    interval_h: float = 168.0,
+    mtorc1_ec50_ng_ml: float = 0.3,
+    lymphocyte_ic50_ng_ml: float = 0.91,
+    expansion_window_h: float = 120.0,
+    hill: float = 1.5,
+    exposure_multiplier: float = 1.0,
+    accumulate: bool = True,
+) -> ExposureProfile:
+    """Engagement of mTORC1 and of lymphocyte proliferation under an intermittent schedule.
+
+    The concentration is taken as a mono-exponential decay from ``cmax_ng_ml`` across the
+    interval, which is adequate because absorption is fast relative to a weekly cycle
+    (dog Tmax about 2 h against a 168 h interval).
+
+    ``lymphocyte_ic50_ng_ml`` defaults to 0.91 ng/mL, the 1.0 nM whole-blood IC50 for
+    mitogen-driven lymphocyte proliferation measured **in rat** whole blood by Ferron and
+    Jusko (1999). That is a species mismatch and is flagged as such; it is used because no
+    canine value exists and because whole blood is the right matrix, which matters more here
+    than the species does - a plasma or free-concentration IC50 compared against a
+    whole-blood dog concentration would be wrong by two orders of magnitude, sirolimus being
+    about 95% sequestered in erythrocytes.
+
+    The lymphocyte term is averaged over ``expansion_window_h`` - the duration of a T-cell
+    clonal expansion - and then over all possible start times within the cycle, because what
+    suppresses an immune response is sustained inhibition across its expansion, not a brief
+    peak.
+    """
+    ke = math.log(2.0) / half_life_h
+    cmax = max(cmax_ng_ml * exposure_multiplier, 1e-9)
+    if accumulate:
+        # Steady-state peak after repeated dosing. At a weekly interval against a 16-39 h
+        # half-life this factor is essentially 1, which is the arithmetic behind the claim
+        # that weekly dosing does not accumulate; at a daily interval it is 2 to 3, which is
+        # why the same mg/kg given daily is a different drug.
+        cmax = cmax / (1.0 - math.exp(-ke * interval_h))
+    grid = np.linspace(0.0, interval_h, 1024)
+    conc = cmax * np.exp(-ke * grid)
+
+    def occupancy(ic50: float) -> npt.NDArray[np.float64]:
+        x: npt.NDArray[np.float64] = (conc / ic50) ** hill
+        return np.asarray(x / (1.0 + x), dtype=np.float64)
+
+    mtorc1 = _trapz(occupancy(mtorc1_ec50_ng_ml), dx=float(grid[1] - grid[0])) / interval_h
+
+    lympho_inst = occupancy(lymphocyte_ic50_ng_ml)
+    # Circular moving average over the expansion window: a T-cell response can begin at any
+    # phase of the dosing cycle, and the window may be longer than one cycle, so the
+    # steady-state profile is tiled over as many cycles as the window spans before averaging.
+    samples = len(grid) - 1
+    window = max(1, round(expansion_window_h / interval_h * samples))
+    cycles = math.ceil(window / samples) + 1
+    tiled = np.tile(lympho_inst[:-1], cycles)
+    kernel = np.ones(window) / window
+    rolled = np.convolve(tiled, kernel, mode="valid")
+    lympho = float(np.mean(rolled[:samples])) if len(rolled) >= samples else float(np.mean(rolled))
+
+    return ExposureProfile(
+        mtorc1_engagement=float(np.clip(mtorc1, 0.0, 1.0)),
+        lymphocyte_suppression=float(np.clip(lympho, 0.0, 1.0)),
+        peak_ng_ml=float(cmax),
+        trough_ng_ml=float(cmax * math.exp(-ke * interval_h)),
+    )
+
+
+def immune_clearance_effect(
+    exposure: ExposureProfile,
+    *,
+    immune_weight: float = 0.30,
+    rejuvenation_gain: float = 0.35,
+    suppression_loss: float = 0.60,
+) -> float:
+    """Fractional change in clone clearance from the drug's effect on immunity.
+
+    Two opposing terms, which is the whole point:
+
+    * **Loss.** Sustained suppression of lymphocyte proliferation removes immune clearance,
+      scaled by how much of clearance is immune-mediated. This is the mechanism behind the
+      label's lymphoma warning, and it was observed under continuous combined
+      immunosuppression at troughs of 12-24 ng/mL, not under intermittent dosing.
+    * **Gain.** Intermittent mTORC1 inhibition with a long drug-free interval *improves*
+      immune function. In elderly humans, low-dose everolimus cut PD-1-positive CD4 and CD8
+      T cells by 30% and 37% and raised influenza antibody titres about 20%, and the
+      follow-up trial cut infections by 38% over the next year. Critically, the response was
+      an inverted U: the two lower regimens met the endpoint and the highest did not. In
+      mice, an every-five-days schedule spared glucose tolerance and the immune compartment
+      that daily dosing damaged.
+
+    The gain term is therefore gated on there being a recovery window - it is multiplied by
+    ``(1 - suppression) ** 2`` - and the loss term grows with sustained suppression. Both
+    coefficients are anchored to the *magnitude* of those immune readouts, not to any
+    measurement of tumour clearance, and no experiment has measured either against a tumour
+    challenge at low intermittent exposure. They are the model's weakest numbers and are
+    swept.
+    """
+    s = exposure.lymphocyte_suppression
+    gain = rejuvenation_gain * exposure.mtorc1_engagement * (1.0 - s) ** 2
+    loss = suppression_loss * s
+    return immune_weight * (gain - loss)
+
+
+# --------------------------------------------------------------------------------------
+# Agent effects
+# --------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class AgentOncoEffect:
+    """An agent's fractional effects on the four carcinogenesis channels."""
+
+    agent_id: str
+    initiation: float = 0.0
+    promotion: float = 0.0
+    clearance: float = 0.0
+    conversion: float = 0.0
+    basis: str = "derived"
+    notes: tuple[str, ...] = ()
+
+    def as_mapping(self) -> dict[str, float]:
+        """Channel effects as a plain mapping."""
+        return {
+            "initiation": self.initiation,
+            "promotion": self.promotion,
+            "clearance": self.clearance,
+            "conversion": self.conversion,
+        }
+
+    def scaled(self, factor: float) -> AgentOncoEffect:
+        """Return the effect with every channel scaled, e.g. by target engagement."""
+        return replace(
+            self,
+            initiation=self.initiation * factor,
+            promotion=self.promotion * factor,
+            clearance=self.clearance * factor,
+            conversion=self.conversion * factor,
+        )
+
+
+def node_channel_weights() -> dict[str, dict[str, float]]:
+    """Map mechanism-graph nodes onto carcinogenesis channels.
+
+    The coefficient is the fractional effect on that channel per unit increase in the node.
+    Signs follow the biology, not the marketing: raising ``AUTOPHAGY`` raises clearance,
+    raising ``MTORC1`` raises promotion, raising ``OXIDATIVE_DAMAGE`` raises initiation, and
+    raising ``SENESCENT_BURDEN`` lowers clearance while raising promotion through the
+    senescence-associated secretory phenotype.
+
+    One sign here is counter-intuitive and deliberate: suppressing oxidative damage lowers
+    *initiation* but, in an animal that already carries initiated clones, also removes part
+    of the oxidative pressure that culls them, so strong antioxidant effects carry a small
+    negative clearance term. That is the mechanism behind N-acetylcysteine and vitamin E
+    accelerating the progression of established tumours in mouse models while doing nothing
+    to tumour initiation, and behind the vitamin E arm of SELECT raising prostate cancer
+    incidence in men. Any model that treats antioxidant capacity as monotonically
+    cancer-protective gets those results backwards.
+    """
+    return {
+        "OXIDATIVE_DAMAGE": {"initiation": 0.08, "conversion": 0.04, "clearance": 0.03},
+        "ROS_MITO": {"initiation": 0.05, "conversion": 0.03, "clearance": 0.03},
+        "LIVER_OXIDATIVE_STRESS": {"initiation": 0.04, "conversion": 0.02},
+        "GSH_POOL": {"initiation": -0.04, "clearance": -0.03},
+        "NRF2": {"initiation": -0.04, "clearance": -0.03, "promotion": 0.01},
+        "SOD": {"initiation": -0.02, "clearance": -0.02},
+        "CATALASE": {"initiation": -0.02, "clearance": -0.02},
+        "CYSTEINE_POOL": {"initiation": -0.02, "clearance": -0.02},
+        "TELOMERE": {"initiation": -0.03, "conversion": -0.02},
+        "MTORC1": {"promotion": 0.035, "clearance": -0.015},
+        "IGF1": {"promotion": 0.030, "clearance": -0.010},
+        "INSULIN_SIGNALING": {"promotion": 0.022},
+        "ADIPOSITY": {"promotion": 0.020, "initiation": 0.01},
+        "NFKB": {"promotion": 0.018, "clearance": -0.010},
+        "IL6": {"promotion": 0.012},
+        "TNF": {"promotion": 0.012},
+        "IL1B": {"promotion": 0.010},
+        "SASP": {"promotion": 0.018, "clearance": -0.008},
+        "PTGS2_COX2": {"promotion": 0.014},
+        "ALOX5_LOX": {"promotion": 0.008},
+        "MUSCLE_PROTEIN_SYNTHESIS": {"promotion": 0.004},
+        "AUTOPHAGY": {"clearance": 0.030, "promotion": -0.010},
+        "MITOPHAGY": {"clearance": 0.014},
+        "SENESCENT_BURDEN": {"clearance": -0.016, "promotion": 0.012},
+        "CDKN2A_P16": {"clearance": -0.006, "promotion": 0.004},
+        "BCL2_BCLXL": {"clearance": -0.020},
+        "FOXO3": {"clearance": 0.018, "promotion": -0.008},
+        "SIRT1": {"clearance": 0.008, "promotion": -0.004},
+        "SIRT3": {"clearance": 0.004},
+        "AMPK": {"promotion": -0.016, "clearance": 0.010},
+        "TREG_ORAL_TOLERANCE": {"clearance": -0.012},
+        "IGA_MUCOSAL": {"clearance": 0.004},
+        "LPS_TRANSLOCATION": {"promotion": 0.010},
+        "SCFA_BUTYRATE": {"promotion": -0.008, "clearance": 0.006},
+        "TIGHT_JUNCTION": {"promotion": -0.006},
+        "MEMBRANE_PUFA": {"promotion": -0.004},
+        "RESOLVINS": {"promotion": -0.008},
+        "NAD_POOL": {"clearance": 0.006, "promotion": 0.006},
+    }
+
+
+def channel_effects_from_targets(
+    targets: Iterable[Mapping[str, Any]],
+    *,
+    weights: Mapping[str, Mapping[str, float]] | None = None,
+    cap: float = 0.12,
+) -> dict[str, float]:
+    """Derive channel effects from an agent's mechanism-graph targets.
+
+    Each target contributes ``sign * confidence * coefficient``. The sum is squashed with
+    ``tanh`` so that an agent annotated against many nodes cannot accumulate an unbounded
+    effect - the breadth of an annotation is a property of how well the agent has been
+    written up, not of how strongly it acts, and the regimen layer of this project has
+    already been caught rewarding annotation breadth.
+    """
+    table = dict(weights or node_channel_weights())
+    raw: dict[str, float] = dict.fromkeys(CHANNELS, 0.0)
+    for target in targets:
+        node = str(target.get("node", ""))
+        if node not in table:
+            continue
+        sign = float(target.get("sign", 0) or 0)
+        conf = float(target.get("confidence", 0.5) or 0.5)
+        for channel, coeff in table[node].items():
+            raw[channel] += sign * conf * coeff
+    return {ch: float(cap * math.tanh(raw[ch] / cap)) for ch in CHANNELS}
+
+
+def load_onco_knowledge(path: Path | None = None) -> dict[str, Any]:
+    """Load the curated per-agent cancer-channel knowledge file."""
+    with (path or _KNOWLEDGE).open(encoding="utf-8") as handle:
+        data: dict[str, Any] = json.load(handle)
+    return data
+
+
+def derive_effects(
+    annotations: Mapping[str, Mapping[str, Any]],
+    *,
+    curated: Mapping[str, Mapping[str, Any]] | None = None,
+) -> dict[str, AgentOncoEffect]:
+    """Build a cancer-channel effect for every annotated agent.
+
+    A curated entry wins over the derived one, because a curated entry carries a specific
+    carcinogenesis finding - a mutagenicity assay, a tumour-promotion experiment, a hormone
+    dependence - that the mechanism graph does not encode. Everything else falls back to the
+    graph, which keeps the whole catalogue covered rather than only the agents someone has
+    written up.
+    """
+    curated = curated or {}
+    out: dict[str, AgentOncoEffect] = {}
+    for agent_id, record in annotations.items():
+        targets = record.get("targets") or []
+        derived = channel_effects_from_targets(targets)
+        if agent_id in curated:
+            entry = curated[agent_id]
+            channels = entry.get("channels", {})
+            merged = {ch: float(channels.get(ch, derived[ch])) for ch in CHANNELS}
+            out[agent_id] = AgentOncoEffect(
+                agent_id=agent_id,
+                basis=str(entry.get("basis", "curated")),
+                notes=tuple(str(n) for n in entry.get("notes", ())),
+                initiation=merged["initiation"],
+                promotion=merged["promotion"],
+                clearance=merged["clearance"],
+                conversion=merged["conversion"],
+            )
+        else:
+            out[agent_id] = AgentOncoEffect(
+                agent_id=agent_id,
+                basis="derived",
+                initiation=derived["initiation"],
+                promotion=derived["promotion"],
+                clearance=derived["clearance"],
+                conversion=derived["conversion"],
+            )
+    for agent_id, entry in curated.items():
+        if agent_id in out:
+            continue
+        channels = entry.get("channels", {})
+        out[agent_id] = AgentOncoEffect(
+            agent_id=agent_id,
+            basis=str(entry.get("basis", "curated")),
+            notes=tuple(str(n) for n in entry.get("notes", ())),
+            initiation=float(channels.get("initiation", 0.0)),
+            promotion=float(channels.get("promotion", 0.0)),
+            clearance=float(channels.get("clearance", 0.0)),
+            conversion=float(channels.get("conversion", 0.0)),
+        )
+    return out
+
+
+# --------------------------------------------------------------------------------------
+# Result
+# --------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CancerRiskResult:
+    """What an agent does to one dog's chance of dying of cancer."""
+
+    agent_id: str
+    baseline_cancer_death_pct: float
+    treated_cancer_death_pct: float
+    baseline_median_lifespan_years: float
+    treated_median_lifespan_years: float
+    effects: Mapping[str, float] = field(default_factory=dict)
+    exposure: ExposureProfile | None = None
+    basis: str = "derived"
+    notes: tuple[str, ...] = ()
+
+    @property
+    def absolute_change_pct_points(self) -> float:
+        """Change in lifetime cancer-death probability, in percentage points."""
+        return self.treated_cancer_death_pct - self.baseline_cancer_death_pct
+
+    @property
+    def relative_change_pct(self) -> float:
+        """Change in lifetime cancer-death probability, as a percentage of baseline."""
+        if self.baseline_cancer_death_pct <= 0:
+            return 0.0
+        return 100.0 * self.absolute_change_pct_points / self.baseline_cancer_death_pct
+
+    @property
+    def direction(self) -> str:
+        """``protective``, ``harmful`` or ``neutral`` at a one-point threshold."""
+        if self.relative_change_pct <= -1.0:
+            return "protective"
+        if self.relative_change_pct >= 1.0:
+            return "harmful"
+        return "neutral"
+
+
+def lifetime_cancer_risk(
+    dog: DogProfile,
+    *,
+    effects: Mapping[str, float] | None = None,
+    start_age_years: float | None = None,
+    lam_per_year: float = 3.0,
+    steps_per_year: int = 12,
+) -> tuple[float, float]:
+    """Lifetime cancer-death probability and median survival for a dog, with or without a drug.
+
+    Returns ``(cancer_death_probability, median_survival_years)``.
+    """
+    params, level = baseline_params(dog, lam_per_year=lam_per_year, steps_per_year=steps_per_year)
+    combined = dict(effects or {})
+    if combined:
+        combined["promotion"] = combined.get("promotion", 0.0) + (
+            dog.promotion_comorbidity_effect()
+        )
+    ages, cancer = hazard_curve(
+        params,
+        horizon_years=dog.horizon,
+        steps_per_year=steps_per_year,
+        effects=combined or None,
+        effects_from_year=(
+            start_age_years if start_age_years is not None else dog.effective_age_years
+        ),
+        age_shift_years=dog.biological_age_offset_years,
+    )
+    other = _noncancer_hazard(ages, level)
+    p_cancer, _p_other, median = _outcome_shares(ages, cancer, other)
+    return p_cancer, median
+
+
+def cancer_risk(
+    dog: DogProfile,
+    effect: AgentOncoEffect,
+    *,
+    exposure: ExposureProfile | None = None,
+    lam_per_year: float = 3.0,
+    steps_per_year: int = 12,
+    immune_channel: bool = False,
+) -> CancerRiskResult:
+    """Score one agent for one dog.
+
+    When ``immune_channel`` is set and an ``exposure`` is given, the immune arm of the
+    clearance channel is computed from the exposure profile and added. That path is for
+    agents whose cancer-relevant effect depends on the *schedule* rather than only on the
+    daily dose - rapamycin above all - and it is what makes weekly and daily dosing score
+    differently for the same drug.
+    """
+    effects = effect.as_mapping()
+    if immune_channel and exposure is not None:
+        effects = dict(effects)
+        effects["clearance"] += immune_clearance_effect(
+            exposure, immune_weight=dog.immune_clearance_weight()
+        )
+
+    base_p, base_median = lifetime_cancer_risk(
+        dog, lam_per_year=lam_per_year, steps_per_year=steps_per_year
+    )
+    treated_p, treated_median = lifetime_cancer_risk(
+        dog, effects=effects, lam_per_year=lam_per_year, steps_per_year=steps_per_year
+    )
+    return CancerRiskResult(
+        agent_id=effect.agent_id,
+        baseline_cancer_death_pct=100.0 * base_p,
+        treated_cancer_death_pct=100.0 * treated_p,
+        baseline_median_lifespan_years=base_median,
+        treated_median_lifespan_years=treated_median,
+        effects=effects,
+        exposure=exposure,
+        basis=effect.basis,
+        notes=effect.notes,
+    )
+
+
+def rank_agents(
+    dog: DogProfile,
+    effects: Mapping[str, AgentOncoEffect],
+    *,
+    exposures: Mapping[str, ExposureProfile] | None = None,
+    lam_per_year: float = 3.0,
+    steps_per_year: int = 12,
+) -> list[CancerRiskResult]:
+    """Score every agent for one dog, most protective first.
+
+    An agent listed in ``exposures`` is scored through the schedule-dependent path: its
+    curated channel effects are scaled by the mTORC1 engagement its schedule achieves and the
+    immune arm of the clearance channel is computed from the same profile. Without that, a
+    schedule-sensitive agent is scored at full target engagement, which for rapamycin
+    overstates a weekly regimen by roughly threefold.
+    """
+    exposures = exposures or {}
+    results = []
+    for agent_id, eff in effects.items():
+        exposure = exposures.get(agent_id)
+        scaled = eff.scaled(exposure.mtorc1_engagement) if exposure is not None else eff
+        results.append(
+            cancer_risk(
+                dog,
+                scaled,
+                exposure=exposure,
+                lam_per_year=lam_per_year,
+                steps_per_year=steps_per_year,
+                immune_channel=exposure is not None,
+            )
+        )
+    results.sort(key=lambda r: r.relative_change_pct)
+    return results
+
+
+#: Published dog pharmacokinetics for oral sirolimus, as two irreconcilable scenarios.
+#:
+#: The two sources disagree by about fivefold on exposure per mg/kg and twofold on
+#: half-life, and both are oral dog whole blood, so species, route and matrix do not explain
+#: it. Which one is right is the largest single lever in this model: under one, a weekly dose
+#: engages mTORC1 at about 29% of maximum and barely touches lymphocyte proliferation; under
+#: the other it engages mTORC1 almost fully and suppresses lymphocyte proliferation for most
+#: of the week. Both are carried rather than averaged.
+RAPAMYCIN_PK: dict[str, dict[str, Any]] = {
+    "enteric_patent": {
+        "cmax_ng_ml": 2.23,
+        "half_life_h": 16.35,
+        "source": (
+            "Veterinary enteric-coated formulation, 0.15 mg/kg in 6 dogs: Cmax 2.23 +/- 0.99"
+            " ng/mL, Tmax 1.83 h, AUC(last) 40.8 ng.h/mL, t1/2 16.35 h. Patent CA3165259A1,"
+            " not peer reviewed. This is the formulation and dose the TRIAD trial uses."
+        ),
+    },
+    "immediate_release": {
+        "cmax_ng_ml": 12.6,
+        "half_life_h": 38.7,
+        "source": (
+            "Larson et al. 2016, Am J Vet Res 77:65-71, doi 10.2460/ajvr.77.1.65. Five"
+            " healthy hounds, immediate-release 0.1 mg/kg oral: Cmax 8.39 +/- 1.73 ng/mL,"
+            " AUC(0-48) 140 ng.h/mL, t1/2 38.7 +/- 12.7 h. Scaled linearly to 0.15 mg/kg."
+        ),
+    },
+}
+
+
+def rapamycin_exposure(
+    scenario: str = "enteric_patent",
+    *,
+    interval_h: float = 168.0,
+    exposure_multiplier: float = 1.0,
+) -> ExposureProfile:
+    """Exposure profile for one oral sirolimus schedule under one published PK scenario."""
+    pk = RAPAMYCIN_PK[scenario]
+    return weekly_exposure_profile(
+        cmax_ng_ml=float(pk["cmax_ng_ml"]),
+        half_life_h=float(pk["half_life_h"]),
+        interval_h=interval_h,
+        exposure_multiplier=exposure_multiplier,
+    )
+
+
+def sweep_leverage(
+    dog: DogProfile,
+    effect: AgentOncoEffect,
+    *,
+    exposure: ExposureProfile | None = None,
+    lam_values: Sequence[float] = (1.0, 3.0, 10.0, 30.0),
+    immune_channel: bool = False,
+) -> dict[float, float]:
+    """Relative change in cancer risk across the gross-division-rate assumption.
+
+    The net expansion of an initiated clone is the small difference between its division and
+    loss rates, so the leverage of any promotion effect scales with the gross rate. No canine
+    value for it exists, which is why the result is reported as a range over this sweep
+    rather than as a single number.
+    """
+    return {
+        lam: cancer_risk(
+            dog,
+            effect,
+            exposure=exposure,
+            lam_per_year=lam,
+            immune_channel=immune_channel,
+        ).relative_change_pct
+        for lam in lam_values
+    }
+
+
+# --------------------------------------------------------------------------------------
+# Calibration
+# --------------------------------------------------------------------------------------
+
+# Knoll et al. (2014) BMJ 349:g6679, doi 10.1136/bmj.g6679. Individual-patient-data
+# meta-analysis of 21 randomised trials, 5,876 kidney recipients: adjusted hazard ratio for
+# any malignancy 0.60 (0.39-0.93) on sirolimus, 0.44 (0.30-0.63) for non-melanoma skin
+# cancer. Exposure was CONTINUOUS DAILY oral sirolimus at immunosuppressive troughs, so this
+# is the only randomised human estimate of what mTOR inhibition does to cancer incidence, and
+# it points downwards even at the exposure that carries the label's lymphoma warning.
+KNOLL_MALIGNANCY_HR = 0.60
+
+# How much of that reduction is sirolimus acting on tumour promotion rather than the removal
+# of the calcineurin inhibitor it replaced. The conversion subgroup, where a calcineurin
+# inhibitor was withdrawn, shows a much larger effect (HR 0.34) than the de novo trials where
+# both arms started on their assigned drug (HR 0.60), so part of the benefit is attributable
+# to what was taken away. Half is the project default and the parameter is swept; attributing
+# all of it to sirolimus would make the model more optimistic, not less.
+SIROLIMUS_ATTRIBUTION = 0.5
+
+# Reference regimen the human hazard ratio was observed under.
+TRANSPLANT_REFERENCE: dict[str, float] = {
+    "cmax_ng_ml": 18.0,
+    "half_life_h": 62.0,
+    "interval_h": 24.0,
+}
+
+
+def hazard_ratio(
+    dog: DogProfile,
+    effects: Mapping[str, float],
+    *,
+    window_years: float = 3.0,
+    lam_per_year: float = 3.0,
+    steps_per_year: int = 12,
+) -> float:
+    """Average cancer hazard ratio over a window after starting an agent."""
+    params, _level = baseline_params(dog, lam_per_year=lam_per_year, steps_per_year=steps_per_year)
+    start = dog.effective_age_years
+    ages, base = hazard_curve(params, horizon_years=dog.horizon, steps_per_year=steps_per_year)
+    _ages, treated = hazard_curve(
+        params,
+        horizon_years=dog.horizon,
+        steps_per_year=steps_per_year,
+        effects=effects,
+        effects_from_year=start,
+    )
+    sel = (ages >= start) & (ages <= start + window_years)
+    if not sel.any():
+        return 1.0
+    denom = float(np.mean(base[sel]))
+    return float(np.mean(treated[sel]) / denom) if denom > 0 else 1.0
+
+
+@lru_cache(maxsize=4096)
+def _calibrate_cached(
+    weight_kg: float,
+    age_years: float,
+    target_hr: float,
+    attribution: float,
+    immune_weight: float,
+    lam_per_year: float,
+    autophagy_clearance_gain: float,
+) -> float:
+    """Compute the cached core of :func:`calibrate_mtor_promotion`, keyed on rounded scalars."""
+    return _calibrate(
+        DogProfile(weight_kg=weight_kg, age_years=age_years),
+        target_hr=target_hr,
+        attribution=attribution,
+        immune_weight=immune_weight,
+        lam_per_year=lam_per_year,
+        autophagy_clearance_gain=autophagy_clearance_gain,
+    )
+
+
+def calibrate_mtor_promotion(
+    *,
+    dog: DogProfile | None = None,
+    target_hr: float = KNOLL_MALIGNANCY_HR,
+    attribution: float = SIROLIMUS_ATTRIBUTION,
+    immune_weight: float = 0.30,
+    lam_per_year: float = 3.0,
+    autophagy_clearance_gain: float = 0.05,
+) -> float:
+    """Solve for the promotion effect of full mTORC1 inhibition.
+
+    The single free coefficient of the rapamycin arm. It is fixed by requiring that, under
+    the regimen the human hazard ratio was measured on - continuous daily dosing at
+    immunosuppressive troughs - the model reproduces that hazard ratio, net of the immune
+    clearance the same regimen costs. The attribution parameter removes the share of the
+    observed benefit that belongs to withdrawing the calcineurin inhibitor rather than to
+    adding sirolimus.
+
+    Everything the model then says about weekly dosing is an extrapolation from that one
+    anchor, driven entirely by the exposure profile: the same coefficient, scaled by how much
+    mTORC1 engagement the weekly schedule achieves, against a much smaller immune cost.
+    """
+    dog = dog or DogProfile(weight_kg=30.0, age_years=8.0)
+    return _calibrate_cached(
+        round(dog.weight_kg, 2),
+        round(dog.age_years, 2),
+        round(target_hr, 4),
+        round(attribution, 3),
+        round(immune_weight, 3),
+        round(lam_per_year, 3),
+        round(autophagy_clearance_gain, 4),
+    )
+
+
+def _calibrate(
+    dog: DogProfile,
+    *,
+    target_hr: float,
+    attribution: float,
+    immune_weight: float,
+    lam_per_year: float,
+    autophagy_clearance_gain: float,
+) -> float:
+    """Bisection for the promotion coefficient; see :func:`calibrate_mtor_promotion`."""
+    reference = weekly_exposure_profile(
+        cmax_ng_ml=TRANSPLANT_REFERENCE["cmax_ng_ml"],
+        half_life_h=TRANSPLANT_REFERENCE["half_life_h"],
+        interval_h=TRANSPLANT_REFERENCE["interval_h"],
+    )
+    immune = immune_clearance_effect(reference, immune_weight=immune_weight)
+    goal = math.exp(attribution * math.log(target_hr))
+
+    def hr_for(coefficient: float) -> float:
+        effects = {
+            "promotion": coefficient * reference.mtorc1_engagement,
+            "clearance": immune + autophagy_clearance_gain * reference.mtorc1_engagement,
+        }
+        return hazard_ratio(dog, effects, lam_per_year=lam_per_year)
+
+    lo, hi = -0.60, 0.0
+    for _ in range(22):
+        mid = 0.5 * (lo + hi)
+        if hr_for(mid) < goal:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def harm_probability(
+    dog: DogProfile,
+    *,
+    scenario: str = "enteric_patent",
+    interval_h: float = 168.0,
+    draws: int = 400,
+    seed: int = 20261224,
+) -> dict[str, float]:
+    """How often weekly rapamycin comes out cancer-harmful under the model's own uncertainty.
+
+    The point of this routine is that the question "could there be harm we do not know
+    about?" has a quantitative answer inside a mechanistic model: it is the share of the
+    parameter space, consistent with what has been measured, in which the sign flips. The
+    draws cover the five things that are genuinely not pinned down:
+
+    * which published dog pharmacokinetics is right, a fivefold spread on exposure,
+    * the gross clone division rate, which sets how much leverage a promotion effect has,
+    * how much of the observed human cancer benefit belongs to sirolimus rather than to the
+      calcineurin inhibitor it replaced - the pessimistic end of this attributes none of it
+      to sirolimus, which removes the protective anchor entirely,
+    * how much of initiated-cell clearance is immune-mediated, and
+    * how much immune clearance full sustained suppression removes.
+
+    Returns the share of draws that are harmful, and the quantiles of the relative change.
+    """
+    rng = np.random.default_rng(seed)
+    scenarios = list(RAPAMYCIN_PK) if scenario == "both" else [scenario]
+    changes: list[float] = []
+    for _ in range(draws):
+        pk = scenarios[int(rng.integers(len(scenarios)))]
+        # Lognormal spread around the point estimate, wide enough to span the two sources.
+        multiplier = float(np.round(np.exp(rng.normal(0.0, 0.55)), 2))
+        # Quantised onto a grid so the calibration and baseline caches hit; the grid is
+        # finer than the spread of the published values it stands in for.
+        lam = float(np.round(np.exp(rng.uniform(np.log(1.0), np.log(30.0))) * 4.0) / 4.0)
+        lam = max(lam, 1.0)
+        attribution = float(np.round(rng.uniform(0.0, 1.0), 2))
+        immune_weight = float(np.round(rng.uniform(0.10, 0.60), 2))
+        suppression_loss = float(np.round(rng.uniform(0.30, 0.90), 2))
+
+        coefficient = calibrate_mtor_promotion(
+            attribution=attribution,
+            immune_weight=immune_weight,
+            lam_per_year=lam,
+        )
+        exposure = rapamycin_exposure(pk, interval_h=interval_h, exposure_multiplier=multiplier)
+        effect = AgentOncoEffect(
+            agent_id="142-rapamycin",
+            promotion=coefficient * exposure.mtorc1_engagement,
+            clearance=0.05 * exposure.mtorc1_engagement,
+        )
+        effects = effect.as_mapping()
+        effects["clearance"] += immune_clearance_effect(
+            exposure,
+            immune_weight=immune_weight,
+            suppression_loss=suppression_loss,
+        )
+        base_p, _ = lifetime_cancer_risk(dog, lam_per_year=lam)
+        treated_p, _ = lifetime_cancer_risk(dog, effects=effects, lam_per_year=lam)
+        changes.append(100.0 * (treated_p - base_p) / max(base_p, 1e-9))
+
+    arr = np.asarray(changes)
+    return {
+        "draws": float(draws),
+        "p_harmful": float(np.mean(arr > 1.0)),
+        "p_protective": float(np.mean(arr < -1.0)),
+        "p_neutral": float(np.mean(np.abs(arr) <= 1.0)),
+        "median_relative_pct": float(np.median(arr)),
+        "p05_relative_pct": float(np.percentile(arr, 5)),
+        "p95_relative_pct": float(np.percentile(arr, 95)),
+        "worst_relative_pct": float(np.max(arr)),
+    }

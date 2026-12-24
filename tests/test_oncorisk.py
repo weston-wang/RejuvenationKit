@@ -1,0 +1,262 @@
+"""Tests for the cancer-risk layer."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from rejuvenatekit.synergy import oncorisk as o
+
+KNOWLEDGE = Path(o.__file__).parent / "knowledge"
+
+
+def _dog() -> o.DogProfile:
+    return o.DogProfile(weight_kg=30.0, age_years=10.0)
+
+
+def test_baseline_reproduces_published_lifetime_cancer_share() -> None:
+    """The fitted baseline must hit Nunney's size relation across the whole size range."""
+    for weight in (5.0, 10.0, 20.0, 30.0, 40.0, 55.0):
+        dog = o.DogProfile(weight_kg=weight, age_years=8.0)
+        probability, median = o.lifetime_cancer_risk(dog)
+        assert probability == pytest.approx(dog.nunney_cancer_share, abs=0.02)
+        assert median == pytest.approx(dog.expected_lifespan_years, abs=0.15)
+
+
+def test_lifetime_cancer_share_peaks_at_intermediate_size() -> None:
+    """Giant breeds die of cancer less often because competing mortality truncates them."""
+    shares = {
+        weight: o.lifetime_cancer_risk(o.DogProfile(weight_kg=weight, age_years=8.0))[0]
+        for weight in (5.0, 33.0, 70.0)
+    }
+    assert shares[33.0] > shares[5.0]
+    assert shares[33.0] > shares[70.0]
+
+
+def test_fitted_hazard_slope_matches_agria() -> None:
+    """The cancer hazard must double about every 1.7 years between ages 5 and 10."""
+    dog = _dog()
+    params, _level = o.baseline_params(dog)
+    ages, hazard = o.hazard_curve(params, horizon_years=dog.horizon)
+    window = (ages >= 5.0) & (ages <= 10.0)
+    slope = float(np.polyfit(ages[window], np.log(np.clip(hazard[window], 1e-300, None)), 1)[0])
+    assert slope == pytest.approx(o.AGRIA_CANCER_LOG_SLOPE, rel=0.02)
+    assert float(np.log(2) / slope) == pytest.approx(1.73, abs=0.05)
+
+
+def test_hazard_is_monotone_and_finite() -> None:
+    params = o.CarcinogenesisParams(nu_per_year=1e-4, lam_per_year=3.0)
+    ages, hazard = o.hazard_curve(params, horizon_years=15.0)
+    assert np.all(np.isfinite(hazard))
+    assert np.all(np.diff(hazard[1:]) >= -1e-12)
+    assert ages[-1] == pytest.approx(15.0)
+
+
+def test_weekly_dosing_suppresses_lymphocytes_far_less_than_daily() -> None:
+    """The whole schedule argument: mTORC1 engagement is cheap, immune suppression is not."""
+    weekly = o.rapamycin_exposure("enteric_patent", interval_h=168.0)
+    daily = o.rapamycin_exposure("enteric_patent", interval_h=24.0)
+    assert weekly.lymphocyte_suppression < 0.25
+    assert daily.lymphocyte_suppression > 0.6
+    assert daily.mtorc1_engagement > weekly.mtorc1_engagement
+    # Ratio of immune cost is larger than the ratio of target engagement.
+    assert (
+        daily.lymphocyte_suppression / weekly.lymphocyte_suppression
+        > daily.mtorc1_engagement / weekly.mtorc1_engagement
+    )
+
+
+def test_lymphocyte_suppression_rises_with_dose_frequency_and_exposure() -> None:
+    previous = -1.0
+    for interval in (168.0, 72.0, 48.0, 24.0):
+        exposure = o.rapamycin_exposure("enteric_patent", interval_h=interval)
+        assert exposure.lymphocyte_suppression > previous
+        previous = exposure.lymphocyte_suppression
+    low = o.rapamycin_exposure("enteric_patent", exposure_multiplier=1.0)
+    high = o.rapamycin_exposure("enteric_patent", exposure_multiplier=4.0)
+    assert high.lymphocyte_suppression > low.lymphocyte_suppression
+
+
+def test_immune_effect_is_biphasic() -> None:
+    """Gain at low sustained suppression, loss at high: the Mannick inverted U."""
+    gentle = o.ExposureProfile(
+        mtorc1_engagement=0.6, lymphocyte_suppression=0.02, peak_ng_ml=2.0, trough_ng_ml=0.0
+    )
+    heavy = o.ExposureProfile(
+        mtorc1_engagement=1.0, lymphocyte_suppression=0.95, peak_ng_ml=20.0, trough_ng_ml=15.0
+    )
+    assert o.immune_clearance_effect(gentle) > 0.0
+    assert o.immune_clearance_effect(heavy) < 0.0
+
+
+def test_calibration_reproduces_the_transplant_hazard_ratio() -> None:
+    """The one free coefficient must put the reference regimen back on its anchor."""
+    dog = o.DogProfile(weight_kg=30.0, age_years=8.0)
+    coefficient = o.calibrate_mtor_promotion(dog=dog, attribution=1.0)
+    reference = o.weekly_exposure_profile(
+        cmax_ng_ml=o.TRANSPLANT_REFERENCE["cmax_ng_ml"],
+        half_life_h=o.TRANSPLANT_REFERENCE["half_life_h"],
+        interval_h=o.TRANSPLANT_REFERENCE["interval_h"],
+    )
+    effects = {
+        "promotion": coefficient * reference.mtorc1_engagement,
+        "clearance": o.immune_clearance_effect(reference) + 0.05 * reference.mtorc1_engagement,
+    }
+    assert o.hazard_ratio(dog, effects) == pytest.approx(o.KNOLL_MALIGNANCY_HR, abs=0.02)
+
+
+def test_calibration_absorbs_most_of_the_leverage_assumption() -> None:
+    """Calibrating at each division rate keeps the sign robust even as magnitude moves."""
+    dog = _dog()
+    exposure = o.rapamycin_exposure("enteric_patent")
+    changes = []
+    for lam in (1.0, 3.0, 10.0, 30.0):
+        coefficient = o.calibrate_mtor_promotion(lam_per_year=lam)
+        effect = o.AgentOncoEffect(
+            agent_id="142-rapamycin",
+            promotion=coefficient * exposure.mtorc1_engagement,
+            clearance=0.05 * exposure.mtorc1_engagement,
+        )
+        result = o.cancer_risk(
+            dog, effect, exposure=exposure, lam_per_year=lam, immune_channel=True
+        )
+        changes.append(result.relative_change_pct)
+    assert all(change < 0 for change in changes)
+
+
+def test_weekly_rapamycin_is_protective_under_both_pharmacokinetics() -> None:
+    dog = _dog()
+    for scenario in o.RAPAMYCIN_PK:
+        exposure = o.rapamycin_exposure(scenario)
+        coefficient = o.calibrate_mtor_promotion()
+        effect = o.AgentOncoEffect(
+            agent_id="142-rapamycin",
+            promotion=coefficient * exposure.mtorc1_engagement,
+            clearance=0.05 * exposure.mtorc1_engagement,
+        )
+        result = o.cancer_risk(dog, effect, exposure=exposure, immune_channel=True)
+        assert result.direction == "protective"
+
+
+def test_starting_earlier_helps_more() -> None:
+    """Promotion effects act on clones that exist, so later starts buy less."""
+    exposure = o.rapamycin_exposure("enteric_patent")
+    coefficient = o.calibrate_mtor_promotion()
+    effect = o.AgentOncoEffect(
+        agent_id="142-rapamycin",
+        promotion=coefficient * exposure.mtorc1_engagement,
+        clearance=0.05 * exposure.mtorc1_engagement,
+    )
+    changes = [
+        o.cancer_risk(
+            o.DogProfile(weight_kg=30.0, age_years=age),
+            effect,
+            exposure=exposure,
+            immune_channel=True,
+        ).relative_change_pct
+        for age in (7.0, 10.0, 13.0)
+    ]
+    assert changes[0] < changes[1] < changes[2]
+
+
+def test_biological_age_moves_the_answer() -> None:
+    exposure = o.rapamycin_exposure("enteric_patent")
+    effect = o.AgentOncoEffect(
+        agent_id="142-rapamycin",
+        promotion=o.calibrate_mtor_promotion() * exposure.mtorc1_engagement,
+    )
+    young = o.cancer_risk(
+        o.DogProfile(weight_kg=30.0, age_years=10.0, biological_age_offset_years=-2.0),
+        effect,
+        exposure=exposure,
+        immune_channel=True,
+    )
+    old = o.cancer_risk(
+        o.DogProfile(weight_kg=30.0, age_years=10.0, biological_age_offset_years=2.0),
+        effect,
+        exposure=exposure,
+        immune_channel=True,
+    )
+    assert young.relative_change_pct < old.relative_change_pct
+
+
+def test_breed_excess_raises_the_baseline_share() -> None:
+    plain = o.lifetime_cancer_risk(o.DogProfile(weight_kg=30.0, age_years=10.0))[0]
+    bernese = o.lifetime_cancer_risk(
+        o.DogProfile(weight_kg=30.0, age_years=10.0, breed_cancer_mrr=1.65)
+    )[0]
+    assert bernese > plain * 1.3
+
+
+def test_exposure_multiplier_raises_the_immune_cost() -> None:
+    """An MDR1 variant or a CYP3A inhibitor pushes a weekly dose toward the daily regime."""
+    typical = o.rapamycin_exposure("immediate_release", exposure_multiplier=1.0)
+    variant = o.rapamycin_exposure("immediate_release", exposure_multiplier=4.0)
+    assert o.immune_clearance_effect(variant) < o.immune_clearance_effect(typical)
+
+
+def test_comorbidity_raises_promotion_and_immune_weight() -> None:
+    plain = o.DogProfile(weight_kg=30.0, age_years=8.0)
+    diabetic = o.DogProfile(weight_kg=30.0, age_years=8.0, conditions=frozenset({"diabetes"}))
+    infected = o.DogProfile(
+        weight_kg=30.0, age_years=8.0, conditions=frozenset({"chronic_infection"})
+    )
+    assert diabetic.promotion_comorbidity_effect() > plain.promotion_comorbidity_effect()
+    assert infected.immune_clearance_weight() > plain.immune_clearance_weight()
+
+
+def test_antioxidants_are_not_scored_as_monotonically_protective() -> None:
+    """The channel split must reproduce the Sayin and SELECT direction, not reverse it."""
+    curated = o.load_onco_knowledge()["agents"]
+    for agent_id in ("022-n-acetylcysteine", "031-vitamin-e"):
+        channels = curated[agent_id]["channels"]  # type: ignore[index]
+        assert channels["initiation"] < 0.0
+        assert channels["promotion"] > 0.0
+        assert channels["clearance"] < 0.0
+    result = o.cancer_risk(_dog(), o.derive_effects({}, curated=curated)["022-n-acetylcysteine"])
+    assert result.direction == "harmful"
+
+
+def test_curated_entries_carry_a_basis_and_notes() -> None:
+    data = json.loads((KNOWLEDGE / "oncogenic_channels.json").read_text(encoding="utf-8"))
+    for agent_id, entry in data["agents"].items():
+        assert entry["basis"] in {"curated", "inferred", "calibrated"}, agent_id
+        assert entry["notes"], agent_id
+        assert set(entry["channels"]) == set(o.CHANNELS), agent_id
+
+
+def test_derive_effects_covers_every_annotated_agent() -> None:
+    annotations = json.loads((KNOWLEDGE / "agent_annotations.json").read_text(encoding="utf-8"))[
+        "agents"
+    ]
+    curated = o.load_onco_knowledge()["agents"]
+    effects = o.derive_effects(annotations, curated=curated)  # type: ignore[arg-type]
+    assert set(annotations) <= set(effects)
+    assert any(effect.basis != "derived" for effect in effects.values())
+
+
+def test_derived_effects_are_bounded() -> None:
+    """Annotation breadth must not buy an unbounded effect."""
+    targets = [{"node": "MTORC1", "sign": 1, "confidence": 1.0} for _ in range(50)]
+    effects = o.channel_effects_from_targets(targets)
+    assert abs(effects["promotion"]) <= 0.125
+
+
+def test_harm_probability_is_near_zero_for_the_trial_regimen() -> None:
+    result = o.harm_probability(_dog(), scenario="enteric_patent", draws=40)
+    assert result["p_harmful"] < 0.05
+    assert result["median_relative_pct"] < 0.0
+
+
+def test_profile_validation() -> None:
+    with pytest.raises(ValueError):
+        o.DogProfile(weight_kg=0.0, age_years=8.0)
+    with pytest.raises(ValueError):
+        o.DogProfile(weight_kg=30.0, age_years=-1.0)
+    with pytest.raises(ValueError):
+        o.DogProfile(weight_kg=30.0, age_years=8.0, exposure_multiplier=0.0)
+    with pytest.raises(ValueError):
+        o.CarcinogenesisParams(nu_per_year=1e-6, lam_per_year=0.1, net_growth_per_year=0.4)
