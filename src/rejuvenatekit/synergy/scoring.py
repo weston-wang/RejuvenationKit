@@ -101,7 +101,7 @@ class SynergyModel:
         samples_per_period: int = 128,
         gain: float = 1.0,
         response: str = "tanh",
-        hill_exponent: float = 2.0,
+        hill_exponent: float | npt.NDArray[np.float64] | None = None,
     ) -> None:
         """Prepare the network, the microbial layer and the Monte Carlo draws."""
         self.agents = agents
@@ -115,7 +115,11 @@ class SynergyModel:
         # The node response is a structural choice, not a measurement, so it is a knob the
         # sensitivity analysis can turn. See tools/run_synergy_sensitivity.py.
         self.response = response
-        self.hill_exponent = hill_exponent
+        # No exponent given and a Hill response asked for means: take the cooperativity of
+        # each node from the evidence file rather than imposing one number on the graph.
+        self.hill_exponent = (
+            self.network.hill_exponents() if hill_exponent is None else hill_exponent
+        )
         self.sampled: SampledNetwork = self.network.sample(draws=draws, rng=self.rng)
         self._drives: dict[str, AgentDrive] = {}
         self._benefit: dict[str, npt.NDArray[np.float64]] = {}

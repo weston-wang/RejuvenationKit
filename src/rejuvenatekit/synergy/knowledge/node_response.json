@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "description": "Per-node response shape. 'hill' is the cooperativity of the node's input-output curve: 1 is hyperbolic and concave everywhere above zero, above 1 is sigmoid and convex below the half point, which is where two sub-threshold agents can be worth more than their sum. A node is listed only where a measured Hill coefficient or a published demonstration of ultrasensitivity exists; everything else defaults to 1, which is the conservative choice because it cannot manufacture synergy.",
+  "default_hill": 1.0,
+  "half_point": 0.5,
+  "nodes": {
+    "AMPK": {
+      "hill": 2.5,
+      "basis": "Measured in intact cells: a 6-fold rise in activating nucleotide takes the kinase from 10% to 90% of maximal activity, equivalent to a Hill coefficient of 2.5, from multistep and zero-order ultrasensitivity.",
+      "evidence": "measured Hill coefficient",
+      "pmids": ["10051444"]
+    },
+    "MTORC1": {
+      "hill": 2.0,
+      "basis": "Kinetic modelling aligned to growth-factor-stimulated cells finds mTORC1 activation is ultrasensitive, through neutralisation of a negative regulator and concerted control of activated and inhibited states.",
+      "evidence": "ultrasensitivity demonstrated, exponent inferred",
+      "pmids": ["28069808"]
+    },
+    "INSULIN_SIGNALING": {
+      "hill": 1.5,
+      "basis": "The Akt feedforward loop upstream of mTORC1 is nonlinear in the same analysis; a milder exponent is used because no Hill coefficient is reported for the insulin arm itself.",
+      "evidence": "ultrasensitivity demonstrated upstream, exponent inferred",
+      "pmids": ["28069808"]
+    },
+    "NRF2": {
+      "hill": 2.0,
+      "basis": "Signal amplification in KEAP1-NRF2-ARE: sequestration, stabilisation, nuclear trafficking and promoter binding together generate highly ultrasensitive NRF2 activation; low-dose ARE reporter data in HepG2 fit a nonlinear switch.",
+      "evidence": "ultrasensitivity demonstrated, exponent inferred",
+      "pmids": ["35792437", "28515676"]
+    },
+    "NFKB": {
+      "hill": 1.8,
+      "basis": "IL-1 receptor signalling produces both thresholded and proportional outputs; the switch-like part comes from Myddosome clustering, which recruits the ligases that activate NF-kB only above a density.",
+      "evidence": "switch-like behaviour demonstrated, exponent inferred",
+      "pmids": ["37602973"]
+    },
+    "AUTOPHAGY": {
+      "hill": 2.0,
+      "basis": "Autophagy induction is modelled as a bistable switch rather than a graded response.",
+      "evidence": "bistability modelled, exponent inferred",
+      "pmids": ["23223525"]
+    },
+    "SENESCENT_BURDEN": {
+      "hill": 2.0,
+      "basis": "Entry into senescence runs through the bistable Rb-E2F switch, so the burden responds to its inputs with a threshold.",
+      "evidence": "bistability modelled, exponent inferred",
+      "pmids": ["28954237"]
+    },
+    "CDKN2A_P16": {
+      "hill": 2.0,
+      "basis": "Same Rb-E2F switch, of which p16 is the upstream arm.",
+      "evidence": "bistability modelled, exponent inferred",
+      "pmids": ["28954237"]
+    },
+    "SASP": {
+      "hill": 1.5,
+      "basis": "The SASP is transcribed downstream of NF-kB and inherits part of its threshold, damped because the programme is heterogeneous across cells.",
+      "evidence": "inherited from an upstream switch",
+      "pmids": ["37602973"]
+    }
+  }
+}

@@ -674,3 +674,53 @@ relief is capped so that a hazard can be softened but never argued away.
 What would settle it is data this model does not have: a measured dose-response curve for
 one of these agents at a canine outcome. Cooperativity is a statement about the shape of
 that curve, and nothing in the catalog measures one.
+
+## Cooperativity per node, from biochemistry
+
+A single global response shape was the wrong knob. Cooperativity is a property of each
+node's own chemistry: AMPK's response to adenylate is cooperative and measured, a
+metabolite pool's is not. `knowledge/node_response.json` therefore carries a Hill exponent
+per node, and `MechanismNetwork.hill_exponents` reads it. Nine nodes have evidence; the
+other 68 default to 1, which is hyperbolic, concave, and cannot manufacture synergy.
+
+| Node | Hill | Basis |
+| --- | --- | --- |
+| AMPK | 2.5 | Measured: a 6-fold rise in activating nucleotide moves the kinase from 10% to 90% of maximal, from multistep and zero-order ultrasensitivity (PMID 10051444) |
+| MTORC1 | 2.0 | Kinetic model fitted to stimulated cells shows an ultrasensitive response through regulator neutralisation and seesaw control (PMID 28069808) |
+| NRF2 | 2.0 | Amplification across sequestration, trafficking and promoter binding; low-dose ARE reporter data fit a switch (PMID 35792437, 28515676) |
+| SENESCENT_BURDEN, CDKN2A_P16 | 2.0 | Entry into senescence runs through the bistable Rb–E2F switch (PMID 28954237) |
+| AUTOPHAGY | 2.0 | Induction modelled as a bistable switch (PMID 23223525) |
+| NFKB | 1.8 | Thresholded output from Myddosome clustering alongside a proportional one (PMID 37602973) |
+| INSULIN_SIGNALING, SASP | 1.5 | Inherited from an ultrasensitive step immediately upstream, damped |
+
+ChEMBL was checked first and does not carry Hill slopes: its activity records are IC50, Ki,
+Kd and EC50, which fix a half point and say nothing about the exponent. Potency data can
+place a node's half point against predicted exposure; it cannot supply cooperativity.
+
+### What the evidence-based shapes do to the answer
+
+Re-calibrating against the ITP rapamycin-plus-metformin departure gives a gain of 0.432,
+with one important caveat: under a cooperative response the departure is **not monotone in
+the gain**, so one measured combination no longer identifies the parameter. Gains near 0.20,
+0.43, 0.70 and 1.2 all reproduce roughly the measured −12%. The sweep below uses 0.432.
+
+Over the 276 pairs of the top 24 entries: **3 beat their own sum in more than half the
+draws**, against 1 under the concave model. They are rapamycin with berberine (+1.12 points,
+P 0.69), rapamycin with the metformin class (+1.07, P 0.53) and berberine with the metformin
+class (+0.53, P 0.64). The median pair is *more* redundant than before, at −1.02. Every
+surviving combination converges on AMPK and mTORC1 — the two nodes carrying measured
+cooperativity — which is the mechanism working as designed: two agents each below the
+threshold of a switch are worth more together than apart.
+
+### Which model to believe
+
+The two structures can be compared on something neither was fitted to: how well each
+reproduces the seven measured lifespan outcomes. The concave model's residuals have a root
+mean square of 2.20 percentage points. The per-node cooperative model's are worse, at 2.68,
+with its metformin-class anchor off by 4.2 points and fisetin by 4.1. So the cooperative
+model is the less supported of the two on the only outcome data available, and its own best
+combination gain, 1.1 points, sits inside its own enlarged error bar.
+
+That is the honest state of it: three combinations survive a model built to favour
+combinations, all of them on the same axis, and none of them by more than the model's own
+error.

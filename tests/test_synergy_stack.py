@@ -577,3 +577,26 @@ def test_relief_lowers_a_hazard_but_cannot_argue_it_away() -> None:
     plain = relieved_organ_risks(record, {})["HEPATOCYTE_INJURY"]
     relieved = relieved_organ_risks(record, {"GSH_POOL": 1.0})["HEPATOCYTE_INJURY"]
     assert 0.0 < relieved < plain
+
+
+def test_node_cooperativity_comes_from_the_evidence_file() -> None:
+    """Only nodes with published ultrasensitivity get an exponent above hyperbolic."""
+    network = MechanismNetwork.load()
+    exponents = network.hill_exponents()
+    named = dict(zip(network.node_ids, exponents, strict=True))
+    # AMPK's Hill coefficient of 2.5 is measured, not inferred, so it anchors the file.
+    assert named["AMPK"] == pytest.approx(2.5)
+    assert named["MTORC1"] > 1.0
+    # A metabolite pool has no reason to be cooperative and must stay hyperbolic, which
+    # cannot manufacture synergy.
+    assert named["NAD_POOL"] == pytest.approx(1.0)
+    assert named["GSH_POOL"] == pytest.approx(1.0)
+    assert float(np.sum(exponents > 1.0)) < 0.25 * network.size
+
+
+def test_a_per_node_response_is_used_when_no_exponent_is_given() -> None:
+    """Asking for a Hill response without a number takes the vector from the evidence."""
+    agents = load_agents(FIXTURE / "entries.json", FIXTURE / "data")
+    model = SynergyModel(agents, draws=4, seed=2, gain=0.5, response="hill")
+    assert isinstance(model.hill_exponent, np.ndarray)
+    assert model.hill_exponent.shape == (model.network.size,)
