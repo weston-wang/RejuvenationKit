@@ -22,6 +22,8 @@ from rejuvenatekit.synergy.lifespan import (
 )
 from rejuvenatekit.synergy.network import MechanismNetwork
 from rejuvenatekit.synergy.stack import StackScorer, StackSearch
+from rejuvenatekit.synergy.toxicity import AgentToxicity as _AgentToxicity
+from rejuvenatekit.synergy.toxicity import ToxEndpoint as _ToxEndpoint
 
 FIXTURE = Path(__file__).parent / "data" / "synergy_catalog"
 
@@ -609,3 +611,59 @@ def test_a_batch_of_regimens_matches_them_one_at_a_time(scorer: StackScorer) -> 
     batched = scorer.states_many(regimens)
     for position, regimen in enumerate(regimens):
         assert np.allclose(batched[position], scorer.states(regimen))
+
+
+def _endpoint(**kwargs: object) -> _ToxEndpoint:
+    """A dose-threshold endpoint with the fields that are not under test filled in."""
+    fields: dict[str, object] = {
+        "node": "CARDIAC_REPOLARIZATION",
+        "kind": "dose_threshold_mg_per_kg_day",
+        "value": 5.0,
+        "species": "dog",
+        "endpoint": "lesion_dose",
+        "confidence": 1.0,
+        "basis": "",
+    }
+    fields.update(kwargs)
+    return _ToxEndpoint(**fields)  # type: ignore[arg-type]
+
+
+def test_an_injected_threshold_without_an_oral_fraction_scores_nothing() -> None:
+    """A dose that bypassed the gut cannot be divided by a dose that is swallowed."""
+    endpoint = _endpoint(route="parenteral")
+    assert endpoint.oral_equivalent is None
+    assert not endpoint.scores_risk
+    assert endpoint.margin_of_exposure(50.0) is None
+
+
+def test_an_injected_threshold_is_bridged_by_the_oral_fraction() -> None:
+    """With a measured oral fraction the threshold becomes the equivalent swallowed dose."""
+    endpoint = _endpoint(route="parenteral", oral_bioavailability=0.0026)
+    assert endpoint.oral_equivalent == pytest.approx(5.0 / 0.0026)
+    # Species 1 for a dog, 3 for a lesion dose, 3 more for crossing the route.
+    assert endpoint.uncertainty_factor == pytest.approx(9.0)
+    assert endpoint.margin_of_exposure(50.0) == pytest.approx(5.0 / 0.0026 / 9.0 / 50.0)
+    # The route error this replaces read the injected figure as if it were swallowed.
+    assert _endpoint().margin_of_exposure(50.0) == pytest.approx(5.0 / 3.0 / 50.0)
+
+
+def test_the_worst_organ_is_the_one_that_matters_most_not_the_likeliest() -> None:
+    """Expected harm is probability times severity, so organs are not interchangeable."""
+    agent = _AgentToxicity(
+        agent_id="x",
+        dose_low=1.0,
+        dose_high=1.0,
+        dose_basis="",
+        endpoints=(
+            # Near certain, but the gut lining is reversible and scores 0.3.
+            _endpoint(node="GI_MUCOSAL_INJURY", value=0.3, endpoint="NOAEL"),
+            # Less likely, and an arrhythmia scores 0.9.
+            _endpoint(node="CARDIAC_REPOLARIZATION", value=12.0, endpoint="NOAEL"),
+        ),
+    )
+    risks = agent.organ_risks()
+    assert risks["GI_MUCOSAL_INJURY"].probability > risks["CARDIAC_REPOLARIZATION"].probability
+    worst = agent.worst
+    assert worst is not None
+    assert worst.node == "CARDIAC_REPOLARIZATION"
+    assert worst.expected_harm == pytest.approx(worst.probability * 0.9)

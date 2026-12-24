@@ -49,6 +49,7 @@ __all__ = [
     "ENDPOINT_FACTORS",
     "MOE_REFERENCE",
     "ORGAN_SEVERITY",
+    "ROUTE_UNCERTAINTY",
     "SPECIES_FACTORS",
     "AgentToxicity",
     "OrganRisk",
@@ -108,6 +109,11 @@ ORGAN_SEVERITY: dict[str, float] = {
     "LACTIC_ACIDOSIS": 0.8,
 }
 
+# Bridging a threshold measured by injection to a dose that is swallowed costs one more
+# factor, on top of the species and endpoint ones: the oral fraction is itself a measured
+# number with its own spread, and it is usually measured in another species.
+ROUTE_UNCERTAINTY = 3.0
+
 # A margin of ten between the adjusted threshold and the dose given is the usual
 # intraspecies allowance, and is where this curve puts the probability of harm at one half.
 MOE_REFERENCE = 10.0
@@ -140,11 +146,37 @@ class ToxEndpoint:
     confidence: float
     basis: str
     pmids: tuple[str, ...] = ()
+    route: str = "oral"
+    oral_bioavailability: float | None = None
+    bioavailability_basis: str = ""
 
     @property
     def uncertainty_factor(self) -> float:
-        """Combined interspecies and endpoint-type allowance applied to the threshold."""
-        return SPECIES_FACTORS.get(self.species, 3.0) * ENDPOINT_FACTORS.get(self.endpoint, 3.0)
+        """Combined interspecies, endpoint-type and route allowance applied to the threshold."""
+        route = ROUTE_UNCERTAINTY if self.route != "oral" else 1.0
+        return (
+            SPECIES_FACTORS.get(self.species, 3.0)
+            * ENDPOINT_FACTORS.get(self.endpoint, 3.0)
+            * route
+        )
+
+    @property
+    def oral_equivalent(self) -> float | None:
+        """The threshold restated as the swallowed dose that would reach the same blood level.
+
+        A dose given by injection reaches the blood whole. A swallowed dose reaches it
+        multiplied by the oral fraction, so comparing an injected threshold with a
+        swallowed dose directly is a route error, and for the two agents where this model
+        made it the error was three orders of magnitude: berberine's oral fraction is
+        0.26% in rats and curcumin's is under 1%, so a 5 mg/kg injected dose is the
+        systemic equivalent of swallowing nearly 2 g/kg. Without a measured oral fraction
+        the bridge cannot be built and the endpoint scores nothing at all.
+        """
+        if self.route == "oral":
+            return self.value
+        if not self.oral_bioavailability:
+            return None
+        return self.value / self.oral_bioavailability
 
     @property
     def scores_risk(self) -> bool:
@@ -156,13 +188,18 @@ class ToxEndpoint:
         96% chance of harm. LD50 figures are kept and reported, and they do not generate
         probabilities.
         """
-        return self.kind == "dose_threshold_mg_per_kg_day" and self.endpoint != "LD50"
+        if self.kind != "dose_threshold_mg_per_kg_day" or self.endpoint == "LD50":
+            return False
+        return self.oral_equivalent is not None
 
     def margin_of_exposure(self, dose_mg_per_kg_day: float) -> float | None:
         """Divide the adjusted threshold by the dose given, or return nothing if it cannot form."""
         if not self.scores_risk or dose_mg_per_kg_day <= 0:
             return None
-        return (self.value / self.uncertainty_factor) / dose_mg_per_kg_day
+        threshold = self.oral_equivalent
+        if threshold is None:
+            return None
+        return (threshold / self.uncertainty_factor) / dose_mg_per_kg_day
 
 
 @dataclass(frozen=True)
@@ -173,6 +210,22 @@ class OrganRisk:
     probability: float
     margin_of_exposure: float
     limiting: ToxEndpoint
+
+    @property
+    def severity(self) -> float:
+        """How much an injury at this organ matters, from :data:`ORGAN_SEVERITY`."""
+        return ORGAN_SEVERITY.get(self.node, 0.5)
+
+    @property
+    def expected_harm(self) -> float:
+        """Probability times severity: the number to rank agents by.
+
+        The bare probability treats a loose stool and an arrhythmia as the same event.
+        Rapamycin's limiting organ is the gut lining, which is reversible and dose-paced
+        (severity 0.3); berberine's is cardiac repolarisation, which is not (0.9). Ranking
+        on the probability alone put them side by side.
+        """
+        return self.probability * self.severity
 
 
 @dataclass(frozen=True)
@@ -264,11 +317,17 @@ class AgentToxicity:
 
     @property
     def worst(self) -> OrganRisk | None:
-        """The organ with the highest probability of harm at the dose given."""
+        """The organ that matters most at the dose given: probability times severity.
+
+        Ranked on expected harm rather than on probability, because the organs are not
+        interchangeable. A near-certain reversible gut effect is not the same finding as
+        a one-in-three chance of an arrhythmia, and ranking on probability alone said it
+        was.
+        """
         risks = self.organ_risks()
         if not risks:
             return None
-        return max(risks.values(), key=lambda risk: risk.probability)
+        return max(risks.values(), key=lambda risk: risk.expected_harm)
 
 
 def load_toxicity(path: Path | None = None) -> dict[str, AgentToxicity]:
@@ -295,6 +354,13 @@ def load_toxicity(path: Path | None = None) -> dict[str, AgentToxicity]:
                     confidence=float(item["confidence"]),
                     basis=str(item.get("basis") or ""),
                     pmids=tuple(str(pmid) for pmid in item.get("pmids") or ()),
+                    route=str(item.get("route") or "oral"),
+                    oral_bioavailability=(
+                        float(item["oral_bioavailability"])
+                        if item.get("oral_bioavailability") is not None
+                        else None
+                    ),
+                    bioavailability_basis=str(item.get("bioavailability_basis") or ""),
                 )
                 for item in block.get("endpoints") or ()
             ),

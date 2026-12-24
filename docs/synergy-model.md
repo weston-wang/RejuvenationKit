@@ -768,3 +768,43 @@ the combination to gain something, to be built of entries that are not themselve
 to shorten life, and to exclude anything the catalog grades as failed or toxic or calls
 avoid. That exclusion is not hypothetical: the model likes alpha-lipoic acid as an AMPK
 activator, and the catalog has it as "8 Avoid", with deaths in dogs near 100 mg/kg.
+
+## A threshold measured by injection is not a threshold for a swallowed dose
+
+Curcumin came out of the harm model at a 94% chance of red-cell damage, which was wrong,
+and the reason generalises. Its only dog figure is haemolysis after a **short intravenous
+infusion of liposomal curcumin at 20 mg/kg**, and the model divided that by the swallowed
+dose of 6.6 mg/kg as if the two were the same quantity. They are not: an injected dose
+reaches the blood whole, a swallowed one reaches it multiplied by the oral fraction, and
+for curcumin that fraction is under 1% ([Bangphumi et al. 2016](https://doi.org/10.1007/s13318-015-0308-z),
+PMID 26563392, from PubMed). The same error was running under berberine, whose famous
+5 mg/kg QTc figure is also intravenous, against an oral fraction of 0.26% in rats
+([Mori et al. 2023](https://doi.org/10.1248/bpb.b23-00444), PMID 37914368, from PubMed).
+
+Each endpoint now carries its route. A parenteral threshold is restated as the swallowed
+dose that would reach the same blood level, `value / F`, and crossing the route costs one
+more uncertainty factor of three, because the oral fraction is itself a measured number
+with a spread and is usually measured in another species. Without a measured oral fraction
+the bridge cannot be built and the endpoint scores nothing, which is what happens to
+5-ALA; read-across may then fill the gap from the agent's category.
+
+What that moves: curcumin from 0.94 at a margin of 1.0 to **0.18 at a margin of 34**, and
+berberine from 0.99 at a margin of 0.03 to **0.73 at a margin of 4.3**. The claim that
+berberine's label dose sits ten times over a dose that caused lesions in dogs was a route
+error and is withdrawn; the dose is still inside the usual tenfold allowance, which is the
+weaker statement the data supports.
+
+## Organs are not interchangeable
+
+The reported risk was the probability of harm at the worst organ, which treats a reversible
+gut effect and an arrhythmia as the same event. `ORGAN_SEVERITY` already held a weight for
+each of eighteen organs and only the regimen-level sum used it. The headline number is now
+**expected harm, probability times severity**, the limiting organ is the one with the
+highest expected harm rather than the highest probability, and both numbers are written to
+`agent_lifespan_risk.csv` so the split is visible.
+
+It changes the order. Rapamycin's limiting organ is the gut lining, reversible and paced by
+the weekly schedule (severity 0.3), so its 0.52 probability is 0.15 of expected harm.
+Berberine's is cardiac repolarisation (0.9), so its 0.73 is 0.66, and it is the riskiest
+single agent in the catalog that anybody would actually give. CBD's general toxicity at
+0.96 becomes 0.48.

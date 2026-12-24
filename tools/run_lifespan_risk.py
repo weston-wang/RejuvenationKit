@@ -59,6 +59,8 @@ FIELDS = [
     "risk_high",
     "worst_organ",
     "worst_organ_probability",
+    "worst_organ_severity",
+    "expected_harm",
     "margin_of_exposure",
     "limiting_study",
     "dose_mg_per_kg_day",
@@ -223,6 +225,8 @@ def main() -> None:
                 "risk_high": band[1] if band else "",
                 "worst_organ": worst.node if worst else "",
                 "worst_organ_probability": worst.probability if worst else "",
+                "worst_organ_severity": worst.severity if worst else "",
+                "expected_harm": worst.expected_harm if worst else "",
                 "margin_of_exposure": worst.margin_of_exposure if worst else "",
                 "limiting_study": (
                     f"{worst.limiting.species} {worst.limiting.endpoint} "
@@ -295,12 +299,14 @@ def main() -> None:
                 "name": row["name"],
                 "worst_organ": row["worst_organ"],
                 "probability": round(float(row["worst_organ_probability"]), 2),
+                "severity": round(float(row["worst_organ_severity"]), 2),
+                "expected_harm": round(float(row["expected_harm"]), 2),
                 "margin_of_exposure": round(float(row["margin_of_exposure"]), 2),
                 "limiting_study": row["limiting_study"],
             }
-            for row in sorted(
-                measured, key=lambda row: float(row["worst_organ_probability"]), reverse=True
-            )[:12]
+            for row in sorted(measured, key=lambda row: float(row["expected_harm"]), reverse=True)[
+                :12
+            ]
         ],
     }
     (arguments.out / "lifespan_risk_report.json").write_text(
