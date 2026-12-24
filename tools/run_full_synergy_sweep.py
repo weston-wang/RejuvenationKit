@@ -174,7 +174,7 @@ def main() -> None:
         # saturates: less bad than the sum of two bad things is a positive departure and a
         # worthless regimen. The useful list keeps only regimens that gain something, out
         # of members that are not themselves predicted to shorten life.
-        stack_report[f"{size}_useful"] = [
+        useful_all = [
             item
             for item in results
             if float(item["departure"]) > 0
@@ -182,8 +182,14 @@ def main() -> None:
             and all(
                 single_mean[member] >= 0 and member not in avoid for member in item["ids"]
             )
-        ][:10]
-        beam = [tuple(str(x) for x in item["ids"]) for item in results[: args.beam]]
+        ]
+        stack_report[f"{size}_useful"] = useful_all[:10]
+        # Grow the next size from regimens that are worth growing. Seeding from the raw
+        # departure list sends the search after pairs of harmful entries whose harm
+        # saturates, and it then finds nothing useful at the next size up.
+        seed = useful_all or results
+        pool = seed if len(seed) >= args.beam else [*seed, *results]
+        beam = [tuple(str(x) for x in item["ids"]) for item in pool[: args.beam]]
 
     report = {
         "response": args.response,
