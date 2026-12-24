@@ -28,6 +28,7 @@ similar things, with intervals wide enough to say how little that is.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -48,13 +49,16 @@ KNOWLEDGE_DIR = Path(__file__).parent / "knowledge"
 READ_ACROSS_FACTOR = SPECIES_FACTORS["read_across"]
 
 __all__ = [
+    "FOOD_G_PER_KG_BODY_WEIGHT",
     "READ_ACROSS_FACTOR",
+    "REFERENCE_WEIGHT_KG",
     "HypothesisSet",
     "MechanismHypothesis",
     "category_hypotheses",
+    "derive_dose_per_kg",
     "load_hypotheses",
     "mixture_scores",
-    "predict_threshold",
+    "predict_margin",
     "read_across_toxicity",
 ]
 
@@ -211,9 +215,85 @@ def category_hypotheses(
     )
 
 
+# A dog to convert per-animal and per-diet doses against, and how much dry food such a dog
+# eats a day: about 2% of body weight, which is the standard maintenance figure.
+REFERENCE_WEIGHT_KG = 20.0
+FOOD_G_PER_KG_BODY_WEIGHT = 20.0
+
+_PER_DAY = re.compile(
+    r"(\d[\d,.]*)\s*(mg|g|mcg|iu)\b(?![\s/]*/?\s*kg)[^.;]{0,60}?"
+    r"(?:a day|per day|daily|once daily|q24)",
+    re.IGNORECASE,
+)
+_PERCENT_OF_DIET = re.compile(
+    r"(\d[\d,.]*)\s*%\s*(?:of\s+)?(?:the\s+)?(?:dry\s+|as\s+fed\s+|complete\s+)?"
+    r"(?:diet|food|feed|ration|matter)",
+    re.IGNORECASE,
+)
+_PER_KG_FOOD = re.compile(
+    r"(\d[\d,.]*)\s*(mg|g|mcg)\s*(?:per|/)\s*kg\s*(?:of\s+)?(?:food|feed|diet|as fed|dry matter)",
+    re.IGNORECASE,
+)
+
+
+def _number(text: str) -> float | None:
+    try:
+        return float(text.replace(",", ""))
+    except ValueError:
+        return None
+
+
+def derive_dose_per_kg(text: str) -> tuple[float, str] | None:
+    """Turn a dose written per animal or per diet into one per kilogram of body weight.
+
+    The catalog states doses three ways, and only one of them divides straight into a
+    toxicity threshold. A dose per animal is converted against a reference dog, and a dose
+    written as a share of the diet against what such a dog eats. Both conversions are
+    reported in the basis, because a reference dog is an assumption: a 5 kg terrier on the
+    same tablet is taking four times this figure.
+    """
+    found = _PER_KG_FOOD.search(text)
+    if found:
+        value = _number(found.group(1))
+        if value is not None:
+            milligrams = value * (1000.0 if found.group(2).lower() == "g" else 1.0)
+            milligrams = milligrams / 1000.0 if found.group(2).lower() == "mcg" else milligrams
+            per_kg = milligrams * FOOD_G_PER_KG_BODY_WEIGHT / 1000.0
+            return per_kg, (
+                f"{found.group(0)} converted at {FOOD_G_PER_KG_BODY_WEIGHT:.0f} g of food "
+                "per kg of body weight a day"
+            )
+    found = _PERCENT_OF_DIET.search(text)
+    if found:
+        value = _number(found.group(1))
+        if value is not None:
+            per_kg = value / 100.0 * FOOD_G_PER_KG_BODY_WEIGHT * 1000.0
+            return per_kg, (
+                f"{found.group(0)} converted at {FOOD_G_PER_KG_BODY_WEIGHT:.0f} g of food "
+                "per kg of body weight a day"
+            )
+    best: float | None = None
+    phrase = ""
+    for match in _PER_DAY.finditer(text):
+        value = _number(match.group(1))
+        if value is None:
+            continue
+        unit = match.group(2).lower()
+        if unit == "iu":
+            continue  # an international unit is not a mass and cannot be divided by a dose
+        milligrams = value * 1000.0 if unit == "g" else value / 1000.0 if unit == "mcg" else value
+        if best is None or milligrams > best:
+            best, phrase = milligrams, match.group(0)
+    if best is None:
+        return None
+    return best / REFERENCE_WEIGHT_KG, (
+        f"{phrase} divided by a {REFERENCE_WEIGHT_KG:.0f} kg reference dog"
+    )
+
+
 @dataclass
 class PredictedThreshold:
-    """A toxicity threshold inferred from analogues rather than measured."""
+    """A margin of exposure inferred from analogues rather than measured."""
 
     value: float
     neighbours: tuple[str, ...]
@@ -233,41 +313,51 @@ def _adjusted(endpoint: ToxEndpoint) -> float | None:
     return endpoint.value / endpoint.uncertainty_factor
 
 
-def predict_threshold(
+def predict_margin(
     agent_id: str,
     category_of: dict[str, str],
     measured: dict[str, AgentToxicity],
     minimum_neighbours: int = 3,
 ) -> PredictedThreshold | None:
-    """Predict a general toxicity threshold for one agent from its measured analogues.
+    """Predict a margin of exposure for one agent from its measured analogues.
 
-    Neighbours are the entries in the same catalog category whose thresholds were measured
-    and whose preparation matches what they sell. The prediction is the geometric mean of
-    their adjusted thresholds, because these span orders of magnitude, and the spread is the
-    geometric standard deviation, which is what makes the prediction more or less confident.
-    An agent in a category with too few measured neighbours gets nothing: a prediction from
-    one analogue is an analogy, not a model.
+    The transferable quantity is the margin, not the threshold. A threshold is a property
+    of a substance's potency, and this catalog's categories mix bulk nutrients dosed in
+    grams per kilogram with compounds dosed in micrograms: predicting collagen peptides'
+    threshold from a potent neighbour's put it at a margin of 0.012, which is an artefact of
+    the arithmetic and not a finding about collagen. A margin is dimensionless and says
+    something that does carry across a category: how far below its own threshold a product
+    of this kind is usually dosed.
+
+    The prediction is the geometric mean of the neighbours' margins, with the geometric
+    standard deviation setting the confidence. Fewer than ``minimum_neighbours`` measured
+    neighbours and nothing is predicted: a prediction from one analogue is an analogy.
     """
     category = category_of.get(agent_id, "")
-    values: list[float] = []
+    margins: list[float] = []
     names: list[str] = []
     for other_id, record in measured.items():
         if other_id == agent_id or category_of.get(other_id, "") != category:
             continue
-        if record.preparation_mismatch:
+        if record.preparation_mismatch or record.dose is None:
             continue
-        adjusted = [value for value in map(_adjusted, record.endpoints) if value is not None]
-        if not adjusted:
+        found = [
+            endpoint.margin_of_exposure(record.dose)
+            for endpoint in record.endpoints
+            if endpoint.margin_of_exposure(record.dose) is not None
+        ]
+        usable = [value for value in found if value is not None and value > 0]
+        if not usable:
             continue
-        values.append(min(adjusted))
+        margins.append(min(usable))
         names.append(other_id)
-    if len(values) < minimum_neighbours:
+    if len(margins) < minimum_neighbours:
         return None
-    logs = np.log(np.array(values, dtype=float))
+    logs = np.log(np.array(margins, dtype=float))
     return PredictedThreshold(
         value=float(np.exp(logs.mean())),
         neighbours=tuple(names),
-        spread=float(np.exp(logs.std(ddof=1))) if len(values) > 1 else 1.0,
+        spread=float(np.exp(logs.std(ddof=1))) if len(margins) > 1 else 1.0,
     )
 
 
@@ -292,29 +382,38 @@ def read_across_toxicity(
         held = toxicity.get(agent_id)
         if held is not None and held.measurable:
             continue
-        predicted = predict_threshold(agent_id, category_of, measured)
+        predicted = predict_margin(agent_id, category_of, measured)
         if predicted is None or dose <= 0:
             continue
+        # The predicted quantity is a margin; it becomes a threshold again by multiplying
+        # by this agent's own dose, which keeps everything downstream unchanged while the
+        # prediction itself stays dimensionless. The read-across factor is charged where
+        # every other allowance is, through the endpoint's species field.
         endpoint = ToxEndpoint(
             node=predicted.node,
             kind="dose_threshold_mg_per_kg_day",
-            # Stored before the read-across allowance, which is applied where the margin
-            # of exposure is formed, exactly as a rodent study's interspecies factor is.
-            value=predicted.value,
+            value=predicted.value * dose * READ_ACROSS_FACTOR,
             species="read_across",
             endpoint="NOAEL",
             confidence=predicted.confidence,
             basis=(
                 f"predicted from {len(predicted.neighbours)} measured entries in the same "
-                f"category, geometric mean {predicted.value:.3g} mg/kg/day, "
-                f"spread {predicted.spread:.2g}x"
+                f"category: their margins of exposure have a geometric mean of "
+                f"{predicted.value:.3g} and a spread of {predicted.spread:.2g}x"
             ),
         )
+        # Where the record carries no dose, the one supplied here is what makes the entry
+        # scoreable at all, so it replaces the empty field rather than being ignored.
+        has_dose = held is not None and held.dose is not None
         out[agent_id] = AgentToxicity(
             agent_id=agent_id,
-            dose_low=held.dose_low if held else dose,
-            dose_high=held.dose_high if held else dose,
-            dose_basis=held.dose_basis if held else "",
+            dose_low=held.dose_low if has_dose and held is not None else dose,
+            dose_high=held.dose_high if has_dose and held is not None else dose,
+            dose_basis=(
+                held.dose_basis
+                if has_dose and held is not None
+                else "dose supplied from the catalog text"
+            ),
             endpoints=((*held.endpoints, endpoint) if held else (endpoint,)),
             notes=((*held.notes, "threshold predicted by read-across") if held else ()),
             preparation_mismatch=False,

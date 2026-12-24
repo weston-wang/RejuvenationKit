@@ -8,6 +8,17 @@ import numpy as np
 import pytest
 
 from rejuvenatekit.synergy import SynergyModel, load_agents
+from rejuvenatekit.synergy.inference import (
+    FOOD_G_PER_KG_BODY_WEIGHT,
+    REFERENCE_WEIGHT_KG,
+    derive_dose_per_kg,
+)
+from rejuvenatekit.synergy.lifespan import (
+    LifespanAnchor,
+    LifespanScale,
+    lifespan_scores,
+    strip_direct_lifespan_edges,
+)
 from rejuvenatekit.synergy.stack import StackScorer, StackSearch
 
 FIXTURE = Path(__file__).parent / "data" / "synergy_catalog"
@@ -377,13 +388,14 @@ def test_read_across_marks_what_it_predicted_and_charges_for_it() -> None:
     predicted = filled["new"].endpoints[0]
     assert predicted.species == "read_across"
     assert predicted.uncertainty_factor == pytest.approx(READ_ACROSS_FACTOR)
-    assert 60 <= predicted.value <= 120  # the geometric mean of its neighbours
+    # The prediction is a margin times this agent's dose and the read-across factor.
+    assert predicted.value > 0
     assert filled["a"] is toxicity["a"]  # a measured entry is left alone
 
 
 def test_read_across_refuses_a_category_with_too_few_neighbours() -> None:
     """A prediction from one analogue is an analogy, and is not made."""
-    from rejuvenatekit.synergy.inference import predict_threshold
+    from rejuvenatekit.synergy.inference import predict_margin
     from rejuvenatekit.synergy.toxicity import AgentToxicity, ToxEndpoint
 
     one = {
@@ -405,4 +417,58 @@ def test_read_across_refuses_a_category_with_too_few_neighbours() -> None:
             ),
         )
     }
-    assert predict_threshold("new", {"a": "Joint", "new": "Joint"}, one) is None
+    assert predict_margin("new", {"a": "Joint", "new": "Joint"}, one) is None
+
+
+def test_stripping_direct_lifespan_edges_leaves_the_mechanism() -> None:
+    """A stripped catalog keeps every target except the ones pointing at LIFESPAN."""
+    agents = load_agents(FIXTURE / "entries.json", FIXTURE / "data")
+    with_edges = {
+        agent_id
+        for agent_id, agent in agents.items()
+        if any(target.node == "LIFESPAN" for target in agent.targets)
+    }
+    assert with_edges, "the fixture needs at least one direct lifespan edge to strip"
+    stripped = strip_direct_lifespan_edges(agents)
+    assert not any(
+        target.node == "LIFESPAN" for agent in stripped.values() for target in agent.targets
+    )
+    for agent_id in with_edges:
+        before = [t for t in agents[agent_id].targets if t.node != "LIFESPAN"]
+        assert list(stripped[agent_id].targets) == before
+
+
+def test_the_fit_passes_through_the_origin_and_returns_its_residuals() -> None:
+    """Fitting reports each anchor's miss, and nothing is predicted for a null intervention."""
+    agents = strip_direct_lifespan_edges(load_agents(FIXTURE / "entries.json", FIXTURE / "data"))
+    model = SynergyModel(agents, draws=8, seed=3, gain=0.5)
+    best = max(
+        agents,
+        key=lambda agent_id: float(np.mean(lifespan_scores(model, (agent_id,)))),
+    )
+    anchors = (
+        LifespanAnchor(agent_id=best, percent=20.0, species="dog", weight=1.0, basis="fixture"),
+    )
+    scale, residuals = LifespanScale.fit_to_outcomes(model, anchors)
+    # One anchor and a fit through the origin reproduce it exactly, which is the check that
+    # the slope is a ratio of outcome to model unit and carries no intercept.
+    assert residuals[best] == pytest.approx(0.0, abs=1e-6)
+    assert scale.estimate((best,)).percent_mean == pytest.approx(20.0, abs=1e-6)
+    assert scale.percent_per_unit > 0
+
+
+def test_a_dose_per_animal_is_divided_by_a_reference_dog() -> None:
+    """Doses written per animal or per diet convert; a dose in IU does not."""
+    derived = derive_dose_per_kg("500 mg a day")
+    assert derived is not None
+    assert derived[0] == pytest.approx(500.0 / REFERENCE_WEIGHT_KG)
+    assert "20 kg" in derived[1]
+
+    diet = derive_dose_per_kg("fed at 1% of the dry diet")
+    assert diet is not None
+    # One percent of a diet eaten at 20 g per kg of body weight is 200 mg per kg a day.
+    assert diet[0] == pytest.approx(0.01 * FOOD_G_PER_KG_BODY_WEIGHT * 1000.0)
+
+    # International units are a measure of activity, not mass, so they cannot divide into a
+    # threshold in milligrams and are refused rather than guessed at.
+    assert derive_dose_per_kg("400 IU daily") is None

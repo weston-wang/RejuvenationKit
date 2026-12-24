@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -23,16 +24,18 @@ import numpy as np
 from rejuvenatekit.synergy import SynergyModel, load_agents
 from rejuvenatekit.synergy.inference import (
     category_hypotheses,
+    derive_dose_per_kg,
     load_hypotheses,
     mixture_scores,
     read_across_toxicity,
 )
 from rejuvenatekit.synergy.lifespan import (
-    ANCHOR_AGENT_ID,
     ANCHOR_PERCENT,
     LifespanEstimate,
     LifespanScale,
     lifespan_scores,
+    load_anchors,
+    strip_direct_lifespan_edges,
 )
 from rejuvenatekit.synergy.risk import parse_doses_per_kg
 from rejuvenatekit.synergy.toxicity import ORGAN_SEVERITY, load_toxicity
@@ -74,9 +77,21 @@ def main() -> None:
     arguments = parser.parse_args()
     arguments.out.mkdir(parents=True, exist_ok=True)
 
-    agents = load_agents(arguments.catalog / "entries.json", arguments.catalog / "data")
+    catalog = load_agents(arguments.catalog / "entries.json", arguments.catalog / "data")
+    # Every prediction is carried by mechanism. A direct annotation on the LIFESPAN node is
+    # a measured outcome written into the graph as if it were a mechanism, and it let the
+    # interventions that have one score through it while everything else crossed a chain
+    # that attenuates. With those edges removed the scale is fitted against seven measured
+    # outcomes, four of them nulls, instead of being tied to one.
+    agents = strip_direct_lifespan_edges(catalog)
     model = SynergyModel(agents, draws=arguments.draws, seed=arguments.seed, gain=CALIBRATED_GAIN)
-    scale = LifespanScale.calibrate(model)
+    scale, residuals = LifespanScale.fit_to_outcomes(model)
+    anchors = {anchor.agent_id: anchor for anchor in load_anchors()}
+    # How wrong the fit is on interventions whose answer is known. The nulls set the floor:
+    # nothing smaller than this should be read as an effect.
+    resolution = float(
+        np.sqrt(np.mean([value**2 for value in residuals.values()])) if residuals else 0.0
+    )
     measured_toxicity = load_toxicity()
     # Nothing is left as "unknown" that can be modelled instead. A missing mechanism is
     # replaced by a mixture over candidate mechanisms, and a missing toxicity threshold by
@@ -92,16 +107,27 @@ def main() -> None:
     # figures already written per kilogram of body weight are taken, so nothing is invented
     # from a dose per animal or per kilogram of food.
     parsed_doses = 0
+    derived_doses = 0
+    dose_bases: dict[str, str] = {}
     for path in sorted((arguments.catalog / "data").glob("*.json")):
         payload = json.loads(path.read_text(encoding="utf-8"))
         agent_id = str(payload.get("id") or "")
         if agent_id in doses or agent_id not in agents:
             continue
-        figures = parse_doses_per_kg(str((payload.get("dog_dose") or {}).get("text") or ""))
+        text = str((payload.get("dog_dose") or {}).get("text") or "")
+        figures = parse_doses_per_kg(text)
         milligrams = figures.get("mg") or []
         if milligrams:
             doses[agent_id] = float(max(milligrams))
             parsed_doses += 1
+            continue
+        # Failing a dose already written per kilogram of body weight, convert one written
+        # per animal or as a share of the diet, against a reference dog.
+        derived = derive_dose_per_kg(text)
+        if derived is not None:
+            doses[agent_id] = derived[0]
+            dose_bases[agent_id] = derived[1]
+            derived_doses += 1
     toxicity = read_across_toxicity(
         measured_toxicity,
         {agent_id: agent.category for agent_id, agent in agents.items()},
@@ -120,6 +146,18 @@ def main() -> None:
             source = "mixture over candidate mechanisms"
         if hypotheses is None:
             return scale.estimate((agent_id,)), source
+        # The scale was fitted with direct lifespan annotations removed, so a hypothesis
+        # may not reintroduce one: it would be scored in units the fit never saw.
+        hypotheses = replace(
+            hypotheses,
+            hypotheses=tuple(
+                replace(
+                    candidate,
+                    targets=tuple(link for link in candidate.targets if link.node != "LIFESPAN"),
+                )
+                for candidate in hypotheses.hypotheses
+            ),
+        )
 
         def score(local: dict) -> object:
             built = SynergyModel(
@@ -149,7 +187,10 @@ def main() -> None:
         found = toxicity.get(agent_id)
         band = found.risk_band() if found else None
         worst = found.worst if found else None
-        predicted = bool(found and any(e.species == "read_across" for e in found.endpoints))
+        # Only the study that actually sets the number decides whether this row is a
+        # prediction. An entry with a measured limiting study and a predicted spare was
+        # being labelled predicted, which understated what is known about it.
+        predicted = bool(worst and worst.limiting.species == "read_across")
         if found is None:
             status = "no toxicity record"
         elif found.preparation_mismatch:
@@ -191,7 +232,10 @@ def main() -> None:
                 ),
                 "dose_mg_per_kg_day": found.dose if found and found.dose else "",
                 "risk_status": status,
-                "risk_source": "predicted by read-across" if predicted else "measured",
+                "risk_source": (
+                    ("predicted by read-across" if predicted else "measured")
+                    + (f"; {dose_bases[agent_id]}" if agent_id in dose_bases else "")
+                ),
             }
         )
     rows.sort(key=lambda row: float(row["lifespan_percent_mean"]), reverse=True)
@@ -202,16 +246,31 @@ def main() -> None:
 
     measured = [row for row in rows if row["risk_status"] == "measured"]
     report = {
-        "anchor": {
-            "agent_id": ANCHOR_AGENT_ID,
-            "percent": ANCHOR_PERCENT,
-            "source": "Purina lifelong Labrador restriction study, median 13.0 against 11.2 years",
+        "calibration": {
+            "method": (
+                "direct LIFESPAN annotations removed, one scale fitted by weighted least "
+                "squares through the origin against measured median-lifespan outcomes"
+            ),
             "percent_per_model_unit": scale.percent_per_unit,
+            "dog_anchor_percent": ANCHOR_PERCENT,
+            "resolution_percentage_points": resolution,
+            "anchors": [
+                {
+                    "name": catalog[agent_id].name,
+                    "measured": anchors[agent_id].percent,
+                    "predicted": anchors[agent_id].percent + value,
+                    "residual": value,
+                    "species": anchors[agent_id].species,
+                    "basis": anchors[agent_id].basis,
+                }
+                for agent_id, value in residuals.items()
+            ],
         },
         "draws": arguments.draws,
         "agents_scored": len(rows),
         "agents_with_a_measured_risk": len(measured),
         "doses_parsed_from_the_catalog_text": parsed_doses,
+        "doses_derived_against_a_reference_dog": derived_doses,
         "agents_with_a_predicted_risk": sum(
             1 for row in rows if row["risk_source"] == "predicted by read-across"
         ),
@@ -219,6 +278,9 @@ def main() -> None:
             1 for row in rows if row["mechanism_source"] != "published mechanism"
         ),
         "organ_severity": ORGAN_SEVERITY,
+        "below_resolution": sum(
+            1 for row in rows if abs(float(row["lifespan_percent_mean"])) < resolution
+        ),
         "top_by_lifespan": [
             {
                 "name": row["name"],
@@ -244,9 +306,10 @@ def main() -> None:
     (arguments.out / "lifespan_risk_report.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8"
     )
+    print(json.dumps(report["calibration"]["anchors"], indent=1))
     print(json.dumps(report["top_by_lifespan"], indent=1))
+    print("resolution", round(resolution, 2), "percentage points")
     print("measured risk for", len(measured), "of", len(rows))
-    print("anchor percent per unit", round(scale.percent_per_unit, 3))
 
 
 if __name__ == "__main__":

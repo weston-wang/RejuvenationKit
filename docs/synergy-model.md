@@ -508,3 +508,65 @@ Coverage after both steps: 34 entries with a measured risk and 24 with a predict
 of 133; 42 doses recovered from the catalog text; 13 entries scored through a modelled
 mechanism. The 75 that still have no risk number lack either a dose per kilogram or a
 category with enough measured neighbours, and they are reported as that rather than as safe.
+
+## Lifespan from mechanism, not from a trial edge
+
+The first percent scale was anchored on one intervention and left a hole in the middle of
+the model. Caloric restriction carried a direct annotation on the LIFESPAN node, taken from
+the Purina Labrador trial, and it scored +16%. An agent with no such annotation had to reach
+LIFESPAN along a chain of mechanism edges whose confidences multiply and whose saturation
+attenuates, so it arrived in single digits whatever it did. Driving the insulin axis to
+complete suppression was worth +1.2%. That is not a finding about insulin. It is an artefact
+of writing measured outcomes into the graph as if they were mechanisms, and it means the
+model's ranking was mostly a ranking of which agents happen to have a finished lifespan
+trial. The whole point of the model is the agents that do not.
+
+So every direct lifespan annotation is now stripped before scoring
+(`strip_direct_lifespan_edges`). Nothing reaches LIFESPAN except through mechanism. The
+scale is then fitted, by weighted least squares through the origin, against every
+intervention with a measured median-lifespan outcome (`LifespanScale.fit_to_outcomes`,
+anchors in `knowledge/lifespan_anchors.json`). Through the origin because a zero-mechanism
+agent must predict a zero effect; weighted because a dog trial should count for more than a
+mouse one, and a lumped class for less than a single compound.
+
+Seven anchors, four of them nulls, give a slope of 107.3 percent per model unit, R² 0.916:
+
+| Anchor | Measured | Predicted | Residual |
+| --- | --- | --- | --- |
+| Caloric restriction (dog) | +16.1% | +15.6% | −0.52 |
+| Rapamycin (mouse, pooled) | +14.0% | +14.1% | +0.09 |
+| Metformin / acarbose / SGLT2 class | +10.0% | +8.0% | −2.01 |
+| Nicotinamide riboside | 0% | +0.5% | +0.50 |
+| Fisetin | 0% | +2.5% | +2.52 |
+| Alpha-ketoglutarate | 0% | +3.0% | +2.99 |
+| Resveratrol | 0% | +2.7% | +2.71 |
+
+The nulls are the useful half. Three of them are predicted as small positives, which is the
+model's error rather than a claim, and the root-mean-square residual of 1.97 percentage
+points is therefore the resolution of this instrument. Nothing within about two points of
+zero should be read as an effect at all: 85 of the 133 scored entries fall inside that band.
+The headline consequence of the change is that rapamycin now lands at +14.1% against
+leanness's +15.6%, where before it was capped at +9.4% — not because rapamycin's evidence
+improved, but because the two are now scored the same way.
+
+### Doses that were never written per kilogram
+
+A margin of exposure needs a dose in mg per kg of body weight per day, and the catalog
+writes doses three ways: per kilogram, per animal, and as a share of the diet. Only the
+first divides straight into a threshold. `derive_dose_per_kg` converts the other two against
+a 20 kg reference dog eating 20 g of food per kg of body weight a day, and records the
+conversion in the basis, because the reference dog is an assumption: a 5 kg terrier on the
+same tablet takes four times the figure. Doses in international units are refused rather
+than guessed at, since IU measures activity and not mass. That took doses from 42 to 60
+entries and measured or predicted risk from 34 to 68 of 133.
+
+### Read-across predicts a margin, not a threshold
+
+Predicting a missing threshold from the measured thresholds of the same category produced
+nonsense for bulk nutrients: collagen peptides, dosed in grams per kilogram, inherited a
+potent neighbour's threshold and came out at a margin of 0.012, which is arithmetic and not
+toxicology. A threshold is a property of a substance's potency and does not transfer. A
+margin does: it says how far below its own threshold a product of this kind is usually
+dosed, and it is dimensionless. `predict_margin` takes the geometric mean of the
+neighbours' margins, with the geometric standard deviation as the spread, requires at least
+three measured neighbours, and charges the read-across factor on top.
