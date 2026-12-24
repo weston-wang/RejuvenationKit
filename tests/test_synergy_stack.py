@@ -310,3 +310,99 @@ def test_the_lifespan_scale_reproduces_its_anchor(scorer: StackScorer) -> None:
     )
     scale = LifespanScale.calibrate(scorer.model, anchor_id)
     assert scale.estimate((anchor_id,)).percent_mean == pytest.approx(ANCHOR_PERCENT, rel=1e-6)
+
+
+def test_a_mixture_lands_between_its_hypotheses(scorer: StackScorer) -> None:
+    """Marginalising over candidate mechanisms must not invent effect outside them."""
+    from rejuvenatekit.synergy.catalog import TargetLink
+    from rejuvenatekit.synergy.inference import HypothesisSet, MechanismHypothesis, mixture_scores
+
+    agent_id = next(iter(sorted(scorer.model.agents)))
+    hypotheses = HypothesisSet(
+        agent_id=agent_id,
+        hypotheses=(
+            MechanismHypothesis("acts", 0.75, (TargetLink("LIFESPAN", 1, 0.9, True),)),
+            MechanismHypothesis("inert", 0.25, ()),
+        ),
+    )
+
+    def score(local: dict) -> np.ndarray:
+        return np.full(200, 10.0 if local[agent_id].targets else 0.0)
+
+    mixed = mixture_scores(scorer.model.agents, hypotheses, score, seed=3)
+    assert set(np.unique(mixed)) <= {0.0, 10.0}  # only worlds the hypotheses describe
+    assert abs(float(mixed.mean()) - 7.5) < 1.5  # close to the prior-weighted expectation
+
+
+def test_priors_are_normalised_and_must_be_positive() -> None:
+    """A hypothesis set with no weight anywhere is an error, not a silent zero."""
+    from rejuvenatekit.synergy.inference import HypothesisSet, MechanismHypothesis
+
+    good = HypothesisSet(
+        "x", (MechanismHypothesis("a", 3.0, ()), MechanismHypothesis("b", 1.0, ()))
+    )
+    assert good.weights.tolist() == [0.75, 0.25]
+    bad = HypothesisSet("x", (MechanismHypothesis("a", 0.0, ()),))
+    with pytest.raises(ValueError, match="priors"):
+        _ = bad.weights
+
+
+def test_read_across_marks_what_it_predicted_and_charges_for_it() -> None:
+    """A predicted threshold must never pass as a measurement, and costs a factor to use."""
+    from rejuvenatekit.synergy.inference import READ_ACROSS_FACTOR, read_across_toxicity
+    from rejuvenatekit.synergy.toxicity import AgentToxicity, ToxEndpoint
+
+    def measured(agent_id: str, value: float) -> AgentToxicity:
+        return AgentToxicity(
+            agent_id,
+            1.0,
+            1.0,
+            "",
+            (
+                ToxEndpoint(
+                    "GENERAL_TOXICITY",
+                    "dose_threshold_mg_per_kg_day",
+                    value,
+                    "dog",
+                    "NOAEL",
+                    0.8,
+                    "",
+                ),
+            ),
+        )
+
+    toxicity = {name: measured(name, value) for name, value in [("a", 90), ("b", 120), ("c", 60)]}
+    category = dict.fromkeys(["a", "b", "c", "new"], "Joint")
+    filled = read_across_toxicity(toxicity, category, {"new": 1.0})
+    predicted = filled["new"].endpoints[0]
+    assert predicted.species == "read_across"
+    assert predicted.uncertainty_factor == pytest.approx(READ_ACROSS_FACTOR)
+    assert 60 <= predicted.value <= 120  # the geometric mean of its neighbours
+    assert filled["a"] is toxicity["a"]  # a measured entry is left alone
+
+
+def test_read_across_refuses_a_category_with_too_few_neighbours() -> None:
+    """A prediction from one analogue is an analogy, and is not made."""
+    from rejuvenatekit.synergy.inference import predict_threshold
+    from rejuvenatekit.synergy.toxicity import AgentToxicity, ToxEndpoint
+
+    one = {
+        "a": AgentToxicity(
+            "a",
+            1.0,
+            1.0,
+            "",
+            (
+                ToxEndpoint(
+                    "GENERAL_TOXICITY",
+                    "dose_threshold_mg_per_kg_day",
+                    90,
+                    "dog",
+                    "NOAEL",
+                    0.8,
+                    "",
+                ),
+            ),
+        )
+    }
+    assert predict_threshold("new", {"a": "Joint", "new": "Joint"}, one) is None

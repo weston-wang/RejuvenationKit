@@ -457,3 +457,54 @@ spermidine loses 1.2, both acting through autophagy. The one external comparison
 rapamycin-plus-metformin result, −12 days on a 99.5-day gain, about −12%, against the
 model's −7.5%; that pair is also what the saturation gain is fitted to, so it is a
 consistency check and not a validation.
+
+## Modelling the gaps instead of reporting them
+
+Two kinds of "unknown" were still being printed: an agent whose mechanism nobody has
+published, and an agent whose toxicity nobody has measured. Both are statements about the
+literature, and both are things a model can estimate, which is what toxicology and
+pharmacology already do when the measurement does not exist.
+`rejuvenatekit.synergy.inference` does them.
+
+**Mechanism, by marginalising over hypotheses.** A short list of candidate mechanisms is
+written out as full annotations with priors, each scored in its own world, and the draws are
+mixed under those priors. The spread between hypotheses then enters the interval alongside
+the graph's own structural uncertainty. For an unannotated entry the candidates are built
+automatically from the annotated entries of the same catalog category, at half their
+confidence, plus a null hypothesis at 0.25: that an entry nobody has worked out probably
+does one of the things its neighbours do, or nothing.
+
+LOY-002 is the curated case, in `knowledge/mechanism_hypotheses.json`. Its ingredient is
+undisclosed, so five candidates carry it: an insulin-lowering metabolic drug (prior 0.30,
+scoring +4.7%), an IGF-1 axis suppressor (0.25, +3.5%), a glucose-handling agent of the
+incretin or SGLT2 class (0.15, +2.4%), the hypothesis that the unpublished effectiveness
+data reflect a real lifespan effect, carried as a direct lifespan edge at confidence 0.35
+(0.20, +4.9%), and no transferable mechanism (0.10, 0%). The mixture is **+3.4%, 10th–90th
+percentile 0 to +12.8, P 0.56**.
+
+That last hypothesis is how outcome evidence enters a mechanism model at all. A direct
+lifespan edge is the only channel, and its confidence is where the quality of the evidence
+is stated: 0.85 for the published Labrador restriction trial, 0.4 for rapamycin's replicated
+mouse lifespan extension, 0.35 for a trial whose data are not public.
+
+**What the LOY-002 trace exposes.** Fixing its mechanism at certainty gives +1.2% for
+complete insulin-axis suppression and +1.3% for complete IGF-1 suppression; adding mTORC1
+reaches +6.0%. Leanness scores +16% chiefly through its own directly measured lifespan edge
+at confidence 0.85. So the graph's indirect route from the insulin and IGF-1 axis to
+lifespan is worth single digits at any confidence, and no agent without a measured lifespan
+result can score like caloric restriction however good its mechanism. That is a property of
+the edge confidences along that chain, and it is the most load-bearing unvalidated part of
+the model.
+
+**Toxicity, by read-across.** An agent with a dose but no threshold gets one predicted from
+the measured entries of its own category: the geometric mean of their adjusted thresholds,
+with the geometric standard deviation setting the confidence, and a factor of 3 charged for
+the read-across itself, registered in `SPECIES_FACTORS` so it applies wherever a margin is
+formed. Fewer than three measured neighbours means no prediction: a prediction from one
+analogue is an analogy. Doses missing from the toxicity record are parsed from the catalog's
+own dose text, and only where that text already states a dose per kilogram of body weight.
+
+Coverage after both steps: 34 entries with a measured risk and 24 with a predicted one, out
+of 133; 42 doses recovered from the catalog text; 13 entries scored through a modelled
+mechanism. The 75 that still have no risk number lack either a dose per kilogram or a
+category with enough measured neighbours, and they are reported as that rather than as safe.

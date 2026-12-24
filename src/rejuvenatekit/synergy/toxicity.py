@@ -66,6 +66,9 @@ SPECIES_FACTORS: dict[str, float] = {
     "rat": 3.0,
     "mouse": 3.0,
     "in_vitro": 10.0,
+    # Not a species: a threshold predicted from analogues rather than measured in the
+    # substance itself. See rejuvenatekit.synergy.inference.read_across_toxicity.
+    "read_across": 3.0,
 }
 
 # What kind of number the threshold is. A NOAEL is already a no-effect dose; a dose that
