@@ -327,6 +327,19 @@ class RiskProfile:
         return float(min(3.0, max(0.25, 3.0 / max(self.margin, 0.33))))
 
     @property
+    def hazard_is_unscaled(self) -> bool:
+        """Whether this entry's hazard could not be put on a dose scale at all.
+
+        An entry with hazard sentences but no harmful-dose figure anywhere in its record has
+        no margin, so the dose scaling cannot run and its hazard is counted in full. That is
+        the cautious reading and it is also the opposite of what the dose work was for: an
+        agent whose toxic dose somebody measured gets a discount, and an agent nobody
+        measured gets none. A score carrying this flag ranks an entry on the absence of a
+        measurement, and should be reported as unscaled rather than as a verdict.
+        """
+        return bool(self.channels) and self.margin is None and not self.toxic_dose_known
+
+    @property
     def worst_channel(self) -> str:
         """The channel carrying most of this agent's hazard."""
         if not self.channels:

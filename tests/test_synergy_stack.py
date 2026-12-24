@@ -210,3 +210,22 @@ def test_prescription_agents_can_be_scored_when_asked_for(scorer: StackScorer) -
     assert all(
         scorer.model.agents[agent_id].call.startswith("7 ") for agent_id in with_them - without
     )
+
+
+def test_a_hazard_with_no_dose_anywhere_is_flagged_as_unscaled() -> None:
+    """An entry nobody measured a toxic dose for must not pass as a measured one."""
+    from rejuvenatekit.synergy.risk import RiskProfile
+
+    unmeasured = RiskProfile(
+        agent_id="a", name="a", channels={"hepatic": 0.78}, toxic_dose_known=False, margin=None
+    )
+    measured = RiskProfile(
+        agent_id="b", name="b", channels={"hepatic": 0.78}, toxic_dose_known=True, margin=9.0
+    )
+    silent = RiskProfile(agent_id="c", name="c", channels={}, toxic_dose_known=False, margin=None)
+    assert unmeasured.hazard_is_unscaled
+    assert not measured.hazard_is_unscaled
+    assert not silent.hazard_is_unscaled  # no hazard to scale is not the same as unscaled
+    # The flagged entry is the one counted in full, which is the asymmetry worth reporting.
+    assert unmeasured.margin_factor == 1.0
+    assert measured.margin_factor < 1.0

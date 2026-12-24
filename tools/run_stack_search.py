@@ -152,6 +152,20 @@ def main() -> None:
                 "grade": agents[agent_id].grade,
                 "call": agents[agent_id].call,
                 "prescription": agent_id in prescription,
+                # The harm weight is one fitted parameter, so a net score is only a verdict
+                # where it survives the range the calibration leaves open. These columns say
+                # where each agent's sign actually turns.
+                "hazard_units": agent_harm / harm_weight if harm_weight else 0.0,
+                "flip_weight": (
+                    float(np.mean(benefit_delta)) / (agent_harm / harm_weight)
+                    if agent_harm > 0
+                    else float("inf")
+                ),
+                "net_at_weight_0_02": float(np.mean(benefit_delta))
+                - 0.02 * (agent_harm / harm_weight if harm_weight else 0.0),
+                "hazard_is_unscaled": (
+                    risk[agent_id].hazard_is_unscaled if agent_id in risk else False
+                ),
                 "marginal_mean": float(np.mean(delta)),
                 "marginal_median": float(np.median(delta)),
                 "benefit_marginal": float(np.mean(benefit_delta)),
