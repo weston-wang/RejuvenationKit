@@ -69,11 +69,27 @@ the years in which cancer kills.
 
 | Check | Fitted? | Result |
 |---|---|---|
-| Lifetime cancer share by weight | yes | within 0.5 points of target across 5–55 kg |
+| Lifetime cancer share by weight | yes | within 0.5 points up to 45 kg; **4 points low above 50 kg** |
 | Median lifespan by weight | yes | exact |
 | Cancer hazard log-slope, ages 5–10 | yes | 0.4006/yr, doubling 1.73 y |
 | Early age exponent (ages 2–7) | **no** | model gives 2.0, Nunney's four stages imply 3 |
 | Cancer hazard level at age 7 | **no** | model 0.016/yr vs Agria 0.0085/yr |
+
+The giant-breed residual is a conflict between sources, not a fitting failure. The
+non-cancer Gompertz slope is taken from the project's individual-dog model, which solves the
+non-cancer component's level and rate against the breed median, the neoplastic share and the
+shape of a control survival curve. Its rate steepens with size, from a doubling of 2.9 years
+at 5 kg to 1.8 years at 60 kg, and that size dependence is a real improvement over the flat
+0.25 this module assumed before. But at 60 kg a competing hazard doubling every 1.8 years
+rises so fast that no initiated-cell supply can reach Nunney's 25% cancer share while the
+median stays at 8.5 years. One of the two must be wrong there and neither source settles it,
+so the median is held and the cancer share gives, with the residual reported on every run.
+
+Only the *rate* is taken from that model, not the level. Its lifetime neoplastic shares rise
+monotonically to 53% in giant breeds, whereas both Nunney's fit and the Agria per-breed values
+turn over above about 33 kg — Agria records 13% of deaths from tumours in Great Danes, 14% in
+Newfoundlands, 19% in St Bernards and 22% in Irish Wolfhounds, against 41% in the Bernese
+Mountain Dog, which Nunney separately flags as above its prediction band.
 
 The early exponent is off by about one stage: a two-stage process with clonal expansion
 produces `t^2` in its pre-exponential phase. It does not affect an intervention started at

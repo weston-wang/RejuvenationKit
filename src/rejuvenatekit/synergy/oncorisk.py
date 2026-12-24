@@ -121,15 +121,56 @@ AGRIA_CANCER_LOG_SLOPE = 0.4006
 AGRIA_CANCER_SEX_SLOPE_FEMALE = 0.0551
 AGRIA_CANCER_SEX_INTERCEPT_FEMALE = -0.2434
 
-# Gompertz slope of the competing, non-cancer hazard. Kraus et al. (2013) Am Nat 181:492-505
-# found Gompertz senescence to be the modal form across 74 breeds, with onset of senescence
-# at 2.15 years and independent of size. The slope here is the project's working value; it is
-# swept, because Hoffman et al. (2018) report a figure whose units are ambiguous and the
-# per-breed Gompertz parameters sit in a supplement that could not be retrieved.
+# Gompertz slope of the competing, non-cancer hazard, by adult body weight. Kraus et al.
+# (2013) Am Nat 181:492-505 found Gompertz senescence to be the modal form across 74 breeds,
+# with onset of senescence at 2.15 years and independent of size.
+#
+# These values come from the project's individual-dog model, which solves the non-cancer
+# component's level and rate under three simultaneous conditions: half the dogs reach the
+# breed median, the lifetime neoplastic share matches the size class, and the whole curve
+# keeps the shape ratio of a control survival curve. They replace a flat 0.25 that this
+# module previously assumed at every size, and they carry a fact that the flat value could
+# not: the non-cancer hazard steepens sharply in giant breeds, from a doubling time near 2.9
+# years at 5 kg to 1.8 years at 60 kg. Only the RATE is taken from there. The LEVEL is still
+# fitted here, because that model's lifetime neoplastic shares rise monotonically to 53% in
+# giant breeds while Nunney's fit and the Agria per-breed values both turn over above about
+# 33 kg; see docs/oncorisk-model.md.
+NONCANCER_GOMPERTZ_SLOPE_BY_WEIGHT: dict[float, float] = {
+    # At 60 kg this rate is in genuine conflict with Nunney's cancer share: a competing
+    # hazard doubling every 1.8 years rises so fast that no initiated-cell supply can reach a
+    # 25% cancer share while the median stays at 8.5 years. The fit then lands about 4 points
+    # low in giant breeds, and that residual is reported by the runner rather than tuned away.
+    # One of the two sources must be wrong there, and it is not resolvable from either.
+    5.0: 0.2427,
+    10.0: 0.2365,
+    20.0: 0.2191,
+    30.0: 0.2223,
+    45.0: 0.2804,
+    60.0: 0.3816,
+}
 NONCANCER_GOMPERTZ_SLOPE = 0.25
 SENESCENCE_ONSET_YEARS = 2.15
 
 _KNOWLEDGE = Path(__file__).parent / "knowledge" / "oncogenic_channels.json"
+
+
+def noncancer_slope(weight_kg: float) -> float:
+    """Gompertz slope of the competing non-cancer hazard for a dog of this weight.
+
+    Interpolated in log weight across :data:`NONCANCER_GOMPERTZ_SLOPE_BY_WEIGHT`, and held
+    flat outside its range. The slope is not monotone in weight - it dips slightly through
+    the 20 to 30 kg band before rising steeply in giant breeds - so interpolating rather than
+    fitting a trend is deliberate.
+    """
+    weights = sorted(NONCANCER_GOMPERTZ_SLOPE_BY_WEIGHT)
+    values = [NONCANCER_GOMPERTZ_SLOPE_BY_WEIGHT[w] for w in weights]
+    return float(
+        np.interp(
+            math.log(max(weight_kg, 1e-3)),
+            [math.log(w) for w in weights],
+            values,
+        )
+    )
 
 
 # --------------------------------------------------------------------------------------
@@ -445,7 +486,10 @@ def hazard_curve(
 
 
 def _noncancer_hazard(
-    ages: npt.NDArray[np.float64], level: float, *, slope: float = NONCANCER_GOMPERTZ_SLOPE
+    ages: npt.NDArray[np.float64],
+    level: float,
+    *,
+    slope: float = NONCANCER_GOMPERTZ_SLOPE,
 ) -> npt.NDArray[np.float64]:
     """Gompertz hazard for every cause other than cancer, flat before senescence onset."""
     out = np.full_like(ages, level)
@@ -521,6 +565,7 @@ def _baseline_cached(
     net_growth: float,
     horizon: float,
     steps_per_year: int,
+    noncancer_slope_value: float,
 ) -> tuple[float, float]:
     """Solve for the initiated-cell supply and non-cancer hazard level for one dog.
 
@@ -538,12 +583,12 @@ def _baseline_cached(
     nu = 1e-7 * weight_kg
     level = 0.01
 
-    for _ in range(40):
+    for _ in range(90):
         params = CarcinogenesisParams(
             nu_per_year=nu, lam_per_year=lam, net_growth_per_year=net_growth
         )
         ages, cancer = hazard_curve(params, horizon_years=horizon, steps_per_year=steps_per_year)
-        other = _noncancer_hazard(ages, level)
+        other = _noncancer_hazard(ages, level, slope=noncancer_slope_value)
         p_cancer, p_other, median = _outcome_shares(ages, cancer, other)
 
         # Match the median lifespan by moving the competing hazard.
@@ -556,7 +601,7 @@ def _baseline_cached(
         # Match the cancer share by moving the initiated-cell supply.
         share = p_cancer / max(p_cancer + p_other, 1e-12)
         ratio = target_share / max(share, 1e-9)
-        nu *= float(np.clip(ratio**0.6, 0.2, 5.0))
+        nu *= float(np.clip(ratio**0.75, 0.2, 5.0))
         nu = float(np.clip(nu, 1e-14, 1e3))
 
     return nu, level
@@ -586,6 +631,7 @@ def baseline_params(
         round(net, 5),
         round(dog.horizon, 2),
         steps_per_year,
+        round(noncancer_slope(dog.weight_kg), 5),
     )
     return (
         CarcinogenesisParams(nu_per_year=nu, lam_per_year=lam_per_year, net_growth_per_year=net),
@@ -986,7 +1032,7 @@ def lifetime_cancer_risk(
         ),
         age_shift_years=dog.biological_age_offset_years,
     )
-    other = _noncancer_hazard(ages, level)
+    other = _noncancer_hazard(ages, level, slope=noncancer_slope(dog.weight_kg))
     p_cancer, _p_other, median = _outcome_shares(ages, cancer, other)
     return p_cancer, median
 

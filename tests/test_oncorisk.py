@@ -19,11 +19,30 @@ def _dog() -> o.DogProfile:
 
 def test_baseline_reproduces_published_lifetime_cancer_share() -> None:
     """The fitted baseline must hit Nunney's size relation across the whole size range."""
-    for weight in (5.0, 10.0, 20.0, 30.0, 40.0, 55.0):
+    for weight in (5.0, 10.0, 20.0, 30.0, 45.0):
         dog = o.DogProfile(weight_kg=weight, age_years=8.0)
         probability, median = o.lifetime_cancer_risk(dog)
-        assert probability == pytest.approx(dog.nunney_cancer_share, abs=0.02)
+        assert probability == pytest.approx(dog.nunney_cancer_share, abs=0.01)
         assert median == pytest.approx(dog.expected_lifespan_years, abs=0.15)
+
+
+def test_giant_breed_residual_is_bounded_and_not_hidden() -> None:
+    """Above about 50 kg the two published sources conflict; the gap is kept, not tuned away."""
+    for weight in (60.0, 70.0):
+        dog = o.DogProfile(weight_kg=weight, age_years=8.0)
+        probability, median = o.lifetime_cancer_risk(dog)
+        # The median still holds exactly; it is the cancer share that gives.
+        assert median == pytest.approx(dog.expected_lifespan_years, abs=0.15)
+        assert probability < dog.nunney_cancer_share
+        assert dog.nunney_cancer_share - probability < 0.06
+
+
+def test_noncancer_slope_steepens_in_giant_breeds() -> None:
+    """The size dependence is the point of taking this rate from the individual-dog model."""
+    assert o.noncancer_slope(60.0) > o.noncancer_slope(30.0)
+    assert o.noncancer_slope(5.0) > o.noncancer_slope(20.0)
+    assert o.noncancer_slope(1.0) == pytest.approx(o.noncancer_slope(5.0))
+    assert o.noncancer_slope(200.0) == pytest.approx(o.noncancer_slope(60.0))
 
 
 def test_lifetime_cancer_share_peaks_at_intermediate_size() -> None:

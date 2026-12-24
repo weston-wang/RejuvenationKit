@@ -237,8 +237,17 @@ def validation(dog: o.DogProfile, lam: float) -> dict[str, object]:
         np.polyfit(np.log(ages[early]), np.log(np.clip(hazard[early], 1e-300, None)), 1)[0]
     )
     probability, median = o.lifetime_cancer_risk(dog, lam_per_year=lam)
+    residual = 100 * (probability - dog.nunney_cancer_share)
     return {
         "fitted_cancer_share_pct": round(100 * probability, 2),
+        "cancer_share_residual_pct_points": round(residual, 2),
+        "residual_note": (
+            "Within half a point up to about 45 kg. Above that it runs 4 points low, because"
+            " the competing non-cancer hazard rate for giant breeds (doubling 1.8 years) and"
+            " Nunney's giant-breed cancer share cannot both hold at the same median. Not"
+            " resolvable from either source, so it is reported rather than tuned away."
+        ),
+        "noncancer_gompertz_slope": round(o.noncancer_slope(dog.weight_kg), 4),
         "target_cancer_share_pct": round(100 * dog.nunney_cancer_share, 2),
         "fitted_median_lifespan_years": round(median, 2),
         "target_median_lifespan_years": round(dog.expected_lifespan_years, 2),
