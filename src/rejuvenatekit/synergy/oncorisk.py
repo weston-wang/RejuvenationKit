@@ -136,11 +136,6 @@ AGRIA_CANCER_SEX_INTERCEPT_FEMALE = -0.2434
 # giant breeds while Nunney's fit and the Agria per-breed values both turn over above about
 # 33 kg; see docs/oncorisk-model.md.
 NONCANCER_GOMPERTZ_SLOPE_BY_WEIGHT: dict[float, float] = {
-    # At 60 kg this rate is in genuine conflict with Nunney's cancer share: a competing
-    # hazard doubling every 1.8 years rises so fast that no initiated-cell supply can reach a
-    # 25% cancer share while the median stays at 8.5 years. The fit then lands about 4 points
-    # low in giant breeds, and that residual is reported by the runner rather than tuned away.
-    # One of the two sources must be wrong there, and it is not resolvable from either.
     5.0: 0.2427,
     10.0: 0.2365,
     20.0: 0.2191,
@@ -602,7 +597,13 @@ def _baseline_cached(
         share = p_cancer / max(p_cancer + p_other, 1e-12)
         ratio = target_share / max(share, 1e-9)
         nu *= float(np.clip(ratio**0.75, 0.2, 5.0))
-        nu = float(np.clip(nu, 1e-14, 1e3))
+        # The ceiling is deliberately far above anything the fit needs. An initiated cell's
+        # chance of ever throwing a malignancy is small - malignant conversion runs at about
+        # 1e-6 per cell-year - so the supply that reproduces an observed cancer share is
+        # large in absolute terms, and a 60 kg dog has on the order of 1e13 cells to draw it
+        # from. An earlier ceiling of 1e3 silently bound in giant breeds and was mistaken for
+        # a conflict between data sources.
+        nu = float(np.clip(nu, 1e-14, 1e12))
 
     return nu, level
 

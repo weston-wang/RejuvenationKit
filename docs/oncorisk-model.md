@@ -69,27 +69,33 @@ the years in which cancer kills.
 
 | Check | Fitted? | Result |
 |---|---|---|
-| Lifetime cancer share by weight | yes | within 0.5 points up to 45 kg; **4 points low above 50 kg** |
+| Lifetime cancer share by weight | yes | within 0.6 points across 5–70 kg |
 | Median lifespan by weight | yes | exact |
 | Cancer hazard log-slope, ages 5–10 | yes | 0.4006/yr, doubling 1.73 y |
 | Early age exponent (ages 2–7) | **no** | model gives 2.0, Nunney's four stages imply 3 |
 | Cancer hazard level at age 7 | **no** | model 0.016/yr vs Agria 0.0085/yr |
 
-The giant-breed residual is a conflict between sources, not a fitting failure. The
-non-cancer Gompertz slope is taken from the project's individual-dog model, which solves the
-non-cancer component's level and rate against the breed median, the neoplastic share and the
-shape of a control survival curve. Its rate steepens with size, from a doubling of 2.9 years
-at 5 kg to 1.8 years at 60 kg, and that size dependence is a real improvement over the flat
-0.25 this module assumed before. But at 60 kg a competing hazard doubling every 1.8 years
-rises so fast that no initiated-cell supply can reach Nunney's 25% cancer share while the
-median stays at 8.5 years. One of the two must be wrong there and neither source settles it,
-so the median is held and the cancer share gives, with the residual reported on every run.
+The non-cancer Gompertz slope is taken from the project's individual-dog model, which solves
+the non-cancer component's level and rate against the breed median, the neoplastic share and
+the shape of a control survival curve. Its rate steepens with size, from a doubling of 2.9
+years at 5 kg to 1.8 years at 60 kg, which is a real improvement over the flat 0.25 this
+module assumed before. Only the *rate* is taken, not the level: the level stays fitted here so
+that the competing hazard and this module's own cancer hazard remain mutually consistent.
 
-Only the *rate* is taken from that model, not the level. Its lifetime neoplastic shares rise
-monotonically to 53% in giant breeds, whereas both Nunney's fit and the Agria per-breed values
-turn over above about 33 kg — Agria records 13% of deaths from tumours in Great Danes, 14% in
-Newfoundlands, 19% in St Bernards and 22% in Irish Wolfhounds, against 41% in the Bernese
-Mountain Dog, which Nunney separately flags as above its prediction band.
+A correction worth recording, because it was nearly shipped as a finding. With that rate in
+place the fit first came out four points low on the cancer share in giant breeds, and the
+diagnosis offered was a genuine conflict between the imported rate and Nunney's giant-breed
+share. It was neither: the fitted initiated-cell supply was hitting an arbitrary ceiling of
+1,000 per year. An initiated cell's chance of ever throwing a malignancy is small — malignant
+conversion runs near 1e-6 per cell-year — so the supply that reproduces an observed cancer
+share is large in absolute terms, and a 60 kg dog has on the order of 1e13 cells to draw from.
+With the ceiling raised, every weight from 5 to 70 kg hits both constraints to within 0.6
+points. The lesson is that a clamp put in to keep a solver well behaved reads exactly like a
+substantive result once it binds.
+
+The fitted supply then runs 62 per year at 5 kg to 1,190 at 60 kg — a factor of 19 across a
+factor of 12 in weight. It is never told about body weight directly, so that near-linear
+scaling is an independent check on the cell-number relation Nunney's fit assumes.
 
 The early exponent is off by about one stage: a two-stage process with clonal expansion
 produces `t^2` in its pre-exponential phase. It does not affect an intervention started at

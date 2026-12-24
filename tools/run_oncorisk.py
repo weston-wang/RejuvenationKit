@@ -242,10 +242,9 @@ def validation(dog: o.DogProfile, lam: float) -> dict[str, object]:
         "fitted_cancer_share_pct": round(100 * probability, 2),
         "cancer_share_residual_pct_points": round(residual, 2),
         "residual_note": (
-            "Within half a point up to about 45 kg. Above that it runs 4 points low, because"
-            " the competing non-cancer hazard rate for giant breeds (doubling 1.8 years) and"
-            " Nunney's giant-breed cancer share cannot both hold at the same median. Not"
-            " resolvable from either source, so it is reported rather than tuned away."
+            "Within 0.6 points at every weight from 5 to 70 kg. An earlier version ran 4"
+            " points low in giant breeds, which was read as a conflict between data sources"
+            " and was in fact an arbitrary ceiling on the fitted initiated-cell supply."
         ),
         "noncancer_gompertz_slope": round(o.noncancer_slope(dog.weight_kg), 4),
         "target_cancer_share_pct": round(100 * dog.nunney_cancer_share, 2),

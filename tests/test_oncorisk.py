@@ -19,22 +19,24 @@ def _dog() -> o.DogProfile:
 
 def test_baseline_reproduces_published_lifetime_cancer_share() -> None:
     """The fitted baseline must hit Nunney's size relation across the whole size range."""
-    for weight in (5.0, 10.0, 20.0, 30.0, 45.0):
+    for weight in (5.0, 10.0, 20.0, 30.0, 45.0, 60.0, 70.0):
         dog = o.DogProfile(weight_kg=weight, age_years=8.0)
         probability, median = o.lifetime_cancer_risk(dog)
         assert probability == pytest.approx(dog.nunney_cancer_share, abs=0.01)
         assert median == pytest.approx(dog.expected_lifespan_years, abs=0.15)
 
 
-def test_giant_breed_residual_is_bounded_and_not_hidden() -> None:
-    """Above about 50 kg the two published sources conflict; the gap is kept, not tuned away."""
-    for weight in (60.0, 70.0):
-        dog = o.DogProfile(weight_kg=weight, age_years=8.0)
-        probability, median = o.lifetime_cancer_risk(dog)
-        # The median still holds exactly; it is the cancer share that gives.
-        assert median == pytest.approx(dog.expected_lifespan_years, abs=0.15)
-        assert probability < dog.nunney_cancer_share
-        assert dog.nunney_cancer_share - probability < 0.06
+def test_initiated_cell_supply_scales_with_body_weight() -> None:
+    """Nunney's within-species cell-number scaling should fall out of the fit, not be imposed.
+
+    The supply is fitted per dog against the lifetime cancer share and never told about body
+    weight directly, so its scaling is an independent check on the linear cell-number
+    relation. A giant breed should need roughly an order of magnitude more than a toy.
+    """
+    toy, _ = o.baseline_params(o.DogProfile(weight_kg=5.0, age_years=8.0))
+    giant, _ = o.baseline_params(o.DogProfile(weight_kg=60.0, age_years=8.0))
+    ratio = giant.nu_per_year / toy.nu_per_year
+    assert 6.0 < ratio < 40.0
 
 
 def test_noncancer_slope_steepens_in_giant_breeds() -> None:
