@@ -225,6 +225,9 @@ EDGES: list[tuple[str, str, int, float, str]] = [
     ("KIDNEY_PHOSPHATE_LOAD", "LIFESPAN", -1, 0.60, "dog"),
     ("TELOMERE", "SENESCENT_BURDEN", -1, 0.50, "human"),
     ("LIVER_OXIDATIVE_STRESS", "LIFESPAN", -1, 0.30, "dog"),
+    # Added 2026-12 from the per-agent literature pass (see knowledge/annotation_evidence.json).
+    ("MITOPHAGY", "MUSCLE_MASS", +1, 0.30, "human"),
+    ("EIF5A_HYPUSINATION", "COGNITION", +1, 0.30, "mouse"),
 ]
 
 HALLMARKS = sorted({meta[1] for meta in NODES.values()})

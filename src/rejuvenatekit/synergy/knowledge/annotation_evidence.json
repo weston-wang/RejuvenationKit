@@ -1,0 +1,768 @@
+{
+ "schema_version": 1,
+ "description": "Mechanism targets researched per agent from the primary literature, merged on top of agent_annotations.json. Each target carries the basis, the highest evidence level behind it and the PubMed ids read. Confidence is the prior that the link holds in a dog at a label dose.",
+ "agents": {
+  "015-phosphatidylserine-alone-or-in-senilife-type-blend": {
+   "batch": "cognition_joint",
+   "targets": [
+    {
+     "node": "PS_MEMBRANE",
+     "sign": 1,
+     "confidence": 0.3,
+     "basis": "Oral PS 20-60 mg/kg improved memory in aged rats (PMID 2594899); no dog membrane measurement.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "CHOLINERGIC",
+     "sign": 1,
+     "confidence": 0.25,
+     "basis": "Cholinergic markers rose with chronic PS in aged rats (PMID 2594899).",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.3,
+     "basis": "Blend improved memory in aged beagles (PMID 18481547) but a 1-year pet-dog diet trial with PS was null (PMID 32936808); PS alone untested.",
+     "evidence_level": "dog"
+    }
+   ],
+   "notes": []
+  },
+  "044-homotaurine": {
+   "batch": "cognition_joint",
+   "targets": [
+    {
+     "node": "AMYLOID_BURDEN",
+     "sign": -1,
+     "confidence": 0.2,
+     "basis": "Tramiprosate lowers soluble Abeta in mice (PMID 16675063) but phase 3 humans missed primary endpoint (PMID 22291741); no dog amyloid data.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "GABA_A",
+     "sign": 1,
+     "confidence": 0.3,
+     "basis": "Homotaurine is a GABA-A agonist in guinea-pig gut tissue (PMID 2175237).",
+     "evidence_level": "cell_only"
+    },
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.2,
+     "basis": "One uncontrolled 24-dog study reported better learning (DOI 10.1016/j.jveb.2019.07.003); human trials failed (PMID 22291741).",
+     "evidence_level": "dog"
+    }
+   ],
+   "notes": []
+  },
+  "035-apoaequorin-jellyfish-protein": {
+   "batch": "cognition_joint",
+   "targets": [
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.15,
+     "basis": "Maker-funded beagle study reported better learning/attention (DOI 10.1016/j.jveb.2015.02.003); protein is digested by pepsin and brain entry is unpublished.",
+     "evidence_level": "dog"
+    }
+   ],
+   "notes": []
+  },
+  "068-bacopa": {
+   "batch": "cognition_joint",
+   "targets": [
+    {
+     "node": "CHOLINERGIC",
+     "sign": 1,
+     "confidence": 0.2,
+     "basis": "Bacosides proposed to raise acetylcholine / inhibit AChE in rodents (PMID 23772955); not tested in dogs.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "AMYLOID_BURDEN",
+     "sign": -1,
+     "confidence": 0.12,
+     "basis": "Reduced amyloid proposed from rodent/cell work (PMID 23772955).",
+     "evidence_level": "cell_only"
+    },
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.25,
+     "basis": "Meta-analysis shows small human gains in attention speed (PMID 24252493), but a 2025 RCT was null (PMID 41091332); no dog trial.",
+     "evidence_level": "human"
+    }
+   ],
+   "notes": []
+  },
+  "078-saffron": {
+   "batch": "cognition_joint",
+   "targets": [
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.2,
+     "basis": "Human trials suggest short-term cognition/mood benefit (PMID 38424688); aged-mouse benefit (DOI 10.3390/nu18020291); no oral dog data.",
+     "evidence_level": "human"
+    },
+    {
+     "node": "SEROTONIN",
+     "sign": 1,
+     "confidence": 0.15,
+     "basis": "Monoaminergic action proposed from rodent/cell work (PMID 26468457); not confirmed in primary source.",
+     "evidence_level": "cell_only"
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": -1,
+     "confidence": 0.2,
+     "basis": "Human meta-analysis of saffron on oxidative stress indices (PMID 41439298); dog dose unknown.",
+     "evidence_level": "human"
+    }
+   ],
+   "notes": []
+  },
+  "019-undenatured-type-ii-collagen-uc-ii": {
+   "batch": "cognition_joint",
+   "targets": [
+    {
+     "node": "TREG_ORAL_TOLERANCE",
+     "sign": 1,
+     "confidence": 0.35,
+     "basis": "Oral soluble undenatured type II collagen induced oral tolerance in mice (PMID 24175655) and improved rat OA (PMID 37921641); not shown in dogs.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "JOINT_PAIN",
+     "sign": -1,
+     "confidence": 0.4,
+     "basis": "Small controlled dog trials incl. force-plate result for UC-II (PMID 21623931); human evidence conflicting (PMID 26822714, 42698930).",
+     "evidence_level": "dog"
+    }
+   ],
+   "notes": []
+  },
+  "041-eggshell-membrane": {
+   "batch": "cognition_joint",
+   "targets": [
+    {
+     "node": "IL1B",
+     "sign": -1,
+     "confidence": 0.2,
+     "basis": "Eggshell membrane peptides reduced IL-1beta-induced inflammation in cell culture (DOI 10.3390/ani16131939); digestion is poor.",
+     "evidence_level": "cell_only"
+    },
+    {
+     "node": "MMP13",
+     "sign": -1,
+     "confidence": 0.2,
+     "basis": "Eggshell membrane lowered cartilage-degrading enzymes in a rat OA model (PMID 38931240).",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "JOINT_PAIN",
+     "sign": -1,
+     "confidence": 0.35,
+     "basis": "Placebo-controlled dog RCT: function score better at week 1 only, maker-run (PMID 30050844).",
+     "evidence_level": "dog"
+    }
+   ],
+   "notes": []
+  },
+  "046-oral-hyaluronic-acid": {
+   "batch": "cognition_joint",
+   "targets": [
+    {
+     "node": "JOINT_PAIN",
+     "sign": -1,
+     "confidence": 0.12,
+     "basis": "Placebo-controlled dog trial: lameness/pain did not differ from placebo (PMID 33925642); little intact HA absorbed (PMID 18959406).",
+     "evidence_level": "dog"
+    }
+   ],
+   "notes": []
+  },
+  "010-green-lipped-mussel": {
+   "batch": "cognition_joint",
+   "targets": [
+    {
+     "node": "PTGS2_COX2",
+     "sign": -1,
+     "confidence": 0.25,
+     "basis": "Mussel extract showed prostaglandin-inhibitory activity in vivo in rodents (PMID 6589519); not a confirmed dog COX-2 effect.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "JOINT_PAIN",
+     "sign": -1,
+     "confidence": 0.4,
+     "basis": "Several placebo-controlled dog trials positive (PMID 36816197) but the 203-dog 2026 trial was null on its main outcome (DOI 10.3390/ani16213435).",
+     "evidence_level": "dog"
+    }
+   ],
+   "notes": []
+  },
+  "050-creatine": {
+   "batch": "cognition_joint",
+   "targets": [
+    {
+     "node": "CREATINE_PHOSPHATE",
+     "sign": 1,
+     "confidence": 0.5,
+     "basis": "Beagles absorb supplemental creatine (blood creatinine rises; PMID 36504876); muscle PCr not measured in dogs.",
+     "evidence_level": "dog"
+    },
+    {
+     "node": "MUSCLE_MASS",
+     "sign": 1,
+     "confidence": 0.25,
+     "basis": "Small gain in older humans with training (PMID 33557850); no dog muscle outcome.",
+     "evidence_level": "human"
+    },
+    {
+     "node": "BRAIN_ENERGY",
+     "sign": 1,
+     "confidence": 0.2,
+     "basis": "Creatine raises brain creatine in humans (PMID 35267907); aged mice lived longer with less brain oxidative signal (PMID 17416441).",
+     "evidence_level": "human"
+    },
+    {
+     "node": "LIFESPAN",
+     "sign": 1,
+     "confidence": 0.12,
+     "basis": "One mouse study of ~9% longer healthy lifespan (PMID 17416441); not replicated, nothing in dogs.",
+     "evidence_level": "mammal_in_vivo"
+    }
+   ],
+   "notes": []
+  },
+  "053-hmb": {
+   "batch": "cognition_joint",
+   "targets": [
+    {
+     "node": "MUSCLE_PROTEIN_SYNTHESIS",
+     "sign": 1,
+     "confidence": 0.25,
+     "basis": "HMB boosts satellite-cell proliferation in aged rat muscle (PMID 23832076); dog dystrophy study showed no change in breakdown markers (PMID 39894866).",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "MUSCLE_MASS",
+     "sign": 1,
+     "confidence": 0.25,
+     "basis": "Dystrophic dogs were more active on HMB (PMID 39894866); older-human gains small and inconsistent (PMID 39071082).",
+     "evidence_level": "dog"
+    }
+   ],
+   "notes": []
+  },
+  "136-fortetropin-egg-yolk": {
+   "batch": "cognition_joint",
+   "targets": [
+    {
+     "node": "MYOSTATIN",
+     "sign": -1,
+     "confidence": 0.12,
+     "basis": "Dog crossover (PMID 34368273) and 100-dog trial showed no significant myostatin effect vs placebo; human trial reported myostatin attenuation (PMID 37220119).",
+     "evidence_level": "dog"
+    },
+    {
+     "node": "MUSCLE_MASS",
+     "sign": 1,
+     "confidence": 0.1,
+     "basis": "Three maker-supported dog trials were null vs placebo (PMID 32271840, 36185794); human lean-mass gain in one trial (PMID 27333407).",
+     "evidence_level": "dog"
+    }
+   ],
+   "notes": []
+  },
+  "142-rapamycin": {
+   "batch": "cognition_joint",
+   "targets": [
+    {
+     "node": "MTORC1",
+     "sign": -1,
+     "confidence": 0.75,
+     "basis": "Rapamycin inhibits mTORC1; low dose tolerated in dogs (DOI 10.1007/s11357-017-9972-z) and extends mouse lifespan (PMID 19587680); dog target engagement not measured.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "LIFESPAN",
+     "sign": 1,
+     "confidence": 0.4,
+     "basis": "Replicated mouse lifespan extension (PMID 19587680, Miller 2014 DOI 10.1111/acel.12194); no dog lifespan result (TRIAD unpublished).",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "AUTOPHAGY",
+     "sign": 1,
+     "confidence": 0.3,
+     "basis": "Rapamycin-induced autophagy lowered senescence in dog mitral valve cells (PMID 39988732).",
+     "evidence_level": "cell_only"
+    },
+    {
+     "node": "SENESCENT_BURDEN",
+     "sign": -1,
+     "confidence": 0.3,
+     "basis": "Reduced senescence markers in dog valve cells (PMID 39988732) and DNA damage in human immune cells (PMID 41524558).",
+     "evidence_level": "cell_only"
+    },
+    {
+     "node": "SASP",
+     "sign": -1,
+     "confidence": 0.2,
+     "basis": "Anti-inflammatory/immunosenescence attenuation reported in aged dogs and human immune cells (PMID 41524558).",
+     "evidence_level": "cell_only"
+    },
+    {
+     "node": "MUSCLE_PROTEIN_SYNTHESIS",
+     "sign": -1,
+     "confidence": 0.5,
+     "basis": "mTORC1 drives muscle protein synthesis; weekly rapamycin with exercise trended worse in older adults with more adverse events (DOI 10.1002/jcsm.70274).",
+     "evidence_level": "human"
+    },
+    {
+     "node": "MUSCLE_MASS",
+     "sign": -1,
+     "confidence": 0.3,
+     "basis": "RAPA-EX-01 older-adult exercise trial favoured placebo on sensitivity analyses (DOI 10.1002/jcsm.70274); no dog muscle data.",
+     "evidence_level": "human"
+    }
+   ],
+   "notes": []
+  },
+  "141-metformin-acarbose-sglt2-inhibitors": {
+   "batch": "cognition_joint",
+   "targets": [
+    {
+     "node": "AMPK",
+     "sign": 1,
+     "confidence": 0.55,
+     "basis": "Metformin activated AMPK and prevented heart-failure progression in dogs (PMID 19414638).",
+     "evidence_level": "dog"
+    },
+    {
+     "node": "ETC_COMPLEX_I",
+     "sign": -1,
+     "confidence": 0.4,
+     "basis": "Metformin partially inhibits mitochondrial complex I; lactic acidosis in dogs at 300 mg/kg (PMID 35274817).",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "INSULIN_SIGNALING",
+     "sign": 1,
+     "confidence": 0.5,
+     "basis": "Metformin improved metabolic disorders in dogs with hypercortisolism (PMID 29911024).",
+     "evidence_level": "dog"
+    },
+    {
+     "node": "KETONE_BHB",
+     "sign": 1,
+     "confidence": 0.5,
+     "basis": "SGLT2 inhibitor (dapagliflozin) dose-dependently raised plasma ketones in healthy dogs (DOI 10.2460/ajvr.25.11.0390).",
+     "evidence_level": "dog"
+    },
+    {
+     "node": "LIFESPAN",
+     "sign": 1,
+     "confidence": 0.2,
+     "basis": "Acarbose and canagliflozin extended male mouse lifespan (PMID 32990681, 27312235); metformin alone did not (PMID 27312235); no dog data.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "MUSCLE_MASS",
+     "sign": -1,
+     "confidence": 0.3,
+     "basis": "Metformin blunted resistance-training hypertrophy in older adults (PMID 31557380; DOI 10.1111/acel.13039).",
+     "evidence_level": "human"
+    },
+    {
+     "node": "MITOBIOGENESIS",
+     "sign": -1,
+     "confidence": 0.3,
+     "basis": "Metformin inhibited mitochondrial adaptation to aerobic training in older adults (PMID 30548390).",
+     "evidence_level": "human"
+    }
+   ],
+   "notes": []
+  },
+  "103-medicinal-mushrooms-reishi-cordyceps-turkey-tail-p": {
+   "batch": "mushrooms",
+   "targets": [
+    {
+     "node": "NFKB",
+     "sign": -1,
+     "confidence": 0.25,
+     "basis": "Reishi spore polysaccharide 200-300 mg/kg lowered TLR4/MyD88/NF-kB signalling in mouse AOM/DSS colitis (single study, disease model, ~20-30x the label's ~9 mg/kg reishi extract per scoop), PMID 34119183 / doi 10.1016/j.carbpol.2021.118231.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "TLR4",
+     "sign": -1,
+     "confidence": 0.25,
+     "basis": "Same reishi polysaccharide study: endotoxemia eased and TLR4/MyD88 signalling inhibited in mice at 200-300 mg/kg, a dose far above the label, PMID 34119183.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "LPS_TRANSLOCATION",
+     "sign": -1,
+     "confidence": 0.25,
+     "basis": "Reishi polysaccharide reduced endotoxemia and improved gut barrier in mouse colitis at 200-300 mg/kg, PMID 34119183; a second mouse study found lower serum LPS with a mycelial acidic extract, PMID 34211003.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "MUCUS_LAYER",
+     "sign": 1,
+     "confidence": 0.25,
+     "basis": "More goblet cells and MUC2 secretion in colitic mice given reishi polysaccharide at 200-300 mg/kg, PMID 34119183.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "TIGHT_JUNCTION",
+     "sign": 1,
+     "confidence": 0.25,
+     "basis": "Higher tight-junction protein expression in colitic mice given reishi polysaccharide at 200-300 mg/kg, PMID 34119183.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "PTGS2_COX2",
+     "sign": -1,
+     "confidence": 0.2,
+     "basis": "Reishi polysaccharide lowered colonic COX-2 and IL-1B expression in mouse colitis at 200-300 mg/kg, PMID 34119183.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "SEROTONIN",
+     "sign": 1,
+     "confidence": 0.15,
+     "basis": "Mycelial acidic alcohol extract (not the hot-water fruiting-body extract on this label) raised hypothalamic 5-HT in mice at 25-100 mg/kg for 28 days and depended on gut microbiota, PMID 34211003; label extract differs, so low confidence.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "AMPK",
+     "sign": 1,
+     "confidence": 0.15,
+     "basis": "Cordycepin (chiefly a C. militaris compound; not shown to be in this C. sinensis extract) activated AMPK in mouse NASH, PMID 33576035, and in mouse myocardial ischaemia, PMID 35230668; abstracts give no dose I checked, and oral bioavailability of cordycepin was not established here.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "INSULIN_SIGNALING",
+     "sign": 1,
+     "confidence": 0.15,
+     "basis": "Chaga (I. obliquus) polysaccharides at 900 mg/kg (~100x the label's chaga dose) raised PI3K/Akt/GLUT4 and improved insulin resistance in high-fat-diet/STZ diabetic mice, PMID 28954386.",
+     "evidence_level": "mammal_in_vivo"
+    }
+   ],
+   "notes": []
+  },
+  "075-lion-s-mane": {
+   "batch": "mushrooms",
+   "targets": [
+    {
+     "node": "BDNF",
+     "sign": 1,
+     "confidence": 0.3,
+     "basis": "Oral H. erinaceus raised BDNF-TrkB-CREB signalling and neurogenesis markers in stressed mice over 4 weeks, PMID 34876186; aged-mouse study also showed hippocampal neurogenesis, PMID 30934760. Mouse only; dog evidence is an uncontrolled blend study. Not in the ThorneVet Mushroom Medley.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.3,
+     "basis": "Two months of oral H. erinaceus reversed age-related recognition-memory decline in frail mice, PMID 30934760; human and dog cognitive data are weak per the catalog file.",
+     "evidence_level": "mammal_in_vivo"
+    }
+   ],
+   "notes": []
+  },
+  "106-mushroom-beta-glucan-colostrum": {
+   "batch": "mushrooms",
+   "targets": [
+    {
+     "node": "SCFA_BUTYRATE",
+     "sign": 1,
+     "confidence": 0.3,
+     "basis": "In a placebo-controlled 12-week beagle trial (n=20), the turkey tail/reishi/lion's mane + colostrum blend raised faecal acetate, propionate and total SCFA; butyrate is not named in the abstract, PMID 42799681 (taken from the catalog file, not re-fetched).",
+     "evidence_level": "dog"
+    }
+   ],
+   "notes": []
+  },
+  "086-nmn": {
+   "batch": "nad_mito",
+   "targets": [
+    {
+     "node": "NAD_POOL",
+     "sign": 1,
+     "confidence": 0.55,
+     "basis": "NMN raises NAD markers in humans and in dog/human blood cells (PMID 41072840; PRISMA review PMID 41655607), but no tissue NAD in dogs.",
+     "evidence_level": "human"
+    },
+    {
+     "node": "LIFESPAN",
+     "sign": 1,
+     "confidence": 0.1,
+     "basis": "Best controlled human data on NMN/NR show little functional benefit in older adults (PMID 40275690); dog data are uncontrolled and mouse benefit is unreplicated.",
+     "evidence_level": "human"
+    },
+    {
+     "node": "MUSCLE_MASS",
+     "sign": 1,
+     "confidence": 0.12,
+     "basis": "Meta-analysis of NMN/NR in adults over 60 found no muscle mass/function benefit (PMID 40275690).",
+     "evidence_level": "human"
+    }
+   ],
+   "notes": []
+  },
+  "107-nicotinamide-riboside-nr": {
+   "batch": "nad_mito",
+   "targets": [
+    {
+     "node": "NAD_POOL",
+     "sign": 1,
+     "confidence": 0.55,
+     "basis": "NR is uniquely orally bioavailable and raises blood NAD+ in mice and humans (PMID 27721479); long-term human safety/metabolism data (PMID 31278280).",
+     "evidence_level": "human"
+    },
+    {
+     "node": "COGNITION",
+     "sign": 1,
+     "confidence": 0.05,
+     "basis": "NOPARK 52-week RCT (n=410) in Parkinson disease was null/slightly worse than placebo (PMID 42848371).",
+     "evidence_level": "human"
+    },
+    {
+     "node": "LIFESPAN",
+     "sign": 1,
+     "confidence": 0.05,
+     "basis": "ITP mouse lifespan test of NR was null (PMID 33788371).",
+     "evidence_level": "mammal_in_vivo"
+    }
+   ],
+   "notes": []
+  },
+  "119-direct-nad-products": {
+   "batch": "nad_mito",
+   "targets": [
+    {
+     "node": "NAD_POOL",
+     "sign": 1,
+     "confidence": 0.15,
+     "basis": "Swallowed NAD+ is a large charged molecule broken down to nicotinamide before reaching tissue (flux analysis PMID 29685734; infused NAD+ cleared quickly PMID 31572171); acts at best as B3 source (inference).",
+     "evidence_level": "cell_only"
+    }
+   ],
+   "notes": []
+  },
+  "091-urolithin-a": {
+   "batch": "nad_mito",
+   "targets": [
+    {
+     "node": "MITOPHAGY",
+     "sign": 1,
+     "confidence": 0.45,
+     "basis": "Urolithin A induces mitophagy and improves muscle function in worms, mice and rats (PMID 27400265); human muscle mitophagy-linked proteins rose (PMID 35584623). Dog gut conversion/efficacy untested; one 10 mg/kg beagle PK study only (PMID 33600881).",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "MUSCLE_MASS",
+     "sign": 1,
+     "confidence": 0.25,
+     "basis": "Human RCT in older adults: muscle endurance improved but 6-min walk primary endpoint null (PMID 35050355); middle-aged trial ~12% strength gain, peak power primary missed (PMID 35584623).",
+     "evidence_level": "human"
+    }
+   ],
+   "notes": []
+  },
+  "076-mitoq": {
+   "batch": "nad_mito",
+   "targets": [
+    {
+     "node": "ROS_MITO",
+     "sign": 1,
+     "confidence": 0.55,
+     "basis": "TPP-linked ubiquinone accumulates in mitochondria and reduced age-related arterial dysfunction in old mice (PMID 24665093); dogs tolerated 20 mg/day, modest liver benefit in 7-dog crossover (PMID 42046672).",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "NRF2",
+     "sign": 1,
+     "confidence": 0.2,
+     "basis": "MitoQ protected canine bone-marrow MSCs from oxidative senescence in culture, possibly via Nrf2 (PMID 34518994).",
+     "evidence_level": "cell_only"
+    }
+   ],
+   "notes": []
+  },
+  "089-pqq": {
+   "batch": "nad_mito",
+   "targets": [
+    {
+     "node": "MITOBIOGENESIS",
+     "sign": 1,
+     "confidence": 0.2,
+     "basis": "PQQ raises PGC-1a/biogenesis markers in rodents and cells (PMID 38780001), but a human PQQ exercise trial showed limited mitochondrial indices (PMID 31860387); brain delivery doubtful.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "NRF2",
+     "sign": 1,
+     "confidence": 0.3,
+     "basis": "PQQ activated Nrf2 and reduced natural-aging disc degeneration in aged mice (PMID 38780001).",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "LIFESPAN",
+     "sign": 1,
+     "confidence": 0.1,
+     "basis": "PQQ lowered mortality in short-lived SAMP8 mice, maker-linked, one study (PMID 42132809).",
+     "evidence_level": "mammal_in_vivo"
+    }
+   ],
+   "notes": []
+  },
+  "072-fisetin": {
+   "batch": "nad_mito",
+   "targets": [
+    {
+     "node": "SENESCENT_BURDEN",
+     "sign": 1,
+     "confidence": 0.25,
+     "basis": "Fisetin cleared senescent cells in mice (PMID 30279143; review PMID 39384074) and improved old-mouse arterial function (PMID 38062873), but plain fisetin has low oral exposure (PMID 36304817) and is rapidly glucuronidated (PMID 21840301).",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "LIFESPAN",
+     "sign": 1,
+     "confidence": 0.05,
+     "basis": "ITP multi-site lifespan trial of fisetin was null (PMID 38041783).",
+     "evidence_level": "mammal_in_vivo"
+    }
+   ],
+   "notes": []
+  },
+  "054-spermidine": {
+   "batch": "nad_mito",
+   "targets": [
+    {
+     "node": "EIF5A_HYPUSINATION",
+     "sign": 1,
+     "confidence": 0.45,
+     "basis": "Dietary spermidine crosses BBB and raises hippocampal eIF5A hypusination in mice (PMID 33852843).",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "AUTOPHAGY",
+     "sign": 1,
+     "confidence": 0.4,
+     "basis": "Endogenous spermidine is required for fasting- and rapamycin-induced autophagy and longevity across species (PMID 39117797, PMID 39212197); exogenous oral effect in dogs unknown.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "LIFESPAN",
+     "sign": 1,
+     "confidence": 0.25,
+     "basis": "Spermidine extended mouse lifespan (PMID 27841876) but oral pills did not raise blood spermidine in people and a 12-month human trial was null on cognition (PMID 35616942).",
+     "evidence_level": "mammal_in_vivo"
+    }
+   ],
+   "notes": []
+  },
+  "067-alpha-ketoglutarate-ca-akg": {
+   "batch": "nad_mito",
+   "targets": [
+    {
+     "node": "LIFESPAN",
+     "sign": 1,
+     "confidence": 0.1,
+     "basis": "C57BL/6 mouse benefit (PMID 32877690) was not replicated in ITP at two start ages (PMID 38753230, PMID 41843349); no dog data.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "CARTILAGE_COLLAGEN_II",
+     "sign": 1,
+     "confidence": 0.15,
+     "basis": "AKG is cofactor for collagen prolyl hydroxylases (mechanistic; reviewed PMID 36934991); no in vivo joint outcome found.",
+     "evidence_level": "cell_only"
+    }
+   ],
+   "notes": []
+  },
+  "051-ergothioneine": {
+   "batch": "nad_mito",
+   "targets": [
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": 1,
+     "confidence": 0.35,
+     "basis": "OCTN1 (SLC22A4) takes up and concentrates ergothioneine in tissues incl. brain, with antioxidant activity (PMID 35788879; PMID 40968729); no dog data.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "ETC_ELECTRON_CARRIER",
+     "sign": 1,
+     "confidence": 0.2,
+     "basis": "Ergothioneine activates mitochondrial MPST and improves exercise performance in mice (PMID 39965563).",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "LIFESPAN",
+     "sign": 1,
+     "confidence": 0.2,
+     "basis": "Lifelong ergothioneine lengthened life in male mice only, single study (PMID 38446314).",
+     "evidence_level": "mammal_in_vivo"
+    }
+   ],
+   "notes": []
+  },
+  "039-coq10-ubiquinone-or-ubiquinol": {
+   "batch": "nad_mito",
+   "targets": [
+    {
+     "node": "ETC_ELECTRON_CARRIER",
+     "sign": 1,
+     "confidence": 0.35,
+     "basis": "CoQ10 is an ETC carrier, but supplements raised plasma not tissue levels (older adults PMID 41604113; dog heart failure model PMID 10997750); Cavalier hearts are CoQ10-depleted (PMID 33499156).",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "OXIDATIVE_DAMAGE",
+     "sign": 1,
+     "confidence": 0.2,
+     "basis": "Dog MVD RCT: levels rose, no clear heart benefit and some echo measures worse (PMID 35892628).",
+     "evidence_level": "dog"
+    }
+   ],
+   "notes": []
+  }
+ },
+ "batch_notes": {
+  "cognition_joint": [
+   "Rapamycin: no vocabulary node for immune function, wound healing or lipids, so those cut-against effects are unmodelled. Dog hypertriglyceridemia (S5 in evidence file) and fatal gut toxicity at transplant doses (PMID 8333037) are toxicity, not outcome edges.",
+   "Rapamycin wound-healing and muscle-protein-synthesis effects were not searched in PubMed (one query returned zero); MPS sign rests on mechanism plus the human RAPA-EX trial.",
+   "Rapamycin human immune-boost (mTOR inhibition improves immune function in elderly, PMID 25540326) is the opposite sign to dog transplant immunosuppression; no node to hold it.",
+   "Bacopa CYP3A/P-gp interaction (rat, PMID 24015255) direction not verified, so CYP3A_CANINE/ABCB1_PGP not annotated.",
+   "Green-lipped mussel ALOX5_LOX/MEMBRANE_PUFA, apoaequorin calcium buffering, saffron serotonin: no primary source retrieved; confidences kept low or omitted.",
+   "Metformin, acarbose and SGLT2 inhibitors are lumped in one catalog entry; per-drug effects differ (metformin null for mouse lifespan).",
+   "Mechanism PubMed searches mostly returned off-topic hits; most identifiers were taken from the evidence files' own source lists, not re-verified against PubMed."
+  ],
+  "mushrooms": [
+   "The product found is ThorneVet Mushroom Medley (5 species, 100 mg hot-water extract each per 1.5-cc scoop, >20% beta-glucan). Per scoop at 25 lb (11.3 kg) this is about 8.8 mg/kg of each extract, 44 mg/kg total; at twice daily double that. Label doses are 10-100x below the mouse doses behind most annotations above, so confidences were held at 0.15-0.3.",
+   "Catalog 075 (lion's mane) and Phellinus are not in this product. Lion's mane annotations are generic. No Phellinus evidence was searched.",
+   "Chaga, maitake and cordyceps have no dedicated catalog id, so their findings sit under id 103; maitake yielded no usable single-agent evidence (the only hit, PMID 35873798, is a multi-ingredient formula) and has no annotation.",
+   "Not found: dog pharmacokinetics for any constituent, whether beta-glucans or cordycepin reach systemic circulation at label doses, oral dose-response for PSP in mice (searched; no abstract read), and any dog toxicity study of the five-species blend. Beta-glucan/Dectin-1 oral mouse search returned only an inhalation paper, so no beta-glucan to immune-receptor node is annotated; the vocabulary has no Dectin-1 node.",
+   "Dog reishi study PMID 38417056 (from the catalog file, not re-fetched) showed immune markers only (rabies antibody up at 15 mg/kg), which fits no vocabulary node, so none was added. The Wang 2026 blend trial reported unchanged TNF-alpha and immunoglobulins, so no TNF or IGA_MUCOSAL annotation was made.",
+   "Toxicity/safety: no dog toxicity data on the blend; reishi bleeding and turkey tail cancer-treatment cautions in the catalog files still apply. Mouse studies used a mycelial extract (PMID 29104465, C. versicolor mycelia at 615-3075 mg/kg improved grip strength) that differs from the fruiting-body extract here; not annotated.",
+   "Mechanism-search queries with many AND terms returned nothing in PubMed; broader two or three-term queries worked. Only about 12 abstracts were read, so coverage is partial."
+  ],
+  "nad_mito": [
+   "No PubMed record was fetched for PQQ/CoQ10/AKG/NAD mechanism reviews beyond evidence-file citations; my first NAD review search returned zero hits and was not repeated (budget: 6 searches).",
+   "No agent has dog oral efficacy data on any aging outcome; dog evidence exists only for CoQ10 (MVD RCT, null), MitoQ (safety, liver crossover), NMN (safety, uncontrolled), urolithin A (single-dose PK).",
+   "Dog gut conversion of ellagitannins to urolithin A and dog tissue NAD+ after NMN/NR were not found.",
+   "Several PMIDs (e.g. 42xxxxxx, 43116519) are 2026 records taken from the evidence files, not independently re-fetched.",
+   "Fisetin, MitoQ, NR dose-response and toxicity (cancer concern with NAD boosters PMID 41655607 context) not scored as negative edges; node vocabulary has no toxicity outcome."
+  ]
+ }
+}

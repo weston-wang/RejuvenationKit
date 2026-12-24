@@ -333,3 +333,63 @@ above chance and not by much.
   Keeping a dog lean picks up fatal, marrow and renal channels because its safety text
   discusses what over-restriction does. It still nets highest by a wide margin, but the
   reading is naive and anyone using these numbers should know it.
+
+## Zero is not the same as nothing
+
+The first regimen scan reported that 80 of 116 usable entries had no predicted effect at
+all. That number was an artefact of how the scan summarised its draws, and it is retracted.
+
+Each structural draw keeps an edge with probability equal to its confidence. An agent whose
+only route to an outcome node runs through a chain of uncertain edges is therefore
+disconnected in most draws, and the median over draws of such a path is exactly zero
+whenever the product of the confidences along it falls below 0.5. Lion's mane is the clean
+example: median benefit 0.0000, mean benefit +0.0134, probability of a positive effect
+0.19. The agent is annotated, its targets reach COGNITION, and the model's actual claim is
+"probably acts, through a path we are not confident in". Reported at the median, that claim
+became "does nothing".
+
+The scan now ranks on the expected value over draws, which is linear and keeps the
+information the median throws away, and carries `probability_positive` beside it so that an
+expected value assembled out of a minority of draws cannot read as a sure thing. Medians are
+still reported; they are no longer what anything is ranked by.
+
+A second confusion was folded into the same number. An entry can score zero because it was
+never annotated, or because it was annotated onto nodes with no path to an outcome. Only six
+nodes in the graph are in the second class (ABCB1_PGP, CYP3A_CANINE, GI_LIPID_ABSORPTION,
+IL6, SULT, UGT_GLUCURONIDATION), and the report now separates `agents_never_annotated` from
+`agents_annotated_without_a_path_to_an_outcome` rather than calling both of them inert.
+
+## Annotation depth is a property of the curator, not of the agent
+
+A model that reads mechanism out of a curated file will rank an agent by how carefully
+somebody wrote its annotation. The mushroom entry made that visible: it carried two gut
+nodes at confidence 0.3 and nothing else, so beta-glucan, triterpene and ergothioneine
+mechanisms were absent from the model, not absent from the mushroom. A product check found
+that the entry's own name was wrong as well. ThorneVet Mushroom Medley is 100 mg each of
+five hot-water fruiting-body extracts per 1.5 cc scoop (chaga, *Cordyceps sinensis*,
+maitake, reishi, turkey tail), over 20% beta-glucan, dosed one scoop per 25 lb; it contains
+no lion's mane and no *Phellinus*.
+
+`knowledge/annotation_evidence.json` holds a per-agent literature pass that corrects this,
+merged on top of the curated annotations by `load_researched_targets`. Each target carries
+the sentence that justifies it, the highest evidence level behind it (dog, mammal in vivo,
+human, cell only) and the PubMed ids read. Where the two sources disagree on the sign of an
+action, the better-supported link stands and the record keeps a note saying they disagreed.
+Confidences are set against the label dose, which is why the mushroom targets sit at
+0.15–0.25: the mouse studies behind them used 10 to 100 times the dose per kilogram that a
+scoop delivers.
+
+Two edges were added to the graph from that pass (MITOPHAGY → MUSCLE_MASS, EIF5A_HYPUSINATION
+→ COGNITION). Nine other proposed edges were already present, which is the useful negative
+result: the graph was not the bottleneck, the annotations were.
+
+## A prescription is a fact about a vet
+
+Prescription and trial-only entries used to be dropped from the search pool on the grounds
+that an owner cannot assemble a regimen that needs a prescription. That is true and it is
+not a statement about mechanism, and it had the effect of hiding the two agents with
+replicated mammalian lifespan results behind a policy label. Rapamycin's expected net score
+is above every over-the-counter supplement in the catalog, at probability 0.82 of being
+positive. The scan now scores prescription agents in the pool, flags them in every output,
+and reports the best over-the-counter regimen separately so that both questions are answered
+instead of one of them being assumed away.

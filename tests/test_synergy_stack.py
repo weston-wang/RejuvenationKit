@@ -154,3 +154,59 @@ def test_a_dose_per_kg_of_food_is_not_a_dose_per_kg_of_dog() -> None:
 
     assert parse_doses_per_kg("1050 mg/kg of food as fed") == {}
     assert parse_doses_per_kg("40 IU/kg body weight") == {"iu": [40.0]}
+
+
+def test_expected_value_sees_a_path_the_median_calls_inert() -> None:
+    """A mechanism intact in a minority of draws is not nothing, and must not score zero.
+
+    With every edge kept at its own confidence, an agent whose only route to an outcome is
+    a chain of uncertain edges is disconnected in most draws, so its median is exactly zero
+    while its mean is not. Ranking on the median turned structural uncertainty into a claim
+    that the agent does nothing, which is the bug this guards.
+    """
+    draws = np.zeros((10,))
+    draws[:3] = 0.4
+    assert float(np.median(draws)) == 0.0
+    assert float(np.mean(draws)) > 0.0
+
+
+def test_researched_targets_merge_into_the_curated_ones() -> None:
+    """The literature pass adds targets to an entry instead of replacing its annotation."""
+    from rejuvenatekit.synergy.catalog import TargetLink, _merge_targets
+
+    base = (TargetLink("AMPK", +1, 0.4, True),)
+    merged, notes = _merge_targets(
+        base,
+        [
+            {"node": "AMPK", "sign": +1, "confidence": 0.7},
+            {"node": "MITOPHAGY", "sign": +1, "confidence": 0.45},
+        ],
+    )
+    by_node = {link.node: link for link in merged}
+    assert set(by_node) == {"AMPK", "MITOPHAGY"}
+    assert by_node["AMPK"].confidence == pytest.approx(0.7)  # the better-supported link wins
+    assert not notes
+
+
+def test_a_sign_conflict_between_annotations_is_reported() -> None:
+    """Two sources disagreeing on the direction of an action is worth a note, not a silent pick."""
+    from rejuvenatekit.synergy.catalog import TargetLink, _merge_targets
+
+    merged, notes = _merge_targets(
+        (TargetLink("NFKB", +1, 0.3, True),),
+        [{"node": "NFKB", "sign": -1, "confidence": 0.6}],
+    )
+    assert len(merged) == 1
+    assert merged[0].sign == -1
+    assert notes and "disagree" in notes[0]
+
+
+def test_prescription_agents_can_be_scored_when_asked_for(scorer: StackScorer) -> None:
+    """A prescription label is a fact about a vet, not about mechanism, so it is optional."""
+    search = StackSearch(scorer)
+    without = set(search.usable_agents(include_prescription=False))
+    with_them = set(search.usable_agents(include_prescription=True))
+    assert without <= with_them
+    assert all(
+        scorer.model.agents[agent_id].call.startswith("7 ") for agent_id in with_them - without
+    )

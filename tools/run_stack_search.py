@@ -35,10 +35,13 @@ BASELINE = (
 
 FIELDS = [
     "size",
+    "net_mean",
+    "probability_positive",
     "net_median",
     "harm",
     "agent_ids",
     "names",
+    "benefit_mean",
     "benefit_median",
     "benefit_low",
     "benefit_high",
@@ -51,13 +54,17 @@ FIELDS = [
     "gated_nodes",
     "saturated_nodes",
     "harm_channels",
+    "prescription",
     "rationale",
 ]
 
 
-def _row(prediction) -> dict[str, object]:
+def _row(prediction, prescription: set[str]) -> dict[str, object]:
     record = asdict(prediction)
     record["size"] = prediction.size
+    record["prescription"] = " | ".join(
+        agent_id for agent_id in prediction.agent_ids if agent_id in prescription
+    )
     for key in ("agent_ids", "names", "gated_nodes", "saturated_nodes"):
         record[key] = " | ".join(record[key])
     record["harm_channels"] = " | ".join(
@@ -74,6 +81,7 @@ def main() -> None:
     parser.add_argument("--draws", type=int, default=300)
     parser.add_argument("--max-size", type=int, default=6)
     parser.add_argument("--beam-width", type=int, default=12)
+    parser.add_argument("--pool-size", type=int, default=40)
     parser.add_argument("--seed", type=int, default=5)
     arguments = parser.parse_args()
     arguments.out.mkdir(parents=True, exist_ok=True)
@@ -88,25 +96,43 @@ def main() -> None:
         if agent.grade == "N" or agent.call.startswith("8 ")
     }
     benefit_alone = {
-        agent_id: float(np.median(StackScorer(model).benefit((agent_id,)))) for agent_id in agents
+        agent_id: float(np.mean(StackScorer(model).benefit((agent_id,)))) for agent_id in agents
     }
-    harm_weight, collateral = calibrate_harm_weight(benefit_alone, risk, condemned)
+    harm_weight, collateral, out_of_reach = calibrate_harm_weight(benefit_alone, risk, condemned)
 
     scorer = StackScorer(model, risk=risk, harm_weight=harm_weight)
     search = StackSearch(scorer, beam_width=arguments.beam_width)
 
-    usable = search.usable_agents()
-    live = [
-        agent_id for agent_id in usable if abs(float(np.median(scorer.benefit((agent_id,))))) > 1e-6
-    ]
+    # Prescription and trial-only agents stay in the pool. Whether an owner can get one is
+    # a question about a vet, not about mechanism, so excluding them from scoring hid the
+    # agents with the strongest mouse lifespan evidence behind a policy label. They are
+    # flagged in every output instead.
+    prescription = {agent_id for agent_id, agent in agents.items() if agent.call.startswith("7 ")}
+    usable = search.usable_agents(include_prescription=True)
+    live = [agent_id for agent_id in usable if abs(scorer.expected_net((agent_id,))) > 1e-6]
     inert = [agent_id for agent_id in usable if agent_id not in set(live)]
+    # An entry can score zero for two different reasons, and only one of them is a claim
+    # about the agent: it was never annotated, or it was annotated onto nodes that have no
+    # path to any outcome node.
+    unannotated = [agent_id for agent_id in inert if not agents[agent_id].annotated]
+    no_path = [agent_id for agent_id in inert if agents[agent_id].annotated]
 
-    regimens = search.search(max_size=arguments.max_size, pool=tuple(live))
+    # The beam search costs one network simulation per candidate, so it runs on the agents
+    # that could plausibly make a short regimen rather than on all of them: the strongest
+    # single-agent expected net scores, plus the baseline. Agents outside this pool are
+    # still scored one at a time in the marginal table below, which is where an owner
+    # deciding on one more bottle reads the answer anyway.
+    ranked = sorted(live, key=lambda agent_id: scorer.expected_net((agent_id,)), reverse=True)
+    pool = tuple(dict.fromkeys([*ranked[: arguments.pool_size], *BASELINE]))
+    pool = tuple(agent_id for agent_id in pool if agent_id in set(live))
+    over_the_counter = tuple(agent_id for agent_id in pool if agent_id not in prescription)
+    regimens = search.search(max_size=arguments.max_size, pool=pool)
+    otc_regimens = search.search(max_size=arguments.max_size, pool=over_the_counter)
     with (arguments.out / "stack_predictions.csv").open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=FIELDS)
         writer.writeheader()
         for prediction in regimens:
-            writer.writerow(_row(prediction))
+            writer.writerow(_row(prediction, prescription))
 
     # What each supplement adds to a dog that is already lean and adequately fed, which is
     # the only comparison that tells an owner whether to buy it.
@@ -125,8 +151,10 @@ def main() -> None:
                 "name": agents[agent_id].name,
                 "grade": agents[agent_id].grade,
                 "call": agents[agent_id].call,
+                "prescription": agent_id in prescription,
+                "marginal_mean": float(np.mean(delta)),
                 "marginal_median": float(np.median(delta)),
-                "benefit_marginal": float(np.median(benefit_delta)),
+                "benefit_marginal": float(np.mean(benefit_delta)),
                 "harm": agent_harm,
                 "harm_channels": " | ".join(
                     f"{channel}:{value:.3f}"
@@ -137,16 +165,17 @@ def main() -> None:
                 "marginal_low": float(np.quantile(delta, 0.1)),
                 "marginal_high": float(np.quantile(delta, 0.9)),
                 "probability_positive": float((delta > 0).mean()),
-                "benefit_alone": float(np.median(scorer.benefit((agent_id,)))),
+                "benefit_alone": float(np.mean(scorer.benefit((agent_id,)))),
             }
         )
-    marginals.sort(key=lambda row: row["marginal_median"], reverse=True)
+    marginals.sort(key=lambda row: row["marginal_mean"], reverse=True)
     with (arguments.out / "stack_marginals.csv").open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(marginals[0]))
         writer.writeheader()
         writer.writerows(marginals)
 
-    deepest = max(regimens, key=lambda prediction: prediction.net_median)
+    deepest = max(regimens, key=lambda prediction: prediction.net_mean)
+    best_otc = max(otc_regimens, key=lambda prediction: prediction.net_mean)
     report = {
         "calibrated_gain": CALIBRATED_GAIN,
         "harm_weight": harm_weight,
@@ -154,19 +183,35 @@ def main() -> None:
             {"agent_id": agent_id, "name": agents[agent_id].name, "grade": agents[agent_id].grade}
             for agent_id in collateral
         ],
+        "condemned_entries_the_harm_layer_cannot_reach": [
+            {"agent_id": agent_id, "name": agents[agent_id].name}
+            for agent_id in out_of_reach
+            if agent_id in agents
+        ],
         "entries_with_a_hazard_profile": sum(1 for profile in risk.values() if profile.channels),
         "draws": arguments.draws,
         "agents_usable": len(usable),
         "agents_with_predicted_effect": len(live),
-        "agents_inert": inert,
-        "baseline_benefit": float(np.median(base)),
+        "search_pool": list(pool),
+        "agents_never_annotated": unannotated,
+        "agents_annotated_without_a_path_to_an_outcome": no_path,
+        "prescription_agents_scored": sorted(prescription & set(live)),
+        "baseline_benefit": float(np.mean(base)),
         "best_regimen": {
             "agent_ids": list(deepest.agent_ids),
             "names": list(deepest.names),
-            "benefit_median": deepest.benefit_median,
+            "benefit_mean": deepest.benefit_mean,
             "harm": deepest.harm,
-            "net_median": deepest.net_median,
+            "net_mean": deepest.net_mean,
+            "probability_positive": deepest.probability_positive,
             "departure_median": deepest.departure_median,
+            "prescription": sorted(set(deepest.agent_ids) & prescription),
+        },
+        "best_over_the_counter_regimen": {
+            "agent_ids": list(best_otc.agent_ids),
+            "names": list(best_otc.names),
+            "net_mean": best_otc.net_mean,
+            "harm": best_otc.harm,
         },
         "leave_one_out": [
             {"agent_id": agent_id, "name": agents[agent_id].name, "contribution": value}

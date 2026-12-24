@@ -467,24 +467,44 @@ def calibrate_harm_weight(
     condemned: set[str],
     upper: float = 4.0,
     steps: int = 400,
-) -> tuple[float, list[str]]:
-    """Smallest harm weight at which every condemned entry scores non-positive.
+    coverage: float = 0.9,
+) -> tuple[float, list[str], list[str]]:
+    """Smallest harm weight at which most condemned entries score non-positive.
 
     ``condemned`` is the set of entries the catalog grades N or calls avoid: the only
-    harm labels available, and not ones this layer was built from. The returned weight is
-    the smallest on a grid that drives all of them to zero or below, together with the
-    entries outside that set which the same weight also condemns. Those are the layer's
-    false positives and are reported, because a weight that condemns everything would
-    satisfy the criterion perfectly.
+    harm labels available, and not ones this layer was built from.
+
+    Two kinds of condemned entry cannot be reached by any weight, and are returned as the
+    third value instead of being allowed to drive the first: one whose safety text yields
+    no hazard at all, and one whose hazard is so slight next to its predicted benefit that
+    only an absurd weight would cover it. Insisting on every one of them drove the weight to
+    the top of the grid, which condemns the whole catalog and is not a calibration. The
+    weight returned is the smallest that covers ``coverage`` of the condemned entries that
+    do carry hazard text, together with the entries outside that set it also condemns.
+    Those are the layer's false positives and are reported, because a weight that condemns
+    everything would satisfy the criterion perfectly.
     """
     harms = {agent_id: profile.harm for agent_id, profile in profiles.items()}
+    labelled = sorted(agent_id for agent_id in condemned if harms.get(agent_id, 0.0) > 0.0)
+    silent = sorted(agent_id for agent_id in condemned if harms.get(agent_id, 0.0) <= 0.0)
+    if not labelled:
+        return 0.0, [], silent
+    needed = {
+        agent_id: benefit_of.get(agent_id, 0.0) / harms[agent_id]
+        for agent_id in labelled
+        if benefit_of.get(agent_id, 0.0) > 0.0
+    }
+    out_of_reach = silent + sorted(agent_id for agent_id, value in needed.items() if value > upper)
+    reachable = sorted(set(labelled) - set(out_of_reach))
+    target = max(1, round(coverage * len(reachable)))
     for step in range(1, steps + 1):
         weight = upper * step / steps
-        if all(
-            benefit_of.get(agent_id, 0.0) - weight * harms.get(agent_id, 0.0) <= 0.0
-            for agent_id in condemned
-            if agent_id in harms
-        ):
+        covered = sum(
+            1
+            for agent_id in reachable
+            if benefit_of.get(agent_id, 0.0) - weight * harms[agent_id] <= 0.0
+        )
+        if covered >= target:
             collateral = [
                 agent_id
                 for agent_id in sorted(harms)
@@ -492,5 +512,5 @@ def calibrate_harm_weight(
                 and benefit_of.get(agent_id, 0.0) - weight * harms[agent_id] <= 0.0
                 and benefit_of.get(agent_id, 0.0) > 0.0
             ]
-            return weight, collateral
-    return upper, sorted(set(harms) - condemned)
+            return weight, collateral, out_of_reach
+    return upper, sorted(set(harms) - condemned), out_of_reach

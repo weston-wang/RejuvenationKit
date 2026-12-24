@@ -15,7 +15,13 @@ GRADE_WEIGHT: dict[str, float] = {"A": 1.0, "B": 0.75, "C": 0.55, "D": 0.35, "E"
 EXCLUDED_CALLS = {"8 Avoid"}
 EXCLUDED_CATEGORIES = {"Toxic to dogs"}
 
-__all__ = ["GRADE_WEIGHT", "AgentRecord", "TargetLink", "load_agents"]
+__all__ = [
+    "GRADE_WEIGHT",
+    "AgentRecord",
+    "TargetLink",
+    "load_agents",
+    "load_researched_targets",
+]
 
 
 @dataclass(frozen=True)
@@ -76,10 +82,46 @@ def _resolve_pk(spec: object, pk_classes: dict[str, dict[str, Any]]) -> tuple[st
     return class_name, merged
 
 
+def load_researched_targets(path: Path | None = None) -> dict[str, list[dict[str, Any]]]:
+    """Read the per-agent literature pass that adds mechanism targets with provenance."""
+    source = path or KNOWLEDGE_DIR / "annotation_evidence.json"
+    if not source.exists():
+        return {}
+    payload = json.loads(source.read_text(encoding="utf-8"))
+    return {
+        str(agent_id): list(block.get("targets") or ())
+        for agent_id, block in payload.get("agents", {}).items()
+    }
+
+
+def _merge_targets(
+    base: tuple[TargetLink, ...], extra: list[dict[str, Any]]
+) -> tuple[tuple[TargetLink, ...], list[str]]:
+    """Add researched targets to curated ones, keeping the better-supported link per node."""
+    merged: dict[str, TargetLink] = {link.node: link for link in base}
+    notes: list[str] = []
+    for link in extra:
+        node = str(link["node"])
+        candidate = TargetLink(node, int(link["sign"]), float(link["confidence"]), True)
+        held = merged.get(node)
+        if held is None:
+            merged[node] = candidate
+            continue
+        if held.sign != candidate.sign:
+            notes.append(
+                f"curated and researched annotations disagree on the sign at {node}; "
+                "kept the one with the higher confidence"
+            )
+        if candidate.confidence > held.confidence:
+            merged[node] = candidate
+    return tuple(merged.values()), notes
+
+
 def load_agents(
     entries_path: Path,
     evidence_dir: Path | None = None,
     annotations_path: Path | None = None,
+    researched_path: Path | None = None,
 ) -> dict[str, AgentRecord]:
     """Build agent records from the catalog entries plus curated annotations.
 
@@ -91,6 +133,7 @@ def load_agents(
     annotations = json.loads(
         (annotations_path or KNOWLEDGE_DIR / "agent_annotations.json").read_text(encoding="utf-8")
     )
+    researched = load_researched_targets(researched_path)
     pk_classes = annotations["pk_classes"]
     lexicon = annotations["lexicon"]
     curated = annotations["agents"]
@@ -148,6 +191,15 @@ def load_agents(
             microbial = None
             annotated = False
             notes.append("targets inferred from mechanism text by keyword, not curated")
+
+        found_targets = researched.get(agent_id)
+        if found_targets:
+            targets, sign_notes = _merge_targets(targets, found_targets)
+            notes.extend(sign_notes)
+            if not annotated:
+                notes = [note for note in notes if "keyword" not in note]
+                notes.append("targets researched from the literature, not keyword-inferred")
+                annotated = True
 
         excluded: str | None = None
         if category in EXCLUDED_CATEGORIES:

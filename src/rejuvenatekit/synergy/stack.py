@@ -12,6 +12,14 @@ over predicted benefit, not over evidence grade, so it will propose combinations
 tested; that is the point of it, and
 :meth:`StackSearch.evidence_floor` is there for when it is not.
 
+Scores are summarised by their expected value over the structural draws, not by their
+median. With each edge kept at its own confidence, a mechanism that runs through a chain of
+uncertain edges is intact in fewer than half the draws whenever the product of those
+confidences is below 0.5, so its median is exactly zero and the agent reads as inert when
+what the model actually says is "probably works through a path we are not sure of". The
+mean is linear over draws and keeps that information; ``probability_positive`` is carried
+beside it so an expected value built out of a few good draws cannot pass for a sure thing.
+
 Nothing here is fitted to measured stack outcomes, because none exist. A predicted stack is
 a hypothesis about mechanism, and the credible interval it carries is over the structure of
 the graph rather than over any clinical effect.
@@ -39,6 +47,7 @@ class StackPrediction:
 
     agent_ids: tuple[str, ...]
     names: tuple[str, ...]
+    benefit_mean: float
     benefit_median: float
     benefit_low: float
     benefit_high: float
@@ -57,7 +66,9 @@ class StackPrediction:
     marginal_of_last: float = 0.0
     harm: float = 0.0
     harm_channels: tuple[tuple[str, float], ...] = ()
+    net_mean: float = 0.0
     net_median: float = 0.0
+    probability_positive: float = 0.0
     rationale: str = ""
 
     @property
@@ -68,7 +79,7 @@ class StackPrediction:
     @property
     def efficiency(self) -> float:
         """Predicted benefit per agent, which is what a stack has to justify."""
-        return self.benefit_median / max(self.size, 1)
+        return self.benefit_mean / max(self.size, 1)
 
 
 class StackScorer:
@@ -200,6 +211,10 @@ class StackScorer:
         harm, _ = self.harm_of(agent_ids)
         return self.benefit(agent_ids) - harm
 
+    def expected_net(self, agent_ids: tuple[str, ...]) -> float:
+        """Report the expected net score over the draws, which is what the search ranks on."""
+        return float(np.mean(self.net(agent_ids)))
+
     def predict(self, agent_ids: tuple[str, ...]) -> StackPrediction:
         """Predict benefit, departure from additivity and attribution for one stack."""
         key = tuple(sorted(set(agent_ids)))
@@ -207,7 +222,7 @@ class StackScorer:
         singles = {agent_id: self.model.benefit_of(agent_id) for agent_id in key}
         additive = np.sum(np.stack([singles[agent_id] for agent_id in key]), axis=0)
         departure = together - additive
-        best_single_id = max(key, key=lambda agent_id: float(np.median(singles[agent_id])))
+        best_single_id = max(key, key=lambda agent_id: float(np.mean(singles[agent_id])))
         best_single = singles[best_single_id]
         _, gated = self._gate_strength(key)
         node_counts: dict[str, int] = {}
@@ -227,10 +242,11 @@ class StackScorer:
         if len(key) > 1 and len(agent_ids) == len(key):
             last = agent_ids[-1]
             rest = tuple(a for a in agent_ids if a != last)
-            marginal = float(np.median(together - self.benefit(rest)))
+            marginal = float(np.mean(together - self.benefit(rest)))
         return StackPrediction(
             agent_ids=key,
             names=tuple(self.model.agents[agent_id].name for agent_id in key),
+            benefit_mean=float(np.mean(together)),
             benefit_median=float(np.median(together)),
             benefit_low=float(np.quantile(together, 0.1)),
             benefit_high=float(np.quantile(together, 0.9)),
@@ -241,7 +257,7 @@ class StackScorer:
             probability_beats_additive=float((departure > 0).mean()),
             probability_beats_best_single=float((together > best_single).mean()),
             best_single_id=best_single_id,
-            best_single_benefit=float(np.median(best_single)),
+            best_single_benefit=float(np.mean(best_single)),
             gated_nodes=gated,
             saturated_nodes=saturated,
             hallmarks_covered=len(hallmarks),
@@ -251,8 +267,10 @@ class StackScorer:
             harm_channels=tuple(
                 sorted(harm_channels.items(), key=lambda item: item[1], reverse=True)
             ),
+            net_mean=float(np.mean(together)) - harm,
             net_median=float(np.median(together)) - harm,
-            rationale=_stack_rationale(gated, saturated, float(np.median(departure))),
+            probability_positive=float((together - harm > 0).mean()),
+            rationale=_stack_rationale(gated, saturated, float(np.mean(departure))),
         )
 
 
@@ -271,7 +289,7 @@ def _stack_rationale(gated: tuple[str, ...], saturated: tuple[str, ...], departu
 
 @dataclass
 class StackSearch:
-    """Beam search over stacks, scored by predicted benefit rather than by evidence."""
+    """Beam search over stacks, scored by expected net benefit rather than by evidence."""
 
     scorer: StackScorer
     beam_width: int = 24
@@ -322,7 +340,7 @@ class StackSearch:
         """
         pool = pool or self.candidates or self.usable_agents()
         beam: list[tuple[str, ...]] = [(agent_id,) for agent_id in pool]
-        scored = {stack: float(np.median(self.scorer.net(stack))) for stack in beam}
+        scored = {stack: self.scorer.expected_net(stack) for stack in beam}
         beam.sort(key=lambda stack: scored[stack], reverse=True)
         beam = beam[: self.beam_width]
         best_by_size: list[StackPrediction] = [self.scorer.predict(beam[0])]
@@ -336,10 +354,10 @@ class StackSearch:
                     candidate = tuple(sorted((*stack, agent_id)))
                     if candidate in grown:
                         continue
-                    gain = float(np.median(self.scorer.net(candidate) - base))
+                    gain = float(np.mean(self.scorer.net(candidate) - base))
                     if gain <= min_marginal:
                         continue
-                    grown[candidate] = float(np.median(self.scorer.net(candidate)))
+                    grown[candidate] = self.scorer.expected_net(candidate)
             if not grown:
                 break
             beam = sorted(grown, key=lambda stack: grown[stack], reverse=True)[: self.beam_width]
@@ -352,11 +370,11 @@ class StackSearch:
         Leave-one-out, which is the question worth asking of a regimen somebody is already
         paying for: drop each agent in turn and see what the prediction loses.
         """
-        full = float(np.median(self.scorer.net(stack)))
+        full = self.scorer.expected_net(stack)
         rows: list[tuple[str, float]] = []
         for agent_id in stack:
             rest = tuple(other for other in stack if other != agent_id)
-            without = float(np.median(self.scorer.net(rest))) if rest else 0.0
+            without = self.scorer.expected_net(rest) if rest else 0.0
             rows.append((agent_id, full - without))
         rows.sort(key=lambda row: row[1], reverse=True)
         return rows
