@@ -179,9 +179,7 @@ def main() -> None:
             for item in results
             if float(item["departure"]) > 0
             and float(item["together"]) > 0
-            and all(
-                single_mean[member] >= 0 and member not in avoid for member in item["ids"]
-            )
+            and all(single_mean[member] >= 0 and member not in avoid for member in item["ids"])
         ]
         stack_report[f"{size}_useful"] = useful_all[:10]
         # Grow the next size from regimens that are worth growing. Seeding from the raw
