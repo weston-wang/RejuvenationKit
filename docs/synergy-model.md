@@ -393,3 +393,67 @@ is above every over-the-counter supplement in the catalog, at probability 0.82 o
 positive. The scan now scores prescription agents in the pool, flags them in every output,
 and reports the best over-the-counter regimen separately so that both questions are answered
 instead of one of them being assumed away.
+
+## Harm, rebuilt as a margin of exposure
+
+The hazard layer described above reads each entry's safety prose, counts hazard phrases
+into channels and multiplies the total by a weight fitted to the catalog's own avoid
+verdicts. It ranks agents by how long and how carefully their safety section was written.
+The mushroom blend made that undeniable: 63% of its hazard came from one sentence, *"reishi
+powder has rare human liver failure reports"* — human, rare, powder rather than the
+hot-water extract the product sells, and no dose attached — and its verdict flipped sign
+when the fitted weight moved inside the range its own calibration leaves open.
+
+`rejuvenatekit.synergy.toxicity` replaces it with the quantity toxicology uses. For each
+agent and organ with a measured threshold,
+
+    MOE = (threshold / uncertainty factor) / dose actually given
+
+both in mg per kg of body weight per day, and the probability of harm at that organ is a
+logistic function of log MOE, one half at a margin of ten. The uncertainty factors are
+conventional and unfitted: 3× for rodent data, 2× for human, 10× for in vitro, and 3× for
+reading a threshold off a dose that already produced an effect. The fitted harm weight is
+gone, because a margin of exposure is already dimensionless.
+
+Four consequences, all of them corrections:
+
+- **Silence is reportable.** An agent with no measured threshold scores nothing, not zero.
+  99 of 133 scored entries are in that state.
+- **A lethal dose is not a chronic threshold.** LD50 figures are kept and never turned into
+  a probability. SAMe, whose only datum is a rat LD50 of 4,650 mg/kg, had come out at a 96%
+  chance of harm under a naive extrapolation.
+- **A threshold for another preparation is not a threshold.** Fish oil's figure is for DHA
+  ethyl ester, the mushroom blend's for reishi powder and cordyceps mycelium, lion's mane's
+  for a different extract. Those entries are marked `preparation_mismatch` and not scored.
+- **Organs have one reserve.** Across a regimen, risk at an organ is the complement of every
+  agent sparing it, `1 - prod(1 - h)`, rather than a hand-set rule about whether harm adds.
+
+What it finds: CBD carries a 0.96 chance of harm at a margin of **0.7**, because the dog
+LOAEL is 4 mg/kg/day and the label dose is 2–10; rapamycin 0.52 at a margin of 9.3, which
+is why its dosing is weekly; nicotinamide riboside 0.13 at a margin of 50, having been the
+second most hazardous entry in the catalog under the text layer.
+
+## Lifespan in percent
+
+`rejuvenatekit.synergy.lifespan` ties the LIFESPAN node's arbitrary unit to the only
+randomised lifespan result in dogs, the Purina lifelong Labrador restriction study: median
+13.0 years against 11.2, a gain of 16.1%. One scalar, one anchor.
+
+Percent is the unit because breeds are: a gain in years is a statement about a breed as
+much as about an intervention, and a proportional gain multiplied by a breed's own median
+gives the years back. The scale is linear while the network saturates, so an agent scoring
+far above the anchor is flagged as an extrapolation, and the ordering between agents is far
+better determined than the absolute percentages.
+
+Computed on the catalog: keeping the dog lean +16.1% (P 0.99), avoiding overweight +13.9%,
+limiting phosphorus in kidney disease +10.1%, rapamycin +9.4% (10th–90th percentile 0 to
++20.3, P 0.88), spermidine +5.0%, metformin +4.8%, and nothing else above +2.6%. Fish oil
+scores +0.01% and green-lipped mussel +0.01%, which is the right answer rather than a
+disappointing one: those agents act on joint pain, which is a different outcome node.
+
+Stacking, computed on the same scale: lean plus rapamycin is 16.1 and 10.2 apart but 22.9
+together, a loss of 3.4 points with a 0.04 chance of beating additive; rapamycin plus
+spermidine loses 1.2, both acting through autophagy. The one external comparison is the ITP
+rapamycin-plus-metformin result, −12 days on a 99.5-day gain, about −12%, against the
+model's −7.5%; that pair is also what the saturation gain is fitted to, so it is a
+consistency check and not a validation.

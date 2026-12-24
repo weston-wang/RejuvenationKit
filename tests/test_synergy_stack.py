@@ -229,3 +229,84 @@ def test_a_hazard_with_no_dose_anywhere_is_flagged_as_unscaled() -> None:
     # The flagged entry is the one counted in full, which is the asymmetry worth reporting.
     assert unmeasured.margin_factor == 1.0
     assert measured.margin_factor < 1.0
+
+
+def test_a_lethal_dose_cannot_score_chronic_risk() -> None:
+    """An LD50 is a single-dose statistic and must not become a daily-dosing probability."""
+    from rejuvenatekit.synergy.toxicity import ToxEndpoint
+
+    lethal = ToxEndpoint(
+        "GENERAL_TOXICITY", "dose_threshold_mg_per_kg_day", 4650, "rat", "LD50", 0.3, ""
+    )
+    noael = ToxEndpoint(
+        "GENERAL_TOXICITY", "dose_threshold_mg_per_kg_day", 300, "rat", "NOAEL", 0.5, ""
+    )
+    assert not lethal.scores_risk
+    assert lethal.margin_of_exposure(20.0) is None
+    assert noael.margin_of_exposure(20.0) == pytest.approx(300 / 3 / 20)
+
+
+def test_the_margin_of_exposure_curve_turns_at_the_conventional_allowance() -> None:
+    """Harm is one half at a tenfold margin, small above it and near certain below one."""
+    from rejuvenatekit.synergy.toxicity import hazard_from_moe
+
+    assert hazard_from_moe(10.0) == pytest.approx(0.5)
+    assert hazard_from_moe(100.0) < 0.1
+    assert hazard_from_moe(0.5) > 0.9
+    assert hazard_from_moe(0.0) == 1.0
+
+
+def test_a_threshold_for_another_preparation_is_not_a_threshold() -> None:
+    """Dividing a reishi-powder figure by a turkey-tail dose is arithmetic, not evidence."""
+    from rejuvenatekit.synergy.toxicity import AgentToxicity, ToxEndpoint
+
+    endpoint = ToxEndpoint(
+        "GENERAL_TOXICITY", "dose_threshold_mg_per_kg_day", 15, "dog", "NOAEL", 0.4, ""
+    )
+    mismatched = AgentToxicity("a", 5.0, 100.0, "", (endpoint,), preparation_mismatch=True)
+    matched = AgentToxicity("b", 5.0, 100.0, "", (endpoint,))
+    assert not mismatched.measurable
+    assert mismatched.organ_risks() == {}
+    assert matched.measurable
+
+
+def test_two_agents_on_one_organ_share_its_reserve() -> None:
+    """One liver meets both agents, so the risks combine as the chance neither spares it."""
+    from rejuvenatekit.synergy.toxicity import AgentToxicity, ToxEndpoint, regimen_risk
+
+    def agent(agent_id: str, threshold: float) -> AgentToxicity:
+        return AgentToxicity(
+            agent_id,
+            1.0,
+            1.0,
+            "",
+            (
+                ToxEndpoint(
+                    "HEPATOCYTE_INJURY",
+                    "dose_threshold_mg_per_kg_day",
+                    threshold,
+                    "dog",
+                    "NOAEL",
+                    1.0,
+                    "",
+                ),
+            ),
+        )
+
+    toxicity = {"a": agent("a", 40.0), "b": agent("b", 40.0)}
+    alone = toxicity["a"].organ_risks()["HEPATOCYTE_INJURY"].probability
+    together = regimen_risk(("a", "b"), toxicity).probabilities["HEPATOCYTE_INJURY"]
+    assert alone < together < min(2 * alone, 1.0)
+    assert together == pytest.approx(1 - (1 - alone) ** 2)
+
+
+def test_the_lifespan_scale_reproduces_its_anchor(scorer: StackScorer) -> None:
+    """Calibration is one scalar, so the anchor must come back at the measured gain."""
+    from rejuvenatekit.synergy.lifespan import ANCHOR_PERCENT, LifespanScale, lifespan_scores
+
+    anchor_id = max(
+        scorer.model.agents,
+        key=lambda agent_id: float(np.mean(lifespan_scores(scorer.model, (agent_id,)))),
+    )
+    scale = LifespanScale.calibrate(scorer.model, anchor_id)
+    assert scale.estimate((anchor_id,)).percent_mean == pytest.approx(ANCHOR_PERCENT, rel=1e-6)

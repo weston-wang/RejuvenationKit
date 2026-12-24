@@ -166,15 +166,14 @@ class StackScorer:
         return gate_strength, tuple(engaged)
 
     # ----- benefit of a set ------------------------------------------------------------
-    def benefit(self, agent_ids: tuple[str, ...]) -> npt.NDArray[np.float64]:
-        """Per-draw benefit of giving every agent in ``agent_ids`` together.
+    def states(self, agent_ids: tuple[str, ...]) -> npt.NDArray[np.float64]:
+        """Per-draw steady state of every node when the whole set is given at once.
 
-        A regimen is a set, so a repeated agent is collapsed: one agent listed twice is
-        one agent, not a double dose.
+        Scoring a particular node, rather than the weighted basket of outcomes, is what
+        putting one outcome on its own scale needs; see
+        :mod:`rejuvenatekit.synergy.lifespan`.
         """
         key = tuple(sorted(set(agent_ids)))
-        if key in self._cache:
-            return self._cache[key]
         multipliers = self._exposure_multipliers(key)
         drive: npt.NDArray[np.float64] = np.zeros((self.model.draws, self.model.network.size))
         for agent_id in key:
@@ -186,7 +185,24 @@ class StackScorer:
             polarity=self.model.sampled.polarity,
             node_ids=self.model.sampled.node_ids,
         )
-        state = self.model.network.simulate(network, drive, gain=self.model.gain)
+        return self.model.network.simulate(network, drive, gain=self.model.gain)
+
+    def benefit(self, agent_ids: tuple[str, ...]) -> npt.NDArray[np.float64]:
+        """Per-draw benefit of giving every agent in ``agent_ids`` together.
+
+        A regimen is a set, so a repeated agent is collapsed: one agent listed twice is
+        one agent, not a double dose.
+        """
+        key = tuple(sorted(set(agent_ids)))
+        if key in self._cache:
+            return self._cache[key]
+        state = self.states(key)
+        network = SampledNetwork(
+            weights=self.model.sampled.weights,
+            gate_strength=self.model.sampled.gate_strength,
+            polarity=self.model.sampled.polarity,
+            node_ids=self.model.sampled.node_ids,
+        )
         scored = self.model.network.benefit(network, state)
         self._cache[key] = scored
         return scored

@@ -1,0 +1,350 @@
+"""Harm as a margin of exposure, not as a count of worrying sentences.
+
+The first harm layer read each entry's safety prose, scored hazard phrases into channels
+and multiplied the result by a weight fitted to the catalog's own avoid verdicts. It
+ranked agents by how long and how cautiously their safety section was written. The
+mushroom blend was the case that made that undeniable: 63% of its hazard came from one
+sentence, "reishi powder has rare human liver failure reports", with no dose attached, and
+its score fell by a factor of three when that sentence was weighted differently.
+
+This module replaces it with the quantity toxicology actually uses. For each agent and each
+organ for which somebody measured a threshold, the margin of exposure is
+
+    MOE = (measured threshold / uncertainty factor) / dose actually given
+
+both in mg per kg of body weight per day, and the probability of harm at that organ is a
+logistic function of log MOE. Nothing is read from prose, no parameter is fitted to the
+catalog's verdicts, and the free weight that Wes kept flipping disappears, because a margin
+of exposure is already dimensionless.
+
+Three things follow from that, and all three are improvements:
+
+- An agent with no measured threshold scores ``None``, not zero. Silence was previously
+  indistinguishable from safety; now it is reportable as what it is.
+- An agent whose threshold was measured in dogs is treated as better known than one
+  measured in rats, through the uncertainty factor, rather than worse known because the
+  measurement gave its safety section more to say.
+- Harm across a regimen combines at the organ, as the complement of every agent sparing it:
+  ``1 - prod(1 - h)``. An organ has one reserve and two insults to it are not two separate
+  budgets, which is the asymmetry the old layer asserted by hand.
+
+The uncertainty factors are the conventional ones: a tenfold interspecies allowance split
+between rodents and dogs, a factor for reading a threshold off a dose that already produced
+an effect, and a large factor for inferring chronic tolerance from a single lethal dose.
+They are not fitted, and the sensitivity of a verdict to them should be reported with it.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+KNOWLEDGE_DIR = Path(__file__).parent / "knowledge"
+
+__all__ = [
+    "ENDPOINT_FACTORS",
+    "MOE_REFERENCE",
+    "ORGAN_SEVERITY",
+    "SPECIES_FACTORS",
+    "AgentToxicity",
+    "OrganRisk",
+    "ToxEndpoint",
+    "hazard_from_moe",
+    "load_toxicity",
+    "regimen_risk",
+]
+
+# Interspecies allowance. A dog threshold needs none; rodent data carries the conventional
+# factor; an in-vitro concentration is the weakest bridge to a swallowed dose.
+SPECIES_FACTORS: dict[str, float] = {
+    "dog": 1.0,
+    "human": 2.0,
+    "rat": 3.0,
+    "mouse": 3.0,
+    "in_vitro": 10.0,
+}
+
+# What kind of number the threshold is. A NOAEL is already a no-effect dose; a dose that
+# produced a lesion is not, and a single lethal dose says little about daily dosing.
+ENDPOINT_FACTORS: dict[str, float] = {
+    "NOAEL": 1.0,
+    "clinical_threshold": 1.0,
+    "LOAEL": 3.0,
+    "lesion_dose": 3.0,
+    "MTD": 10.0,
+    "LD50": 100.0,
+    "IC50": 1.0,
+    "Ki": 1.0,
+    "EC50": 1.0,
+}
+
+# How much an injury at each organ matters, used only to add organs into one number. The
+# per-organ probabilities are the primary output and do not depend on these.
+ORGAN_SEVERITY: dict[str, float] = {
+    "GENERAL_TOXICITY": 0.5,
+    "HEPATOCYTE_INJURY": 0.7,
+    "CHOLESTASIS": 0.5,
+    "RENAL_TUBULAR_INJURY": 0.8,
+    "PLATELET_INHIBITION": 0.4,
+    "HEMOSTASIS_FAILURE": 0.8,
+    "MARROW_SUPPRESSION": 0.9,
+    "CNS_DEPRESSION": 0.3,
+    "SEIZURE_RISK": 0.7,
+    "GI_MUCOSAL_INJURY": 0.3,
+    "PANCREATIC_INJURY": 0.7,
+    "CARDIAC_REPOLARIZATION": 0.9,
+    "HYPOGLYCEMIA": 0.6,
+    "IMMUNOSUPPRESSION": 0.6,
+    "THYROID_DISRUPTION": 0.4,
+    "OXIDATIVE_HEMOLYSIS": 0.7,
+    "HYPERCALCEMIA": 0.7,
+    "LACTIC_ACIDOSIS": 0.8,
+}
+
+# A margin of ten between the adjusted threshold and the dose given is the usual
+# intraspecies allowance, and is where this curve puts the probability of harm at one half.
+MOE_REFERENCE = 10.0
+MOE_SLOPE = 1.2
+
+
+def hazard_from_moe(
+    moe: float, reference: float = MOE_REFERENCE, slope: float = MOE_SLOPE
+) -> float:
+    """Probability of harm at an organ, as a logistic function of log margin of exposure.
+
+    At the reference margin the probability is one half. It falls towards zero as the
+    margin widens and towards one as the dose approaches the adjusted threshold. A margin
+    at or below one means the dog is being given a dose at which the effect was measured.
+    """
+    if moe <= 0:
+        return 1.0
+    return float(1.0 / (1.0 + (moe / reference) ** slope))
+
+
+@dataclass(frozen=True)
+class ToxEndpoint:
+    """One measured toxicity threshold for one agent at one organ."""
+
+    node: str
+    kind: str
+    value: float
+    species: str
+    endpoint: str
+    confidence: float
+    basis: str
+    pmids: tuple[str, ...] = ()
+
+    @property
+    def uncertainty_factor(self) -> float:
+        """Combined interspecies and endpoint-type allowance applied to the threshold."""
+        return SPECIES_FACTORS.get(self.species, 3.0) * ENDPOINT_FACTORS.get(self.endpoint, 3.0)
+
+    @property
+    def scores_risk(self) -> bool:
+        """Whether this endpoint can carry a probability of harm at a daily dose.
+
+        A median lethal dose cannot. It is a single-dose lethality statistic, and dividing
+        it by a large factor to pretend it is a chronic no-effect dose produced the model's
+        worst reading: SAMe, whose only datum is a rat LD50 of 4,650 mg/kg, came out at a
+        96% chance of harm. LD50 figures are kept and reported, and they do not generate
+        probabilities.
+        """
+        return self.kind == "dose_threshold_mg_per_kg_day" and self.endpoint != "LD50"
+
+    def margin_of_exposure(self, dose_mg_per_kg_day: float) -> float | None:
+        """Divide the adjusted threshold by the dose given, or return nothing if it cannot form."""
+        if not self.scores_risk or dose_mg_per_kg_day <= 0:
+            return None
+        return (self.value / self.uncertainty_factor) / dose_mg_per_kg_day
+
+
+@dataclass(frozen=True)
+class OrganRisk:
+    """Probability of harm at one organ, and the study that drives it."""
+
+    node: str
+    probability: float
+    margin_of_exposure: float
+    limiting: ToxEndpoint
+
+
+@dataclass(frozen=True)
+class AgentToxicity:
+    """Everything the harm model knows about one agent, which may be nothing."""
+
+    agent_id: str
+    dose_low: float | None
+    dose_high: float | None
+    dose_basis: str
+    endpoints: tuple[ToxEndpoint, ...] = ()
+    notes: tuple[str, ...] = ()
+    preparation_mismatch: bool = False
+
+    @property
+    def dose(self) -> float | None:
+        """The dose the model scores: the bottom of the recommended range.
+
+        The bottom, not the top, because the ranges in this catalog mix what is usually
+        given with the highest dose anybody has studied, and scoring the top charges an
+        agent for a dose its label does not ask for. The risk at the top of the range is
+        reported beside it by :meth:`risk_band`, which is the honest way to show a range.
+        """
+        return self.dose_low if self.dose_low is not None else self.dose_high
+
+    @property
+    def dose_ceiling(self) -> float | None:
+        """The top of the recommended range, for the upper end of the risk band."""
+        return self.dose_high if self.dose_high is not None else self.dose_low
+
+    @property
+    def measurable(self) -> bool:
+        """Whether a margin of exposure can be formed at all for this agent.
+
+        An entry whose threshold was measured on a different preparation from the one it
+        sells is not measurable, however many figures it carries: the mushroom blend's
+        thresholds are for reishi powder and cordyceps mycelium while its dose range is
+        turkey tail extract, and dividing one by the other is arithmetic, not evidence.
+        """
+        if self.preparation_mismatch or self.dose is None:
+            return False
+        return any(
+            endpoint.margin_of_exposure(self.dose) is not None for endpoint in self.endpoints
+        )
+
+    def risk_band(self) -> tuple[float, float] | None:
+        """Severity-weighted risk at the bottom and at the top of the dose range."""
+        if not self.measurable:
+            return None
+        out: list[float] = []
+        for dose in (self.dose, self.dose_ceiling):
+            if dose is None:
+                continue
+            total = 0.0
+            seen: dict[str, float] = {}
+            for endpoint in self.endpoints:
+                margin = endpoint.margin_of_exposure(dose)
+                if margin is None:
+                    continue
+                hazard = hazard_from_moe(margin)
+                seen[endpoint.node] = max(seen.get(endpoint.node, 0.0), hazard)
+            for node, hazard in seen.items():
+                total += ORGAN_SEVERITY.get(node, 0.5) * hazard
+            out.append(total)
+        return (min(out), max(out)) if out else None
+
+    def organ_risks(self, rng: np.random.Generator | None = None) -> dict[str, OrganRisk]:
+        """Probability of harm per organ, taking the limiting study at each.
+
+        With ``rng``, each endpoint is kept with probability equal to its confidence, which
+        is the same structural draw the benefit side takes over graph edges: an agent whose
+        only threshold is a doubtful one then carries harm in some draws and not others.
+        """
+        dose = self.dose
+        if dose is None or self.preparation_mismatch:
+            return {}
+        risks: dict[str, OrganRisk] = {}
+        for endpoint in self.endpoints:
+            margin = endpoint.margin_of_exposure(dose)
+            if margin is None:
+                continue
+            if rng is not None and rng.random() > endpoint.confidence:
+                continue
+            hazard = hazard_from_moe(margin)
+            held = risks.get(endpoint.node)
+            if held is None or hazard > held.probability:
+                risks[endpoint.node] = OrganRisk(endpoint.node, hazard, margin, endpoint)
+        return risks
+
+    @property
+    def worst(self) -> OrganRisk | None:
+        """The organ with the highest probability of harm at the dose given."""
+        risks = self.organ_risks()
+        if not risks:
+            return None
+        return max(risks.values(), key=lambda risk: risk.probability)
+
+
+def load_toxicity(path: Path | None = None) -> dict[str, AgentToxicity]:
+    """Read the measured toxicity thresholds collected for the catalog."""
+    source = path or KNOWLEDGE_DIR / "toxicity_endpoints.json"
+    if not source.exists():
+        return {}
+    payload: dict[str, Any] = json.loads(source.read_text(encoding="utf-8"))
+    out: dict[str, AgentToxicity] = {}
+    for agent_id, block in payload.get("agents", {}).items():
+        dose = block.get("dog_dose_mg_per_kg_day") or {}
+        out[str(agent_id)] = AgentToxicity(
+            agent_id=str(agent_id),
+            dose_low=dose.get("low"),
+            dose_high=dose.get("high"),
+            dose_basis=str(dose.get("basis") or ""),
+            endpoints=tuple(
+                ToxEndpoint(
+                    node=str(item["node"]),
+                    kind=str(item["kind"]),
+                    value=float(item["value"]),
+                    species=str(item["species"]),
+                    endpoint=str(item["endpoint"]),
+                    confidence=float(item["confidence"]),
+                    basis=str(item.get("basis") or ""),
+                    pmids=tuple(str(pmid) for pmid in item.get("pmids") or ()),
+                )
+                for item in block.get("endpoints") or ()
+            ),
+            notes=tuple(str(note) for note in block.get("notes") or ()),
+            preparation_mismatch=bool(block.get("preparation_mismatch", False)),
+        )
+    return out
+
+
+@dataclass
+class RegimenRisk:
+    """Organ-by-organ probability of harm for a whole regimen."""
+
+    probabilities: dict[str, float] = field(default_factory=dict)
+    unmeasured: tuple[str, ...] = ()
+
+    @property
+    def weighted(self) -> float:
+        """Severity-weighted sum over organs, for ordering regimens against each other."""
+        return sum(
+            ORGAN_SEVERITY.get(node, 0.5) * value for node, value in self.probabilities.items()
+        )
+
+    @property
+    def worst(self) -> tuple[str, float] | None:
+        """The organ most likely to be harmed, and that probability."""
+        if not self.probabilities:
+            return None
+        return max(self.probabilities.items(), key=lambda item: item[1])
+
+
+def regimen_risk(
+    agent_ids: tuple[str, ...],
+    toxicity: dict[str, AgentToxicity],
+    rng: np.random.Generator | None = None,
+) -> RegimenRisk:
+    """Combine agents' organ risks the way an organ experiences them.
+
+    One liver meets every agent in the regimen, so the probability it is harmed is the
+    complement of every agent sparing it. Two agents with a 30% chance each leave a 51%
+    chance, which is above either and below their sum: no saturation, no double counting,
+    and no hand-set rule about whether harm adds.
+    """
+    spared: dict[str, float] = {}
+    unmeasured: list[str] = []
+    for agent_id in sorted(set(agent_ids)):
+        found = toxicity.get(agent_id)
+        if found is None or not found.measurable:
+            unmeasured.append(agent_id)
+            continue
+        for node, risk in found.organ_risks(rng).items():
+            spared[node] = spared.get(node, 1.0) * (1.0 - risk.probability)
+    return RegimenRisk(
+        probabilities={node: 1.0 - value for node, value in spared.items()},
+        unmeasured=tuple(unmeasured),
+    )
