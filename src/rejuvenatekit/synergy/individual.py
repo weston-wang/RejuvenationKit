@@ -50,6 +50,7 @@ KNOWLEDGE_DIR = Path(__file__).parent / "knowledge"
 
 __all__ = [
     "GOMPERTZ_SHAPE",
+    "INTERMITTENT_SCHEDULES",
     "REFERENCE_START_FRACTION",
     "Dog",
     "Gompertz",
@@ -58,8 +59,19 @@ __all__ = [
     "cause_weight",
     "exposure_multiplier",
     "individual_risks",
+    "non_cancer_hazard",
     "start_age_band",
+    "time_above_threshold_margin",
 ]
+
+# Agents given on a schedule rather than every day, with the blood half-life that decides
+# how much of the interval is spent near the peak. Rapamycin's dog figure is a measured
+# terminal half-life of 38.7 hours after a single 0.1 mg/kg oral dose (PMID 26709938,
+# doi 10.2460/ajvr.77.1.65), which is why a weekly schedule is not simply a seventh of a
+# daily one.
+INTERMITTENT_SCHEDULES: dict[str, tuple[float, float]] = {
+    "142-rapamycin": (168.0, 38.7),
+}
 
 # Gompertz shape, as the product of the hazard's exponential rate and the median lifespan.
 # Fitted to the shape of a control survival curve, the ratio of the age at 90% mortality to
@@ -330,6 +342,51 @@ def exposure_multiplier(agent_id: str, dog: Dog, factors: IndividualFactors) -> 
     return multiplier
 
 
+def time_above_threshold_margin(
+    average_margin: float,
+    multiplier: float,
+    interval_hours: float,
+    half_life_hours: float,
+) -> float:
+    """Margin implied by how long an intermittent dose stays above the threshold.
+
+    Spreading a weekly dose evenly over seven days, which is what dividing it by seven
+    does, is right for a damage process that integrates exposure and wrong for one with a
+    threshold. For a threshold process what matters is the share of the interval spent
+    above it, and that share grows with the logarithm of the exposure multiplier until the
+    whole interval is above, after which the excess grows in proportion again. The margin
+    returned here is the reciprocal of that share: at a share of one in ten the organ is
+    over its threshold a tenth of the time, which is a margin of ten.
+
+    The caller takes whichever of this and the average-exposure margin is the stricter, so
+    the model can never be made safer by the choice of metric.
+    """
+    decay = float(np.log(2.0)) / half_life_hours
+    span = decay * interval_hours
+    # Peak over average for a one-compartment decay across the interval.
+    peak_over_average = span / (1.0 - float(np.exp(-span))) if span > 0 else 1.0
+    peak_over_threshold = multiplier * peak_over_average / average_margin
+    if peak_over_threshold <= 1.0:
+        return float("inf")
+    share = min(1.0, float(np.log(peak_over_threshold)) / float(span))
+    return float(1.0 / share)
+
+
+def non_cancer_hazard(age_years: float, adult_weight_kg: float) -> float:
+    """Hazard per dog-year from everything except cancer, at an age and an adult weight.
+
+    The Gompertz curve for the breed's median lifespan gives the whole hazard, and the
+    share of deaths that are not neoplastic at that body size takes the cancer part out.
+    Median lifespan follows the usual linear fall with adult weight.
+    """
+    median = max(6.0, 13.3 - 0.08 * adult_weight_kg)
+    curve = Gompertz(median)
+    whole = curve.level * float(np.exp(curve.rate * age_years))
+    factors = IndividualFactors.load()
+    shares = factors.cause_shares_by_size[factors.size_of(adult_weight_kg)]
+    return float(whole * (1.0 - shares.get("neoplasia", 0.0)))
+
+
 def individual_risks(
     toxicity: AgentToxicity,
     agent_id: str,
@@ -352,11 +409,21 @@ def individual_risks(
         for organ, factor in factors.condition_organ_reserve.get(condition, {}).items():
             spent[organ] = max(spent.get(organ, 1.0), factor)
     out: dict[str, OrganRisk] = {}
+    schedule = INTERMITTENT_SCHEDULES.get(agent_id)
+    multiplier = exposure_multiplier(agent_id, dog, factors)
     for endpoint in toxicity.endpoints:
         margin = endpoint.margin_of_exposure(dose)
         if margin is None:
             continue
         margin /= spent.get(endpoint.node, 1.0)
+        if schedule is not None:
+            interval, half_life = schedule
+            # A dose given weekly is not a seventh of a daily dose to an organ with a
+            # threshold. Whichever metric is stricter is the one that counts.
+            margin = min(
+                margin,
+                time_above_threshold_margin(margin * multiplier, multiplier, interval, half_life),
+            )
         hazard = hazard_from_moe(margin)
         held = out.get(endpoint.node)
         if held is None or hazard > held.probability:

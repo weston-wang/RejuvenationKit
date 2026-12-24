@@ -113,3 +113,50 @@ def test_biological_age_displaces_the_birthday() -> None:
     by_biology = start_age_band(13.1, old_for_its_age.effective_age, 12.0)
     by_birthday = start_age_band(13.1, old_for_its_age.age_years, 12.0)
     assert by_biology.rate_months < by_birthday.rate_months
+
+
+def test_a_weekly_dose_is_judged_by_time_above_the_threshold_too() -> None:
+    """A threshold organ cares how long it is over the line, not about the weekly average."""
+    from rejuvenatekit.synergy.individual import time_above_threshold_margin
+
+    # Below the threshold at every point of the week: no time above it at all.
+    assert time_above_threshold_margin(9.35, 1.0, 168.0, 38.7) == float("inf")
+    # The share above grows with the logarithm of the exposure, so the margin falls fast
+    # once the peak crosses the line.
+    tripled = time_above_threshold_margin(9.35, 3.0, 168.0, 38.7)
+    sextupled = time_above_threshold_margin(9.35, 6.0, 168.0, 38.7)
+    assert sextupled < tripled
+    # A shorter half-life spends less of the week up there, so the margin is wider.
+    assert time_above_threshold_margin(9.35, 6.0, 168.0, 12.0) > sextupled
+
+
+def test_the_stricter_of_the_two_exposure_metrics_is_the_one_used() -> None:
+    """Choosing a metric must never be able to make an agent look safer."""
+    rapamycin = load_toxicity()["142-rapamycin"]
+    dog = Dog(
+        weight_kg=20.0,
+        breed_median_years=12.0,
+        age_years=8.0,
+        mdr1="affected",
+        cyp3a_inhibitor_co_medication="moderate",
+    )
+    risks = individual_risks(rapamycin, "142-rapamycin", dog, FACTORS)
+    plain = individual_risks(
+        rapamycin,
+        "142-rapamycin",
+        Dog(weight_kg=20.0, breed_median_years=12.0, age_years=8.0),
+        FACTORS,
+    )
+    assert (
+        risks["GI_MUCOSAL_INJURY"].margin_of_exposure
+        < plain["GI_MUCOSAL_INJURY"].margin_of_exposure
+    )
+
+
+def test_the_non_cancer_hazard_rises_with_age_and_with_adult_weight() -> None:
+    """The piece the cancer model asks for: everything except neoplasia, per dog-year."""
+    from rejuvenatekit.synergy.individual import non_cancer_hazard
+
+    assert non_cancer_hazard(10.0, 20.0) > non_cancer_hazard(5.0, 20.0)
+    assert non_cancer_hazard(8.0, 45.0) > non_cancer_hazard(8.0, 20.0)
+    assert 0.0 < non_cancer_hazard(8.0, 20.0) < 2.0

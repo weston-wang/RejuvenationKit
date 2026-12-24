@@ -859,3 +859,22 @@ MDR1-affected dog, rapamycin's margin falls from 9.3 to 3.1 and its limiting org
 from the gut lining to immune suppression; berberine's expected harm rises to 0.82. The
 multiplier is a statement about dose equivalence, not about benefit: such a dog needs
 proportionally less drug to sit where the catalog dose sits.
+
+### A weekly dose is not a seventh of a daily one
+
+The margin of exposure divides a daily threshold by a daily dose, and a weekly dose
+entered it as a seventh of itself. That is right for a damage process that integrates
+exposure and wrong for one with a threshold, where what counts is the share of the week
+spent over the line. Rapamycin's measured terminal half-life in dogs is 38.7 hours after a
+0.1 mg/kg oral dose ([PMID 26709938](https://doi.org/10.2460/ajvr.77.1.65)), so a weekly
+dose decays by a factor of twenty across the interval and the peak is about three times
+the weekly average. `time_above_threshold_margin` computes the share of the interval above
+the threshold, whose reciprocal is a margin, and the model takes whichever of the two
+metrics is stricter, so the choice of metric can never make an agent look safer.
+
+For rapamycin it does not bind. At the label dose the peak sits below the lesion threshold
+and the share above it is zero; at three times the exposure the time-above-threshold margin
+is 195 against the average-exposure margin of 3.1, and at six times it is 4.3 against 1.6.
+The average still governs, which is worth stating because the opposite was expected: an
+intermittent schedule spends most of its interval *below* the threshold, and dividing the
+dose by seven already charges it as though it did not.
