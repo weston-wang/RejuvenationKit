@@ -2,7 +2,7 @@
   "schema_version": 1,
   "description": "Factors that make one dog's answer differ from the catalog average: how mortality divides by cause at each body size, which mechanism nodes act on which cause, how an existing condition spends an organ's reserve, and what changes a dog's exposure at the same dose.",
   "cause_shares_by_size": {
-    "basis": "Direction and magnitude: Fleming, Creevy and Promislow 2011 (PMID 21352376, doi 10.1111/j.1939-1676.2011.0695.x) for the direction, and per-breed VMDB neoplastic fractions at the small end (Miniature Pinscher 3.6%, Chihuahua 7.5%, Maltese 9.2%) with Nunney's body-mass relation (10.9% at 5 kg) for the level. An earlier version of this file put 26% of toy-breed deaths down to cancer, which was far too high; the cancer-risk model in PR 9 caught it. The non-cancer shares are a prior, smoothed across the size classes.",
+    "basis": "Neoplastic share by size: per-breed VMDB fractions at the small end (Miniature Pinscher 3.6%, Chihuahua 7.5%, Maltese 9.2%) with Nunney's body-mass relation (10.9% at 5 kg) for the level, and a TURNOVER above about 33 kg, which both Nunney's fit and the Agria cohort show: Great Dane 13%, Newfoundland 14%, St Bernard 19%, Irish Wolfhound 22%, against the Bernese Mountain Dog at 41%, which Nunney flags as above its own band. An earlier version of this file rose monotonically to 53% at the giant end, which generalised the Bernese to breeds that do not behave like it. The two source families disagree in the middle, 29-33% from the Agria insurance cohort against 40-48% in referral-hospital data, and the direction of that gap is what you would expect: insurance cover lapses in old age, when cancer deaths concentrate, while a referral hospital sees them. The medium and large shares sit at the referral end of that range and the giant share between the two, and the disagreement is real rather than resolved. Directions for the other causes: Fleming, Creevy and Promislow 2011 (PMID 21352376, doi 10.1111/j.1939-1676.2011.0695.x); their levels are a smoothed prior.",
     "toy": {
       "neoplasia": 0.11,
       "cardiac": 0.3,
@@ -31,22 +31,22 @@
       "other": 0.06
     },
     "large": {
-      "neoplasia": 0.48,
-      "cardiac": 0.13,
+      "neoplasia": 0.45,
+      "cardiac": 0.15,
       "renal": 0.11,
       "endocrine": 0.06,
       "neurologic": 0.09,
       "infection": 0.05,
-      "other": 0.08
+      "other": 0.09
     },
     "giant": {
-      "neoplasia": 0.53,
-      "cardiac": 0.12,
+      "neoplasia": 0.3,
+      "cardiac": 0.24,
       "renal": 0.09,
       "endocrine": 0.05,
       "neurologic": 0.08,
-      "infection": 0.05,
-      "other": 0.08
+      "infection": 0.06,
+      "other": 0.18
     }
   },
   "size_classes": {

@@ -901,3 +901,28 @@ Per-breed neoplastic fractions at that size run 3.6% for the Miniature Pinscher,
 the Chihuahua and 9.2% for the Maltese, and Nunney's body-mass relation gives 10.9% at
 5 kg. The toy and small classes are now 11% and 20%; the medium and larger classes, which
 the same check found sound, are unchanged but for smoothing.
+
+### The cancer share turns over at the giant end
+
+The size ladder rose monotonically to 53% of deaths at the giant end. It should not. Both
+the body-mass fit and the Agria cohort turn over above about 33 kg, and the per-breed
+figures are Great Dane 13%, Newfoundland 14%, St Bernard 19% and Irish Wolfhound 22%
+against the Bernese Mountain Dog at 41%, which is itself flagged as above the fit's band.
+The old ladder generalised the Bernese to breeds that do not behave like it. Giant is now
+30%, large 45%, and an mTOR agent's cause weight accordingly peaks at the large class:
+0.51 at 4 kg, 1.00 at 20 kg, 1.12 at 30 kg and 0.83 at 50 kg.
+
+The two source families still disagree in the middle — 29 to 33% from the insurance cohort
+against 40 to 48% in referral-hospital data — and the direction of that gap is what you
+would expect, since insurance cover lapses in old age, when cancer deaths concentrate,
+while a referral hospital sees them. The file sits at the referral end for medium and large
+and between the two for giant, and says so rather than pretending it is settled.
+
+One thing worth recording from the exchange that produced this. The cancer model that took
+the non-cancer rate from here reported that a competing hazard doubling every 1.8 years
+could not be reconciled with a 25% cancer share at a 60 kg median of 8.5 years. In this
+decomposition it reconciles easily, because the non-cancer level and rate are solved
+together: the doubling time barely moves with the share, 1.78 years at a share of 0.20
+against 1.82 at 0.53. A rate taken from one share can therefore be carried to another, and
+the tension that model found is inside its own carcinogenesis process rather than between
+the two models.

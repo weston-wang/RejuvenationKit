@@ -48,7 +48,7 @@ def test_a_later_start_is_never_worth_more_in_months_under_rate_slowing() -> Non
 def test_an_mtor_agent_is_worth_more_to_a_breed_that_dies_of_cancer() -> None:
     """Credit an agent for the causes this dog will actually die of."""
     effects = {"MTORC1": -0.6, "IGF1": -0.4}
-    big = Dog(weight_kg=45.0, breed_median_years=10.0, age_years=6.0)
+    big = Dog(weight_kg=30.0, breed_median_years=11.0, age_years=6.0)
     small = Dog(weight_kg=5.0, breed_median_years=15.0, age_years=6.0)
     assert cause_weight(effects, big, FACTORS) > 1.0
     assert cause_weight(effects, small, FACTORS) < 1.0
@@ -182,6 +182,22 @@ def test_a_breed_that_dies_of_cancer_more_gets_a_bigger_cancer_component() -> No
     giant = TwoComponentMortality.for_breed(9.7, 0.53)
     assert giant.cancer_level > toy.cancer_level
     assert giant.cancer_share() > toy.cancer_share()
+
+
+def test_the_cancer_share_turns_over_at_the_giant_end() -> None:
+    """Giant breeds die of cancer less often than large ones, not more.
+
+    Great Dane 13%, Newfoundland 14%, St Bernard 19%, Irish Wolfhound 22%: the monotone
+    rise this file used to carry generalised the Bernese Mountain Dog, which is an outlier
+    even against the body-mass fit.
+    """
+    shares = FACTORS.cause_shares_by_size
+    assert shares["giant"]["neoplasia"] < shares["large"]["neoplasia"]
+    assert shares["giant"]["neoplasia"] < shares["medium"]["neoplasia"]
+    effects = {"MTORC1": -0.6, "IGF1": -0.4}
+    large = Dog(weight_kg=30.0, breed_median_years=11.0, age_years=6.0)
+    giant = Dog(weight_kg=55.0, breed_median_years=9.0, age_years=6.0)
+    assert cause_weight(effects, giant, FACTORS) < cause_weight(effects, large, FACTORS)
 
 
 def test_the_toy_breed_cancer_share_stays_near_the_per_breed_data() -> None:
