@@ -878,3 +878,26 @@ is 195 against the average-exposure margin of 3.1, and at six times it is 4.3 ag
 The average still governs, which is worth stating because the opposite was expected: an
 intermittent schedule spends most of its interval *below* the threshold, and dividing the
 dose by seven already charges it as though it did not.
+
+### Cancer and everything else climb at different rates
+
+The first version of the per-dog mortality curve was one Gompertz times a fixed share of
+deaths that are neoplastic. That forces the cancer and non-cancer hazards to share an age
+shape, and they do not: the canine cancer hazard doubles about every 1.73 years, from the
+Agria cohort's log-slope of 0.4006 over 353,125 dogs, while the all-cause climb for a
+10.9-year median doubles near 2.9. Substituting the share-scaled curve into the cancer
+model of PR 9 produced medians most of a year too long and cancer shares four to five
+points high, which is how the error was found.
+
+`TwoComponentMortality` keeps the measured cancer rate and solves the other component's
+level and rate under three conditions: half the dogs reach the breed median, the lifetime
+neoplastic share matches the size class, and the whole curve keeps the shape a control
+survival curve has. Three conditions, three unknowns, and all three hold to rounding. The
+non-cancer component comes out doubling every 2.5 to 3.2 years across the size range,
+slower than cancer, as it should.
+
+The same review caught the toy-breed cancer share, which this file had at 26% of deaths.
+Per-breed neoplastic fractions at that size run 3.6% for the Miniature Pinscher, 7.5% for
+the Chihuahua and 9.2% for the Maltese, and Nunney's body-mass relation gives 10.9% at
+5 kg. The toy and small classes are now 11% and 20%; the medium and larger classes, which
+the same check found sound, are unchanged but for smoothing.

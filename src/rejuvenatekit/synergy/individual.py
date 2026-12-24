@@ -42,13 +42,15 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy.optimize import brentq
+import numpy.typing as npt
+from scipy.optimize import brentq, fsolve
 
 from rejuvenatekit.synergy.toxicity import AgentToxicity, OrganRisk, hazard_from_moe
 
 KNOWLEDGE_DIR = Path(__file__).parent / "knowledge"
 
 __all__ = [
+    "CANCER_HAZARD_RATE",
     "GOMPERTZ_SHAPE",
     "INTERMITTENT_SCHEDULES",
     "REFERENCE_START_FRACTION",
@@ -56,6 +58,7 @@ __all__ = [
     "Gompertz",
     "IndividualFactors",
     "StartAgeBand",
+    "TwoComponentMortality",
     "cause_weight",
     "exposure_multiplier",
     "individual_risks",
@@ -80,6 +83,12 @@ INTERMITTENT_SCHEDULES: dict[str, tuple[float, float]] = {
 # lifespan, which puts the mortality doubling time of a 14-year breed at 2.9 years: close
 # to the figure usually quoted for dogs, which is a check rather than an input.
 GOMPERTZ_SHAPE = 3.33
+
+# How fast the cancer hazard climbs in dogs, per year: a doubling every 1.73 years, from
+# the Agria insurance cohort's log-slope of 0.4006 over 353,125 dogs. It is steeper than
+# the all-cause climb, which is why one curve times a fixed cancer share cannot describe
+# both: see :class:`TwoComponentMortality`.
+CANCER_HAZARD_RATE = 0.4006
 
 # Where on the lifespan the catalog's percentages are anchored: the 9-month start in the
 # mouse trials that the lifespan scale is fitted against, as a fraction of median lifespan.
@@ -342,6 +351,69 @@ def exposure_multiplier(agent_id: str, dog: Dog, factors: IndividualFactors) -> 
     return multiplier
 
 
+@dataclass(frozen=True)
+class TwoComponentMortality:
+    """Cancer and everything else as separate Gompertz components.
+
+    One curve times a constant cancer share says cancer and non-cancer mortality climb at
+    the same rate with age. They do not: the canine cancer hazard doubles about every 1.73
+    years against roughly 2.9 for all causes, so a fixed share misplaces both, and the
+    cancer-risk model that substituted a share-scaled curve came out with medians most of
+    a year too long. Here the cancer component keeps its measured rate and the other
+    component's level and rate are solved for, under three conditions: half the dogs reach
+    the breed median, the lifetime share of deaths that are neoplastic matches the size
+    class, and the whole curve keeps the shape a control survival curve has.
+    """
+
+    cancer_level: float
+    other_level: float
+    other_rate: float
+    cancer_rate: float = CANCER_HAZARD_RATE
+
+    def cumulative(self, age: float) -> float:
+        """Integrated hazard from birth to ``age``."""
+        return float(
+            self.cancer_level / self.cancer_rate * float(np.expm1(self.cancer_rate * age))
+            + self.other_level / self.other_rate * float(np.expm1(self.other_rate * age))
+        )
+
+    def age_at_mortality(self, quantile: float) -> float:
+        """Give the age by which ``quantile`` of the dogs have died."""
+        return float(
+            brentq(lambda age: self.cumulative(age) + float(np.log(1.0 - quantile)), 1e-6, 200.0)
+        )
+
+    def cancer_share(self, upper: float = 60.0) -> float:
+        """Share of deaths that are neoplastic over the whole life."""
+        ages = np.linspace(0.0, upper, 20000)
+        survival = np.exp([-self.cumulative(float(age)) for age in ages])
+        hazard = self.cancer_level * np.exp(self.cancer_rate * ages)
+        return float(np.trapezoid(survival * hazard, ages))
+
+    def other_hazard(self, age: float) -> float:
+        """Hazard per dog-year from everything except cancer."""
+        return float(self.other_level * float(np.exp(self.other_rate * age)))
+
+    @classmethod
+    def for_breed(
+        cls, median_years: float, cancer_share: float, shape_ratio: float = 1.353
+    ) -> TwoComponentMortality:
+        """Solve the two components for a breed's median and its share of cancer deaths."""
+
+        def residuals(logs: npt.NDArray[np.float64]) -> list[float]:
+            built = cls(*(float(value) for value in np.exp(logs)))
+            median = built.age_at_mortality(0.5)
+            return [
+                median - median_years,
+                built.cancer_share() - cancer_share,
+                built.age_at_mortality(0.9) / median - shape_ratio,
+            ]
+
+        guess = np.log([0.002, 0.004, 0.35])
+        solved = fsolve(residuals, guess)
+        return cls(*(float(value) for value in np.exp(solved)))
+
+
 def time_above_threshold_margin(
     average_margin: float,
     multiplier: float,
@@ -375,16 +447,14 @@ def time_above_threshold_margin(
 def non_cancer_hazard(age_years: float, adult_weight_kg: float) -> float:
     """Hazard per dog-year from everything except cancer, at an age and an adult weight.
 
-    The Gompertz curve for the breed's median lifespan gives the whole hazard, and the
-    share of deaths that are not neoplastic at that body size takes the cancer part out.
-    Median lifespan follows the usual linear fall with adult weight.
+    Taken from the two-component split, not from one curve times a share, so that the
+    cancer and non-cancer parts are allowed the different age shapes they have. Median
+    lifespan follows the usual linear fall with adult weight.
     """
-    median = max(6.0, 13.3 - 0.08 * adult_weight_kg)
-    curve = Gompertz(median)
-    whole = curve.level * float(np.exp(curve.rate * age_years))
     factors = IndividualFactors.load()
-    shares = factors.cause_shares_by_size[factors.size_of(adult_weight_kg)]
-    return float(whole * (1.0 - shares.get("neoplasia", 0.0)))
+    median = max(6.0, 13.3 - 0.08 * adult_weight_kg)
+    share = factors.cause_shares_by_size[factors.size_of(adult_weight_kg)]["neoplasia"]
+    return TwoComponentMortality.for_breed(median, share).other_hazard(age_years)
 
 
 def individual_risks(

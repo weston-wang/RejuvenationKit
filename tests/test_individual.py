@@ -160,3 +160,34 @@ def test_the_non_cancer_hazard_rises_with_age_and_with_adult_weight() -> None:
     assert non_cancer_hazard(10.0, 20.0) > non_cancer_hazard(5.0, 20.0)
     assert non_cancer_hazard(8.0, 45.0) > non_cancer_hazard(8.0, 20.0)
     assert 0.0 < non_cancer_hazard(8.0, 20.0) < 2.0
+
+
+def test_cancer_and_everything_else_are_allowed_different_age_shapes() -> None:
+    """One curve times a fixed share forces a shape the two causes do not share."""
+    from rejuvenatekit.synergy.individual import CANCER_HAZARD_RATE, TwoComponentMortality
+
+    split = TwoComponentMortality.for_breed(11.7, 0.38)
+    assert split.age_at_mortality(0.5) == pytest.approx(11.7, abs=0.05)
+    assert split.cancer_share() == pytest.approx(0.38, abs=0.01)
+    # The measured cancer rate is steeper than what is left over, which is the whole point.
+    assert split.cancer_rate == pytest.approx(CANCER_HAZARD_RATE)
+    assert split.other_rate < split.cancer_rate
+
+
+def test_a_breed_that_dies_of_cancer_more_gets_a_bigger_cancer_component() -> None:
+    """The split has to answer to the share it was given, not just to the median."""
+    from rejuvenatekit.synergy.individual import TwoComponentMortality
+
+    toy = TwoComponentMortality.for_breed(12.9, 0.11)
+    giant = TwoComponentMortality.for_breed(9.7, 0.53)
+    assert giant.cancer_level > toy.cancer_level
+    assert giant.cancer_share() > toy.cancer_share()
+
+
+def test_the_toy_breed_cancer_share_stays_near_the_per_breed_data() -> None:
+    """Per-breed neoplastic fractions at 5 kg run 4% to 11%, not a quarter of deaths."""
+    shares = FACTORS.cause_shares_by_size
+    assert shares["toy"]["neoplasia"] < 0.15
+    assert shares["toy"]["neoplasia"] < shares["small"]["neoplasia"] < shares["medium"]["neoplasia"]
+    for block in shares.values():
+        assert sum(block.values()) == pytest.approx(1.0)
