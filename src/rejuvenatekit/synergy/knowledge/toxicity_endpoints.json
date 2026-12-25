@@ -2229,16 +2229,17 @@
     {
      "node": "GENERAL_TOXICITY",
      "kind": "dose_threshold_mg_per_kg_day",
-     "value": 15.0,
+     "value": 10.5,
      "species": "dog",
      "endpoint": "NOAEL",
      "confidence": 0.4,
-     "basis": "Reishi 5, 10 and 15 mg/kg/day to 40 beagles for 28 days: well accepted, no detrimental effect; the highest dose tested, so a ceiling rather than a threshold (PMID 38417056).",
+     "basis": "Reishi to 15 mg/kg/day for 28 days in 40 beagles, well accepted with no detrimental effect; the highest dose tested, so a ceiling rather than a threshold (PMID 38417056). The material was a drum-dried extract of at least 70% beta-glucan, so the dog ceiling is 10.5 mg/kg/day OF BETA-GLUCAN, and the product, standardised to over 20% beta-glucan, delivers about 2.2 mg/kg/day of it at the label dose. Compared constituent to constituent rather than weight to weight, which was worth a factor of about three.",
      "pmids": [
       "38417056"
      ],
      "component": "reishi",
-     "component_dose_mg_per_kg_day": 8.82
+     "component_dose_mg_per_kg_day": 2.2,
+     "constituent": "beta-glucan"
     },
     {
      "node": "GENERAL_TOXICITY",
@@ -2289,16 +2290,19 @@
      "species": "rat",
      "endpoint": "NOAEL",
      "confidence": 0.5,
-     "basis": "Cordyceps militaris mycelium, stroma and fruiting-body powder: no subchronic oral toxicity in rats to 2000 mg/kg/day, the highest dose tested (PMID 39539985). Powder, so bridged to the extract by the extraction yield.",
+     "basis": "Cordyceps militaris mycelium, stroma and fruiting-body powder: no subchronic oral toxicity in rats to 2000 mg/kg/day, the highest dose tested (PMID 39539985).  C. militaris material against a C. sinensis product, so the taxon factor applies.",
      "pmids": [
       "39539985"
      ],
      "component": "cordyceps",
      "component_dose_mg_per_kg_day": 8.82,
      "preparation": "powder",
-     "concentration_factor": 10.0,
-     "concentration_basis": "Hot-water extraction of a mushroom yields roughly 4 to 20% of the dry weight (the measured chaga extraction in PMID 32419395's companion data was 25 g powder to 1 g extract, i.e. 4%), so one gram of extract stands for about ten grams of powder. Taken as 10x with the standard preparation factor of 3 on top; the headline is reported as a band over 4x to 25x.",
-     "concentration_measured": false
+     "concentration_basis": "Hot-water extraction of a Cordyceps fruiting body gives up about a quarter of its weight (it is largely soluble: mannitol, protein, nucleosides, polysaccharides), unlike the woody chaga sclerotium at 4%. A freely soluble nucleoside comes out nearly whole, so the extract concentrates it about 3.6-fold, not the flat tenfold used before. Cordyceps' known toxic metabolites are the adenosine analogues cordycepin and pentostatin (PMID 32575649), and pentostatin at 2 mg/kg gave liver and kidney toxicity in mice (PMID 26025154), so the water-soluble fraction is the one that carries the kidney finding.",
+     "concentration_measured": false,
+     "constituent": "nucleosides (cordycepin, pentostatin) and other water-soluble metabolites",
+     "constituent_recovery": 0.9,
+     "mass_yield": 0.25,
+     "taxon_mismatch": true
     },
     {
      "node": "GENERAL_TOXICITY",
@@ -2307,16 +2311,19 @@
      "species": "rat",
      "endpoint": "NOAEL",
      "confidence": 0.5,
-     "basis": "Cordyceps militaris freeze-dried mycelium, 90-day rat gavage: NOAEL 4000 mg/kg/day, the highest dose tested (PMID 30310675). Mycelium powder, bridged as above.",
+     "basis": "Cordyceps militaris freeze-dried mycelium, 90-day rat gavage: NOAEL 4000 mg/kg/day, the highest dose tested (PMID 30310675).  C. militaris material against a C. sinensis product, so the taxon factor applies.",
      "pmids": [
       "30310675"
      ],
      "component": "cordyceps",
      "component_dose_mg_per_kg_day": 8.82,
      "preparation": "powder",
-     "concentration_factor": 10.0,
-     "concentration_basis": "As for the 2000 mg/kg/day powder NOAEL.",
-     "concentration_measured": false
+     "concentration_basis": "Hot-water extraction of a Cordyceps fruiting body gives up about a quarter of its weight (it is largely soluble: mannitol, protein, nucleosides, polysaccharides), unlike the woody chaga sclerotium at 4%. A freely soluble nucleoside comes out nearly whole, so the extract concentrates it about 3.6-fold, not the flat tenfold used before. Cordyceps' known toxic metabolites are the adenosine analogues cordycepin and pentostatin (PMID 32575649), and pentostatin at 2 mg/kg gave liver and kidney toxicity in mice (PMID 26025154), so the water-soluble fraction is the one that carries the kidney finding.",
+     "concentration_measured": false,
+     "constituent": "nucleosides (cordycepin, pentostatin) and other water-soluble metabolites",
+     "constituent_recovery": 0.9,
+     "mass_yield": 0.25,
+     "taxon_mismatch": true
     },
     {
      "node": "HEPATOCYTE_INJURY",
@@ -2324,17 +2331,20 @@
      "value": 1000.0,
      "species": "rat",
      "endpoint": "LOAEL",
-     "confidence": 0.25,
-     "basis": "C. militaris powder 1, 2, 3 g/kg/day for 28 days in weanling rats: ALT and AST rose in both sexes; the lowest dose tested is used as the upper bound of the threshold (PMID 23533520). Powder, bridged as above. Weanling rats on a fruiting-body powder are the weakest evidence in the blend and the confidence says so.",
+     "confidence": 0.2,
+     "basis": "C. militaris powder 1, 2, 3 g/kg/day for 28 days in weanling rats: ALT and AST rose in both sexes; the lowest dose tested is used as the upper bound of the threshold (PMID 23533520).  Weanling rats on a fruiting-body powder are the weakest evidence in the blend and the confidence says so. The study material is Cordyceps MILITARIS fruiting-body powder and the product contains C. SINENSIS, which is poor in cordycepin, so the taxon factor of 3 applies and the confidence is low.",
      "pmids": [
       "23533520"
      ],
      "component": "cordyceps",
      "component_dose_mg_per_kg_day": 8.82,
      "preparation": "powder",
-     "concentration_factor": 10.0,
-     "concentration_basis": "As for the cordyceps powder NOAELs.",
-     "concentration_measured": false
+     "concentration_basis": "Hot-water extraction of a Cordyceps fruiting body gives up about a quarter of its weight (it is largely soluble: mannitol, protein, nucleosides, polysaccharides), unlike the woody chaga sclerotium at 4%. A freely soluble nucleoside comes out nearly whole, so the extract concentrates it about 3.6-fold, not the flat tenfold used before. Cordyceps' known toxic metabolites are the adenosine analogues cordycepin and pentostatin (PMID 32575649), and pentostatin at 2 mg/kg gave liver and kidney toxicity in mice (PMID 26025154), so the water-soluble fraction is the one that carries the kidney finding.",
+     "concentration_measured": false,
+     "constituent": "nucleosides (cordycepin, pentostatin) and other water-soluble metabolites",
+     "constituent_recovery": 0.9,
+     "mass_yield": 0.25,
+     "taxon_mismatch": true
     },
     {
      "node": "RENAL_TUBULAR_INJURY",
@@ -2342,21 +2352,45 @@
      "value": 3000.0,
      "species": "rat",
      "endpoint": "lesion_dose",
-     "confidence": 0.35,
-     "basis": "C. militaris powder 3 g/kg/day for 28 days in weanling rats: tubular epithelial degeneration and necrosis, KIM-1 raised, males worse (PMID 23533520). Powder, bridged as above.",
+     "confidence": 0.2,
+     "basis": "C. militaris powder 3 g/kg/day for 28 days in weanling rats: tubular epithelial degeneration and necrosis, KIM-1 raised, males worse (PMID 23533520).  The study material is Cordyceps MILITARIS fruiting-body powder and the product contains C. SINENSIS, which is poor in cordycepin, so the taxon factor of 3 applies and the confidence is low.",
      "pmids": [
       "23533520"
      ],
      "component": "cordyceps",
      "component_dose_mg_per_kg_day": 8.82,
      "preparation": "powder",
-     "concentration_factor": 10.0,
-     "concentration_basis": "As for the cordyceps powder NOAELs.",
-     "concentration_measured": false
+     "concentration_basis": "Hot-water extraction of a Cordyceps fruiting body gives up about a quarter of its weight (it is largely soluble: mannitol, protein, nucleosides, polysaccharides), unlike the woody chaga sclerotium at 4%. A freely soluble nucleoside comes out nearly whole, so the extract concentrates it about 3.6-fold, not the flat tenfold used before. Cordyceps' known toxic metabolites are the adenosine analogues cordycepin and pentostatin (PMID 32575649), and pentostatin at 2 mg/kg gave liver and kidney toxicity in mice (PMID 26025154), so the water-soluble fraction is the one that carries the kidney finding.",
+     "concentration_measured": false,
+     "constituent": "nucleosides (cordycepin, pentostatin) and other water-soluble metabolites",
+     "constituent_recovery": 0.9,
+     "mass_yield": 0.25,
+     "taxon_mismatch": true
+    },
+    {
+     "node": "GENERAL_TOXICITY",
+     "kind": "dose_threshold_mg_per_kg_day",
+     "value": 1800.0,
+     "species": "dog",
+     "endpoint": "NOAEL",
+     "confidence": 0.3,
+     "basis": "Fermented Cordyceps sinensis (Hirsutella sinensis) capsules, about 1.8 g/kg/day for 7 days in beagles, with no toxicity reported (PMID 39944630). Right species and right animal, but only a week long, which the confidence reflects. Bridged from fermented mycelium powder to extract by the same yield.",
+     "pmids": [
+      "39944630"
+     ],
+     "component": "cordyceps",
+     "component_dose_mg_per_kg_day": 8.82,
+     "preparation": "fermented mycelium powder",
+     "constituent": "water-soluble fraction",
+     "constituent_recovery": 0.9,
+     "mass_yield": 0.25,
+     "concentration_basis": "As for the other cordyceps figures."
     }
    ],
    "notes": [
     "Scored as five components at 8.82 mg/kg/day each, not as one 44.1 mg/kg/day agent, because the thresholds belong to different mushrooms and different organs.",
+    "Extraction is modelled per constituent, not by a flat yield: concentration = the share of the constituent that comes out in hot water divided by the share of the mushroom's weight that does. Cordyceps fruiting body gives up about 25% of its weight, chaga's woody sclerotium 4%, so the same soluble molecule is concentrated 3.6-fold in one and 22-fold in the other.",
+    "The product's cordyceps is C. SINENSIS; every toxicity figure in the literature is C. MILITARIS, whose signature metabolites cordycepin and pentostatin are what sinensis lacks. That is a taxon mismatch, charged a factor of 3 and a low confidence, and it is the single biggest reason the headline should be read as a band.",
     "Maitake (Grifola frondosa) carries no usable threshold: the studies found are efficacy studies in diabetic mice at 600 mg/kg and a chromium-enriched preparation called non-toxic at 4-5 mg/kg of chromium, neither of which is a NOAEL for the extract. It is the one component the model cannot score, and it would have to be worse than the other four to move the headline.",
     "Chaga is the component nobody warns about and the only one with a reported human organ failure at a plausible dose: oxalate nephropathy, two cases, one ending in dialysis-dependent end-stage disease after years of chaga powder (PMIDs 32419395, 35451393). It scores low here only because the increment it makes to a dog's existing oxalate load is a few per cent.",
     "Turkey tail PSP alone was associated with shorter survival than doxorubicin in female dogs with haemangiosarcoma (PMID 35442554). That is an efficacy harm in sick dogs, not a toxicity threshold, and it does not enter the margin of exposure.",

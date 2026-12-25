@@ -997,3 +997,83 @@ the human-to-dog factor of 2 is taken.
 Maitake is the one component the model cannot score: the literature for it is efficacy work
 in diabetic mice, not a NOAEL. It would have to be worse than the other four to move the
 headline.
+
+## Modelling the extraction, not just the word "extract"
+
+A flat tenfold for every powder threshold is not a model of extraction, and Wes said so. An
+extract concentrates a constituent by the share of that constituent which comes out in the
+water, divided by the share of the mushroom's weight that comes out at all:
+
+    concentration = recovery of the constituent / mass yield of the extraction
+
+Those two numbers differ by species and by molecule. Chaga's woody sclerotium gives up about
+4% of its weight to hot water, measured: 25 g of powder made 1 g of extract. A Cordyceps
+fruiting body gives up about a quarter of its weight, because most of it is soluble -
+mannitol, protein, nucleosides, polysaccharides. So the same freely soluble molecule is
+concentrated 22-fold in chaga and 3.6-fold in cordyceps, and a triterpene or sterol that
+mostly stays behind is barely concentrated at all. The endpoint now carries the constituent,
+its recovery and the mass yield, and the concentration factor is computed from them.
+
+Which constituent matters is a mechanistic question, not a bookkeeping one. The cordyceps
+kidney finding is a 28-day study in three-week-old rats given whole C. militaris powder, and
+the authors attribute it to oxidative damage without naming a compound. The genus's known
+toxic metabolites are the adenosine analogues cordycepin and pentostatin, and pentostatin at
+2 mg/kg produced liver and kidney toxicity in mice. Those are freely water-soluble, so the
+finding does carry into a hot-water extract, concentrated about fourfold. If the toxicant
+were instead in the lipid and sterol fraction, the extract would carry about a sixth as
+much, and the expected harm falls from 0.74 to 0.60.
+
+## One species of a genus is not another
+
+The product's cordyceps is *C. sinensis*. Every toxicity figure in the literature is
+*C. militaris*, and cordycepin, the metabolite that carries most of militaris' pharmacology
+and its toxicity, is what sinensis is poor in. That is a third kind of mismatch beside route
+and preparation, and it is charged the same way: `TAXON_UNCERTAINTY` of 3, with a low
+confidence so the structural draws drop the endpoint most of the time. The species-matched
+anchor that does exist - fermented C. sinensis at 1.8 g/kg/day for a week in beagles with no
+toxicity - is now in the model too, at a margin of 19.
+
+Reishi's dog ceiling was also being compared weight to weight when it should have been
+compared constituent to constituent. The 40-beagle study fed a drum-dried extract of at
+least 70% beta-glucan, so its 15 mg/kg/day ceiling is 10.5 mg/kg/day of beta-glucan, while
+the product, standardised to over 20%, delivers about 2.2. That is worth a factor of about
+three: the margin goes from 1.7 to 4.8 and the expected harm from 0.45 to 0.35.
+
+## What the blend scores, second pass
+
+With the extraction modelled per constituent and the species mismatch charged, the headline
+is a band and the draws are the honest way to read it: **expected harm 0.51 on average over
+the structural draws, median 0.43, tenth to ninetieth percentile 0.37 to 0.74**. The branches
+behind that band:
+
+| Reading | Limiting finding | Expected harm |
+| --- | --- | --- |
+| Every endpoint kept, worst chain | cordyceps, kidney, margin 1.2 | 0.74 |
+| Toxicant in the insoluble fraction | cordyceps, liver | 0.60 |
+| Weanling-rat study set aside | cordyceps, general tolerance | 0.43 |
+| All C. militaris data set aside | reishi, platelets, margin 0.8 | 0.38 |
+
+So the blend sits beside CBD at 0.48 rather than above berberine at 0.66, and nothing in the
+second pass moves it into the range of rapamycin at 0.15.
+
+## How much margin this model asks for
+
+"Only 34 times below a harmful dose" sounds generous and is not, and the arithmetic says why.
+The margin that enters the probability is the raw ratio divided by the uncertainty factors,
+and the curve puts a 50% chance of harm at a margin of ten. So the raw ratio a finding needs
+is ten times its own uncertainty factor, and for a 10% chance it is forty-three times:
+
+| Finding | Uncertainty factor | Raw ratio for a 50% chance | for 10% | for 5% |
+| --- | --- | --- | --- | --- |
+| Cordyceps kidney (rat, lesion, bridged, wrong species) | 81 | 810x | 3,500x | 7,500x |
+| Reishi platelets (human, LOAEL) | 6 | 60x | 260x | 550x |
+| Reishi ceiling (dog, NOAEL, right constituent) | 1 | 10x | 43x | 92x |
+
+This is the ordinary practice of reference-dose setting, where a lowest-effect dose in
+rodents is divided by 100 to 1,000 before it is called safe for daily life. A thousandfold
+sounds absurd until it is decomposed: tenfold because a rat is not a dog, tenfold because one
+dog is not another, three to tenfold because a dose that already produced a lesion is not a
+no-effect dose, three because an extract is not the powder it was measured on. The quantity
+that deserves trust is not the raw ratio but the ratio after those divisions, and a dog
+NOAEL measured on the right constituent needs only 43x, which is why the turkey tail figure
+at 11x is the one worth improving and the cordyceps figure at 94x is not reassuring at all.

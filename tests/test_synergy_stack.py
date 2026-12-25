@@ -699,7 +699,7 @@ def test_powder_threshold_is_bridged_to_the_extract_by_the_yield() -> None:
         confidence=1.0,
         basis="test",
         preparation="powder",
-        concentration_factor=10.0,
+        concentration_factor_value=10.0,
     )
     assert powder.oral_equivalent == pytest.approx(200.0)
     # Rodent 3 times the unmeasured preparation factor 3.
@@ -739,3 +739,41 @@ def test_a_load_the_body_already_carries_charges_only_the_increment() -> None:
     bare_hazard = bare.hazard(44.1)
     assert bare_hazard is not None
     assert bare_hazard > 0.5
+
+
+def test_extraction_concentrates_a_constituent_by_recovery_over_yield() -> None:
+    """A soluble nucleoside and an insoluble sterol are not concentrated the same."""
+    ToxEndpoint = _ToxEndpoint
+    common = {
+        "node": "RENAL_TUBULAR_INJURY",
+        "kind": "dose_threshold_mg_per_kg_day",
+        "value": 3000.0,
+        "species": "rat",
+        "endpoint": "lesion_dose",
+        "confidence": 1.0,
+        "basis": "test",
+        "mass_yield": 0.25,
+    }
+    soluble = ToxEndpoint(constituent_recovery=0.9, **common)
+    insoluble = ToxEndpoint(constituent_recovery=0.15, **common)
+    assert soluble.concentration_factor == pytest.approx(3.6)
+    assert insoluble.concentration_factor == pytest.approx(0.6)
+    assert soluble.oral_equivalent is not None and insoluble.oral_equivalent is not None
+    assert insoluble.oral_equivalent > soluble.oral_equivalent
+
+
+def test_a_threshold_from_another_species_of_the_genus_costs_a_factor() -> None:
+    """C. militaris data read onto a C. sinensis product is charged for the mismatch."""
+    ToxEndpoint = _ToxEndpoint
+    common = {
+        "node": "GENERAL_TOXICITY",
+        "kind": "dose_threshold_mg_per_kg_day",
+        "value": 2000.0,
+        "species": "rat",
+        "endpoint": "NOAEL",
+        "confidence": 1.0,
+        "basis": "test",
+    }
+    matched = ToxEndpoint(**common)
+    mismatched = ToxEndpoint(taxon_mismatch=True, **common)
+    assert mismatched.uncertainty_factor == pytest.approx(matched.uncertainty_factor * 3.0)

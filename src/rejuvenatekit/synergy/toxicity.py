@@ -52,6 +52,7 @@ __all__ = [
     "PREPARATION_UNCERTAINTY",
     "ROUTE_UNCERTAINTY",
     "SPECIES_FACTORS",
+    "TAXON_UNCERTAINTY",
     "AgentToxicity",
     "OrganRisk",
     "ToxEndpoint",
@@ -122,6 +123,12 @@ ROUTE_UNCERTAINTY = 3.0
 # the yield is the preparation error this model used to answer by scoring nothing at all.
 PREPARATION_UNCERTAINTY = 3.0
 
+# Reading a threshold measured on one species of a genus onto another costs the same kind of
+# factor again. Cordyceps militaris and Cordyceps sinensis are not interchangeable: the
+# nucleosides that carry militaris' toxicity, cordycepin and pentostatin, are what sinensis
+# is poor in, and the product sells sinensis.
+TAXON_UNCERTAINTY = 3.0
+
 # A margin of ten between the adjusted threshold and the dose given is the usual
 # intraspecies allowance, and is where this curve puts the probability of harm at one half.
 MOE_REFERENCE = 10.0
@@ -158,13 +165,33 @@ class ToxEndpoint:
     oral_bioavailability: float | None = None
     bioavailability_basis: str = ""
     preparation: str = ""
-    concentration_factor: float | None = None
+    constituent: str = ""
+    constituent_recovery: float | None = None
+    mass_yield: float | None = None
+    taxon_mismatch: bool = False
+    concentration_factor_value: float | None = None
     concentration_basis: str = ""
     concentration_measured: bool = False
     component: str = ""
     component_dose_mg_per_kg_day: float | None = None
     baseline_load_mg_per_kg_day: float | None = None
     baseline_load_basis: str = ""
+
+    @property
+    def concentration_factor(self) -> float | None:
+        """How much one gram of the extract concentrates the threshold's material.
+
+        Not one number for the whole mushroom. An extract concentrates a constituent by the
+        share of it that comes out in the water divided by the share of the mushroom's weight
+        that comes out at all: a freely soluble nucleoside in a fruiting body that gives up a
+        quarter of its weight to hot water is concentrated about fourfold, while a triterpene
+        that mostly stays behind is barely concentrated at all, and a woody sclerotium that
+        gives up a twenty-fifth of its weight concentrates whatever does dissolve far more.
+        A flat tenfold for every powder threshold was the thing this replaces.
+        """
+        if self.constituent_recovery is not None and self.mass_yield:
+            return self.constituent_recovery / self.mass_yield
+        return self.concentration_factor_value
 
     @property
     def uncertainty_factor(self) -> float:
@@ -175,11 +202,13 @@ class ToxEndpoint:
             if self.concentration_factor is not None and not self.concentration_measured
             else 1.0
         )
+        taxon = TAXON_UNCERTAINTY if self.taxon_mismatch else 1.0
         return (
             SPECIES_FACTORS.get(self.species, 3.0)
             * ENDPOINT_FACTORS.get(self.endpoint, 3.0)
             * route
             * preparation
+            * taxon
         )
 
     @property
@@ -425,7 +454,17 @@ def load_toxicity(path: Path | None = None) -> dict[str, AgentToxicity]:
                     ),
                     bioavailability_basis=str(item.get("bioavailability_basis") or ""),
                     preparation=str(item.get("preparation") or ""),
-                    concentration_factor=(
+                    constituent=str(item.get("constituent") or ""),
+                    constituent_recovery=(
+                        float(item["constituent_recovery"])
+                        if item.get("constituent_recovery") is not None
+                        else None
+                    ),
+                    mass_yield=(
+                        float(item["mass_yield"]) if item.get("mass_yield") is not None else None
+                    ),
+                    taxon_mismatch=bool(item.get("taxon_mismatch", False)),
+                    concentration_factor_value=(
                         float(item["concentration_factor"])
                         if item.get("concentration_factor") is not None
                         else None
