@@ -1843,6 +1843,44 @@ def metabolic_dose_equivalent(
     return float(total * (to_kg / from_kg) ** exponent / to_kg)
 
 
+FRESH_FOOD_KCAL_PER_G_DRY_MATTER = 4.84
+"""Energy density of a fresh/gently-cooked dog food, kcal per g of dry matter.
+
+Measured from JustFoodForDogs' own label, which gives vitamin E both per kg of dry
+matter and per 1000 kcal; the ratio of the two columns is the density. Six recipes give
+4.44 to 5.87, mean 4.84. Higher than a dry kibble because the fat fraction is higher.
+"""
+
+
+def diet_dose_mg_per_kg_day(
+    *,
+    weight_kg: float,
+    iu_per_kg_dry_matter: float | None = None,
+    iu_per_1000_kcal: float | None = None,
+    kcal_per_g_dry_matter: float = FRESH_FOOD_KCAL_PER_G_DRY_MATTER,
+    kcal_per_kg_075: float = DOG_MAINTENANCE_KCAL_PER_KG_075,
+) -> float:
+    """Give what a diet supplies, in mg alpha-TE per kg body weight per day.
+
+    A dog eats to its energy requirement, not to a fixed weight of food, so intake is
+    derived from maintenance energy rather than from an assumed grams-per-kg figure. The
+    older convention of 20 g of dry matter per kg of body weight a day implies about 1.75
+    times a real maintenance intake at this energy density, and inflated every dietary
+    figure by that factor.
+
+    Give the label's figure on either basis. Per 1000 kcal is preferred where the label
+    carries it, because it needs no energy density and so drops one assumption.
+    """
+    if (iu_per_kg_dry_matter is None) == (iu_per_1000_kcal is None):
+        raise ValueError("give exactly one of iu_per_kg_dry_matter, iu_per_1000_kcal")
+    kcal = kcal_per_kg_075 * weight_kg**0.75
+    if iu_per_1000_kcal is None:
+        assert iu_per_kg_dry_matter is not None
+        iu_per_1000_kcal = iu_per_kg_dry_matter / kcal_per_g_dry_matter
+    iu_day = iu_per_1000_kcal * kcal / 1000.0
+    return float(iu_day * VITAMIN_E_IU_TO_ALPHA_TE_MG / weight_kg)
+
+
 def dog_vitamin_e_requirement(weight_kg: float, *, pufa_g_per_kg_day: float = 0.0) -> float:
     """Give a dog's alpha-tocopherol requirement, in mg/kg body weight/day.
 

@@ -613,3 +613,51 @@ def test_ordinary_dog_food_no_longer_carries_most_of_the_effect() -> None:
         results.append(100.0 * (probability - base) / base)
     spread = results[1] - results[0]
     assert 0.0 < spread < 6.0
+
+
+def test_a_dog_eats_to_its_energy_need_not_to_a_fixed_weight_of_food() -> None:
+    """The 20 g dry matter per kg convention overstates intake by about 1.7x.
+
+    A dog regulates intake to its energy requirement, which scales as weight^0.75, so a
+    fixed grams-per-kg figure cannot be right at more than one body weight.
+    """
+    for kg in (5.0, 15.65, 30.0, 60.0):
+        kcal = o.DOG_MAINTENANCE_KCAL_PER_KG_075 * kg**0.75
+        g_dm_per_kg = kcal / o.FRESH_FOOD_KCAL_PER_G_DRY_MATTER / kg
+        assert 8.0 < g_dm_per_kg < 16.0, (kg, g_dm_per_kg)
+        assert g_dm_per_kg < 20.0
+    # Bigger dogs eat less per kg, which is what the old constant could not express.
+    small = o.DOG_MAINTENANCE_KCAL_PER_KG_075 * 5.0**0.75 / 5.0
+    large = o.DOG_MAINTENANCE_KCAL_PER_KG_075 * 60.0**0.75 / 60.0
+    assert small > 1.8 * large
+
+
+def test_the_two_label_bases_agree_through_the_energy_density() -> None:
+    """Per kg of dry matter and per 1000 kcal must give the same dose."""
+    per_dm = o.diet_dose_mg_per_kg_day(weight_kg=15.65, iu_per_kg_dry_matter=343.0)
+    per_kcal = o.diet_dose_mg_per_kg_day(
+        weight_kg=15.65, iu_per_1000_kcal=343.0 / o.FRESH_FOOD_KCAL_PER_G_DRY_MATTER
+    )
+    assert per_dm == pytest.approx(per_kcal, rel=1e-12)
+    with pytest.raises(ValueError):
+        o.diet_dose_mg_per_kg_day(weight_kg=15.65)
+    with pytest.raises(ValueError):
+        o.diet_dose_mg_per_kg_day(
+            weight_kg=15.65, iu_per_kg_dry_matter=343.0, iu_per_1000_kcal=77.0
+        )
+
+
+def test_the_food_intake_fix_lowers_the_dietary_vitamin_e_figure() -> None:
+    """Chicken & Rice was overstated; the correction is 1.6 to 1.8x depending on basis.
+
+    On a fixed energy density the factor is exactly the intake error, 1.75x. Read off the
+    label's own per-1000-kcal column it is 1.61x for this recipe, because Chicken & Rice
+    is less energy dense than the six-recipe mean, so the two bases do not coincide. Both
+    are reported rather than averaged.
+    """
+    old = 343.0 * 20.0 / 1000.0 * o.VITAMIN_E_IU_TO_ALPHA_TE_MG
+    same_basis = o.diet_dose_mg_per_kg_day(weight_kg=15.65, iu_per_kg_dry_matter=343.0)
+    assert old / same_basis == pytest.approx(1.75, rel=0.02)
+    label_basis = o.diet_dose_mg_per_kg_day(weight_kg=15.65, iu_per_1000_kcal=77.0)
+    assert old / label_basis == pytest.approx(1.61, rel=0.02)
+    assert 1.8 < label_basis < 2.0

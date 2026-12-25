@@ -1,20 +1,26 @@
-"""ThorneVet heart + liver chews against Wes's actual JustFoodForDogs rotation."""
+"""ThorneVet heart + liver chews against Wes's actual JustFoodForDogs rotation.
+
+Dietary intake comes from maintenance energy, not from an assumed weight of food; the
+earlier 20 g of dry matter per kg of body weight a day overstated it about 1.75-fold.
+"""
 
 from rejuvenatekit.synergy import oncorisk as o
 
 DOG_KG = 15.65
 IU2MG = o.VITAMIN_E_IU_TO_ALPHA_TE_MG
-FOOD_G_DM = 20.0
 ag = o.load_onco_knowledge()["agents"]
 dr_ve, dr_nac = o.DOSE_RESPONSES["031-vitamin-e"], o.DOSE_RESPONSES["022-n-acetylcysteine"]
 
 # JustFoodForDogs, from their veterinary product guide: vitamin E IU/kg DM, met+cys % DM.
+# vitamin E IU per 1000 kcal, met+cys % of dry matter.
 RECIPES = {
-    "Venison & Squash": (115, 1.543),
-    "Chicken & Rice": (343, 1.11),
-    "Fish & Sweet Potato": (80, 1.698),
-    "Pork (JustFresh Home-Cooked)": (413, 1.76),
+    "Venison & Squash": (25, 1.543),
+    "Chicken & Rice": (77, 1.11),
+    "Fish & Sweet Potato": (17, 1.698),
+    "Pork (JustFresh Home-Cooked)": (93, 1.76),
 }
+KCAL_DAY = o.DOG_MAINTENANCE_KCAL_PER_KG_075 * DOG_KG**0.75
+FOOD_G_DM_DAY = KCAL_DAY / o.FRESH_FOOD_KCAL_PER_G_DRY_MATTER
 FIRST = ["Venison & Squash", "Chicken & Rice", "Fish & Sweet Potato"]
 SECOND = ["Venison & Squash", "Chicken & Rice", "Pork (JustFresh Home-Cooked)"]
 
@@ -32,14 +38,15 @@ for label, names in (
 ):
     iu, pct = mean(names, 0), mean(names, 1)
     print(
-        f"  {label:40s} {iu:5.1f} IU/kg DM -> {iu * FOOD_G_DM / 1000 * IU2MG:.2f} mg aTE/kg/day, "
+        f"  {label:40s} {iu:5.1f} IU/1000 kcal -> "
+        f"{o.diet_dose_mg_per_kg_day(weight_kg=DOG_KG, iu_per_1000_kcal=iu):.3f} mg aTE/kg/day, "
         f"met+cys {pct:.2f}% DM"
     )
 iu_all = 0.5 * (mean(FIRST, 0) + mean(SECOND, 0))
 pct_all = 0.5 * (mean(FIRST, 1) + mean(SECOND, 1))
 print(
-    f"  {'six-month average':40s} {iu_all:5.1f} IU/kg DM -> "
-    f"{iu_all * FOOD_G_DM / 1000 * IU2MG:.2f} mg aTE/kg/day"
+    f"  {'six-month average':40s} {iu_all:5.1f} IU/1000 kcal -> "
+    f"{o.diet_dose_mg_per_kg_day(weight_kg=DOG_KG, iu_per_1000_kcal=iu_all):.3f} mg aTE/kg/day"
 )
 print("  (SELECT's per-kg dose for comparison: 2.09 mg aTE/kg/day)\n")
 
@@ -52,8 +59,8 @@ print(f"{DOG_KG} kg dog from age 10, baseline lifetime cancer death {100 * base:
 print("Both chews together. Range = no credit / full credit for the curcumin and quercetin.\n")
 print(f"{'schedule':18s} {'per week':>9s} {'six months':>22s} {'lifelong':>22s}")
 
-diet_ve = iu_all * FOOD_G_DM / 1000 * IU2MG
-diet_nac = o.nac_equivalent_mg(pct_all / 100 * FOOD_G_DM * 1000 * 0.30)
+diet_ve = o.diet_dose_mg_per_kg_day(weight_kg=DOG_KG, iu_per_1000_kcal=iu_all)
+diet_nac = o.nac_equivalent_mg(pct_all / 100 * FOOD_G_DM_DAY * 1000 / DOG_KG * 0.30)
 for label, per_week in (("once a week", 1.0), ("every other day", 3.5), ("daily", 7.0)):
     ve = (30.0 + 70.0) * per_week / 7.0 / DOG_KG * IU2MG
     cys = cys_chew * per_week / 7.0 / DOG_KG
