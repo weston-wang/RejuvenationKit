@@ -430,21 +430,37 @@ def hazard_curve(
     horizon_years: float,
     steps_per_year: int = 12,
     effects_from_year: float | None = None,
+    effects_until_year: float | None = None,
     effects: Mapping[str, float] | None = None,
-    age_shift_years: float = 0.0,
+    clones_at_birth: float = 0.0,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
     """Cancer hazard per year on a grid from birth to ``horizon_years``.
 
     If ``effects`` and ``effects_from_year`` are given, the modified rates apply from that
     age onward and the baseline rates before it, which is how an intervention started in
-    middle age is represented.
+    middle age is represented. ``effects_until_year`` closes the window again, for something
+    that was given for a period and then stopped.
+
+    ``clones_at_birth`` is a pool of initiated clones already present at age zero, rather
+    than arriving at the steady supply rate. It is a count and not a rate, so it enters as a
+    point mass rather than through the integral. It is what distinguishes a cancer with a
+    large heritable component - canine lymphoma, where two chromosome 5 loci carry about 20%
+    of B-cell risk and TRAF3 is deleteriously mutated in 36% of cases - from one that waits
+    for a somatic first hit. A clone that is already expanding at birth reaches malignancy
+    earlier without needing a faster growth rate, which is how lymphoma manages to kill two
+    and a half years earlier than the average tumour while having a FLATTER age curve.
+
+    This replaces an ``age_shift_years`` argument that was inert. It was written to start the
+    clock earlier, but once the initiated-cell supply was made constant in age the process
+    became time-homogeneous and shifting the age axis could not change anything: the shifted
+    array was used only for its shape. Anything that read like an effect of it was coming
+    from somewhere else.
 
     Returns ``(ages, hazard)``.
     """
     n = max(8, round(horizon_years * steps_per_year))
     dt = horizon_years / n
     ages = np.linspace(0.0, horizon_years, n + 1, dtype=np.float64)
-    shifted = ages + age_shift_years
 
     base = params
     mod = params.apply(effects) if effects else params
@@ -452,6 +468,12 @@ def hazard_curve(
     on: npt.NDArray[np.bool_] = np.zeros(n + 1, dtype=bool)
     if effects and effects_from_year is not None:
         on = np.asarray(ages >= effects_from_year, dtype=bool)
+        if effects_until_year is not None:
+            # A course that was given for a while and then stopped. The clones that expanded
+            # or were culled while it ran do not vanish when it stops, so the hazard does not
+            # snap back to baseline - the residual is what a finite course is worth, and it is
+            # much less than the same change applied for the rest of the dog's life.
+            on &= np.asarray(ages <= effects_until_year, dtype=bool)
 
     lam = np.where(on, mod.lam_per_year, base.lam_per_year)
     delta = np.where(on, mod.delta_per_year, base.delta_per_year)
@@ -465,7 +487,7 @@ def hazard_curve(
     # stages on top of that would count the same age dependence twice. The apparent exponent
     # the model produces over the early years is therefore left free, and checked against
     # Nunney's four stages afterwards rather than imposed.
-    nu = np.where(on, mod.nu_per_year, base.nu_per_year) * np.ones_like(shifted)
+    nu = np.where(on, mod.nu_per_year, base.nu_per_year) * np.ones_like(ages)
 
     # P[s, k] = probability an initiated cell born at step s leaves no malignancy by step k.
     p = _clone_survival_backward(lam, delta, mu2, dt)
@@ -473,6 +495,8 @@ def hazard_curve(
     for k in range(1, n + 1):
         integrand = nu[: k + 1] * (1.0 - p[: k + 1, k])
         log_surv[k] = -_trapz(integrand, dx=dt)
+        if clones_at_birth:
+            log_surv[k] -= clones_at_birth * (1.0 - p[0, k])
 
     hazard = np.zeros(n + 1, dtype=np.float64)
     hazard[1:] = -np.diff(log_surv) / dt
@@ -1339,6 +1363,385 @@ def schedule_scale(
     return float(mean_saturation(interval_h) / daily)
 
 
+# ---------------------------------------------------------------------------
+# Tumour type: lymphoid versus solid
+# ---------------------------------------------------------------------------
+#
+# Everything above scores all tumours as one. That is the right default - the calibration
+# data, Nunney's cancer-death share and the Agria hazard slope, are both all-tumour figures -
+# but it cannot answer the question an owner actually asks about an immunosuppressant, which
+# is whether it raises LYMPHOMA. Lymphoma deserves its own layer for four reasons, and they
+# do not all point the same way:
+#
+#   1. Its age curve is a different shape. Fleming 2011 (J Vet Intern Med 25:187-98, 74,556
+#      dogs) found that the risk of death rose with age for cardiovascular, endocrine and
+#      urogenital causes "but not because of hematopoietic" ones. Median age at death from
+#      lymphoma is 7.96 years against an all-cause median of 10.33 (Lewis 2018), so it kills
+#      about two and a half years earlier than the average cause. A flatter, earlier hazard
+#      means fewer rate-limiting stages and an earlier-established clone, which changes which
+#      channel has leverage left by the time a dog is seven.
+#
+#   2. It is the lineage rapamycin acts on most directly. mTORC1 is the proliferation switch
+#      of an activated lymphocyte, and a lymphoid tumour is a lymphocyte clone.
+#
+#   3. It is the lineage whose immune surveillance an immunosuppressant removes most
+#      directly, and the one the human warning is built on.
+#
+#   4. The mTOR evidence in dogs is concentrated in one subtype. Boxer T-cell lymphomas carry
+#      PTEN-mTOR pathway mutations (Elvers 2015), canine CD4+ peripheral T-cell lymphoma is
+#      diffusely phospho-AKT positive in 6 of 6 nodes with mTOR gene-set enrichment (Owens
+#      2024), while the B-cell side is TRAF3, NF-kB, POT1 and FBXW7 - not mTOR. Since B-cell
+#      is two thirds of canine lymphoma, scoring the two together would average away the
+#      mechanism.
+#
+# So both the benefit channel and the harm channel get larger for lymphoma than for the
+# average tumour. Which one wins is the thing to compute rather than to assert, and it is the
+# reason this layer exists.
+
+CANINE_LYMPHOMA_SHARE_OF_CANCER_DEATHS = 0.16
+"""Lymphoma's share of canine cancer deaths, from the Agria insured cohort.
+
+Weakly held. It comes from combining two lymphosarcoma codes in the Swedish insurance data,
+and a literature pass could not verify it against an independent source - Fleming 2011
+reports deaths by organ system rather than by tumour type. Treat the lymphoma numbers as
+proportionally uncertain to the same degree, and note that the direction of the rapamycin
+answer below does not depend on it, only the size.
+"""
+
+CANINE_LYMPHOMA_MEDIAN_AGE_AT_DEATH_YEARS = 7.96
+"""Median age at death from lymphoma (Lewis 2018, 95.5 months), against 10.33 all-cause."""
+
+LYMPHOMA_SUBTYPES: dict[str, float] = {
+    "b_cell": 0.657,
+    "t_cell_high_grade": 0.274,
+    "t_zone": 0.069,
+}
+"""Subtype shares of canine nodal lymphoma (Comazzi 2018, 1,446 immunophenotyped cases).
+
+950 B-cell, 396 high-grade T-cell, 100 T-zone. Breed shifts this a long way: boxers run to
+high-grade T-cell (OR 10.9) and Rottweilers almost entirely to B-cell (high-grade T-cell OR
+0.12, so 95% of their lymphomas are B-cell).
+"""
+
+LYMPHOMA_SUBTYPE_MTOR_SENSITIVITY: dict[str, float] = {
+    "b_cell": 0.5,
+    "t_cell_high_grade": 2.0,
+    "t_zone": 1.0,
+}
+"""How much more or less than an average tumour each subtype's promotion responds to mTORC1.
+
+Set from which pathway drives each subtype, not fitted, because no canine lymphoma has ever
+been treated with an mTOR inhibitor and no rapamycin IC50 against a canine lymphoma line
+exists anywhere in the literature. The T-cell value is above one because that is where the
+PTEN-mTOR mutations and the phospho-AKT staining are; the B-cell value is below one because
+TRAF3 loss signals through non-canonical NF-kB, which rapamycin does not touch. These are the
+softest numbers in this module and the lymphoma result is reported with them swept.
+"""
+
+PTLD_EBV_POSITIVE_FRACTION = 0.67
+"""Fraction of adult post-transplant lymphoproliferative disease that is EBV-driven.
+
+Luskin 2015 (Am J Transplant 15:2665-73): 67% of 176 adult solid-organ cases. Over 90% in
+children (Fulchiero 2022), where recipients are commonly EBV-naive and the lesion is a
+primary infection under suppression; and Kinch 2014's long-follow-up Swedish cohort puts the
+EBV-negative share at 48%. 0.67 is the adult central value and 0.48-0.90 is the range.
+
+This constant is the hinge of the whole lymphoma question. PTLD is what makes an owner afraid
+that an immunosuppressant causes lymphoma, and in its classic form it is an EBV outbreak -
+the virus rescues post-germinal-centre B cells whose immunoglobulin genotypes would otherwise
+be incompatible with survival (Timms 2003). Canine lymphoma has no such driver: against 234
+dogs and the largest tissue series tested, EBV qPCR was negative in 0 of 111, EBER in situ
+hybridisation 0 of 10, and degenerate herpesvirus PCR 0 of 112, with the one earlier positive
+report directly contradicted (Waugh 2015, J Gen Virol 96:1863-72). So only the EBV-negative
+fraction of the PTLD mechanism transfers to a dog, and that fraction behaves like ordinary de
+novo lymphoma under reduced surveillance - a real mechanism, but a slower and much weaker one
+than the virus-driven lesion the warning was written about.
+"""
+
+LYMPHOID_IMMUNE_SURVEILLANCE_MULTIPLIER = 2.0
+"""How much more of a lymphoid tumour's clearance is immune, relative to an average tumour.
+
+Lymphoid malignancy is the cancer that immunosuppression is best documented to raise in
+people, so the weight has to be above one. Two is a judgement, bounded below by the all-
+tumour weight and above by the fact that even in transplant recipients most cancers are not
+lymphomas.
+"""
+
+
+@dataclass(frozen=True)
+class TumourType:
+    """One tumour type's share, age shape and sensitivity to the two rapamycin channels."""
+
+    name: str
+    share_of_cancer_deaths: float
+    median_age_at_death_years: float
+    promotion_multiplier: float
+    immune_multiplier: float
+    transferable_immune_fraction: float
+    basis: str
+
+    def __post_init__(self) -> None:
+        if not 0.0 < self.share_of_cancer_deaths <= 1.0:
+            raise ValueError("share_of_cancer_deaths must lie in (0, 1]")
+        if self.median_age_at_death_years <= 0.0:
+            raise ValueError("median_age_at_death_years must be positive")
+
+
+def lymphoma_promotion_multiplier(
+    subtype_shares: Mapping[str, float] | None = None,
+    sensitivity: Mapping[str, float] | None = None,
+) -> float:
+    """Weight the subtype mTORC1 sensitivities by how common each subtype is.
+
+    A breed that runs to high-grade T-cell lymphoma sits in the subtype where mTOR inhibition
+    is mechanistically most plausible as protective, and a breed that runs to B-cell sits in
+    the one where it is least. Pass ``subtype_shares`` to score a particular breed.
+    """
+    shares = dict(subtype_shares or LYMPHOMA_SUBTYPES)
+    table = dict(sensitivity or LYMPHOMA_SUBTYPE_MTOR_SENSITIVITY)
+    total = sum(shares.values())
+    if total <= 0.0:
+        raise ValueError("subtype shares must sum above zero")
+    return float(sum(shares[k] * table.get(k, 1.0) for k in shares) / total)
+
+
+def canine_lymphoma_type(
+    *,
+    subtype_shares: Mapping[str, float] | None = None,
+    ebv_positive_fraction: float = PTLD_EBV_POSITIVE_FRACTION,
+    immune_multiplier: float = LYMPHOID_IMMUNE_SURVEILLANCE_MULTIPLIER,
+) -> TumourType:
+    """Build the canine lymphoma tumour type, optionally for a breed's own subtype mix."""
+    if not 0.0 <= ebv_positive_fraction <= 1.0:
+        raise ValueError("ebv_positive_fraction must lie in [0, 1]")
+    return TumourType(
+        name="lymphoma",
+        share_of_cancer_deaths=CANINE_LYMPHOMA_SHARE_OF_CANCER_DEATHS,
+        median_age_at_death_years=CANINE_LYMPHOMA_MEDIAN_AGE_AT_DEATH_YEARS,
+        promotion_multiplier=lymphoma_promotion_multiplier(subtype_shares),
+        immune_multiplier=immune_multiplier,
+        # Only the non-viral share of the transplant mechanism carries to a dog.
+        transferable_immune_fraction=1.0 - ebv_positive_fraction,
+        basis=(
+            "share from Agria lymphosarcoma codes; median age from Lewis 2018; promotion "
+            "multiplier from the subtype pathway split (Elvers 2015, Owens 2024, Comazzi "
+            "2018); transferable immune fraction from the EBV-negative share of PTLD "
+            "(Luskin 2015) against zero evidence of a viral driver in dogs (Waugh 2015)"
+        ),
+    )
+
+
+def _cause_specific_outcome(
+    ages: npt.NDArray[np.float64],
+    target: npt.NDArray[np.float64],
+    others: npt.NDArray[np.float64],
+) -> tuple[float, float]:
+    """Lifetime probability of dying of one cause, and the median age at that death."""
+    total = target + others
+    dx = float(ages[1] - ages[0])
+    cumulative = np.cumsum(total) * dx
+    survival = np.exp(-cumulative)
+    density = target * survival
+    share = float(_trapz(density, dx))
+    if share <= 0.0:
+        return 0.0, float("nan")
+    running = np.cumsum(density) * dx
+    half = 0.5 * running[-1]
+    index = int(np.searchsorted(running, half))
+    if index >= ages.size:
+        return share, float(ages[-1])
+    return share, float(ages[index])
+
+
+def fit_lymphoid_component(
+    dog: DogProfile,
+    tumour: TumourType,
+    *,
+    lam_per_year: float = 3.0,
+    steps_per_year: int = 24,
+) -> tuple[
+    npt.NDArray[np.float64],
+    npt.NDArray[np.float64],
+    npt.NDArray[np.float64],
+    float,
+    CarcinogenesisParams,
+]:
+    """Split a dog's cancer hazard into a lymphoid and a solid part, in hazard space.
+
+    Returns ``(ages, lymphoid_hazard, solid_hazard, noncancer_level, lymphoid_params)``.
+
+    Two measured constraints pin the lymphoid part: its share of cancer deaths (16%) and its
+    median age at death (7.96 years, against 10.33 all-cause). Two free parameters answer
+    them - the level, which sets the share, and the clone net growth rate, which sets how
+    early the deaths fall.
+
+    The fitted net growth comes out NEGATIVE, and that is the substantive finding of this
+    layer rather than a fitting artefact. Scaling any component of an expanding-clone hazard
+    cannot produce an early median, because the shape is the same at every level: scaled to
+    16%, an all-cancer-shaped hazard still has its median at 12.4 years. Working the shapes
+    out directly, a hazard flat in age gives a median of 7.6 years and one with zero clone net
+    growth gives 8.7, so the measured 7.96 sits between them and requires clones that are
+    cleared slightly faster than they divide.
+
+    That is a sensible thing for lymphoid tissue specifically. Most initiated lymphocyte
+    clones die rather than expand - negative selection and activation-induced death are the
+    normal fate of an unselected clone - so malignancy arises from a pool that turns over
+    instead of accumulating. It is also what makes lymphoma's age curve flat, which is what
+    Fleming 2011 measured across 74,556 dogs: the risk of death rose with age for
+    cardiovascular, endocrine and urogenital causes "but not because of hematopoietic" ones.
+    A flat hazard against a rising competing hazard collects its deaths early, which is the
+    mechanism by which lymphoma kills two and a half years before the average tumour.
+
+    It has a direct consequence for the rapamycin question, and it is not the convenient one:
+    a drug acting on the clone division rate has LESS exponential leverage on a pool that is
+    not expanding, because there is no exponent for it to work on. The lymphoid promotion
+    channel is therefore weaker than the all-tumour one, before any lineage multiplier is
+    applied. Whether rapamycin still comes out protective for lymphoma depends on that
+    against the raised immune cost, which is the thing worth computing.
+    """
+    params, level = baseline_params(dog, lam_per_year=lam_per_year, steps_per_year=steps_per_year)
+    horizon = dog.expected_lifespan_years * 2.2
+    ages, total_cancer = hazard_curve(params, horizon_years=horizon, steps_per_year=steps_per_year)
+    slope = noncancer_slope(dog.weight_kg)
+    other = _noncancer_hazard(ages, level, slope=slope)
+    cancer_share, _ = _cause_specific_outcome(ages, total_cancer, other)
+    target_share = tumour.share_of_cancer_deaths * cancer_share
+
+    def shaped(net_growth: float) -> npt.NDArray[np.float64]:
+        trial = CarcinogenesisParams(
+            nu_per_year=params.nu_per_year,
+            lam_per_year=params.lam_per_year,
+            mu2_per_year=params.mu2_per_year,
+            net_growth_per_year=net_growth,
+        )
+        _, hazard = hazard_curve(trial, horizon_years=horizon, steps_per_year=steps_per_year)
+        return hazard
+
+    def share_scale(shape: npt.NDArray[np.float64]) -> float:
+        """Factor on a hazard shape that makes its cause-specific share hit the target."""
+        low, high = 1e-12, 1e6
+        for _ in range(60):
+            mid = math.sqrt(low * high)
+            trial = mid * shape
+            share, _ = _cause_specific_outcome(
+                ages, trial, other + np.maximum(total_cancer - trial, 0.0)
+            )
+            if share < target_share:
+                low = mid
+            else:
+                high = mid
+        return float(math.sqrt(low * high))
+
+    def scaled_to_share(shape: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+        # Deliberately not clipped to the all-tumour hazard. A flat lymphoid hazard exceeds it
+        # in the first year or two, because the all-tumour MVK curve starts from essentially
+        # zero at birth while real canine lymphoma does not - the youngest case in the
+        # reference cohort was eight months old. The model's early-age exponent is already a
+        # known mismatch (about 2.0 against the 3 that four rate-limiting stages imply), so
+        # clipping to it would be enforcing the weaker of the two curves. The absolute hazards
+        # there are tiny and almost no deaths fall in that window, but clipping also broke the
+        # correspondence between the fitted curve and the parameters that generate it, which
+        # is what the drug effect has to be run through.
+        return share_scale(shape) * shape
+
+    # Lower net growth flattens the hazard, which moves the deaths earlier.
+    low, high = -0.60, params.net_growth_per_year
+    best = scaled_to_share(shaped(low))
+    net_growth = low
+    for _ in range(30):
+        mid = 0.5 * (low + high)
+        candidate = scaled_to_share(shaped(mid))
+        _, median = _cause_specific_outcome(
+            ages, candidate, other + np.maximum(total_cancer - candidate, 0.0)
+        )
+        if math.isnan(median) or median > tumour.median_age_at_death_years:
+            high = mid
+        else:
+            low = mid
+        best, net_growth = candidate, mid
+    lymphoid = best
+    solid = np.maximum(total_cancer - lymphoid, 0.0)
+    # The hazard is linear in the initiated-cell supply, so the share factor folds into nu
+    # exactly. Returning real parameters rather than only a curve is what lets the effect of a
+    # drug be run through the same solver as the all-tumour path instead of approximated.
+    lymphoid_params = CarcinogenesisParams(
+        nu_per_year=params.nu_per_year * share_scale(shaped(net_growth)),
+        lam_per_year=params.lam_per_year,
+        mu2_per_year=params.mu2_per_year,
+        net_growth_per_year=net_growth,
+    )
+    return ages, lymphoid, solid, level, lymphoid_params
+
+
+def lymphoma_risk(
+    dog: DogProfile,
+    effect: AgentOncoEffect,
+    *,
+    exposure: ExposureProfile | None = None,
+    tumour: TumourType | None = None,
+    lam_per_year: float = 3.0,
+    steps_per_year: int = 24,
+    immune_channel: bool = False,
+    rejuvenation_gain: float = 0.35,
+    suppression_loss: float = 0.60,
+) -> tuple[float, float, dict[str, float]]:
+    """Score one agent against the lymphoid component alone.
+
+    Returns ``(baseline_lymphoma_death_probability, treated_probability, channel_effects)``.
+
+    The lymphoid channels differ from the all-tumour ones in three ways, and they do not all
+    favour the same answer:
+
+      * Promotion is weighted by the subtype mTORC1 sensitivities, which is slightly BELOW
+        one across all breeds because two thirds of canine lymphoma is B-cell and the B-cell
+        side runs on TRAF3 and non-canonical NF-kB rather than on mTOR.
+      * Promotion also has less leverage to begin with, because the fitted lymphoid clone net
+        growth is negative - a drug that slows clone division has no exponent to work on when
+        the pool is not expanding.
+      * The immune clearance weight is doubled, because lymphoid malignancy is the cancer that
+        immunosuppression is best documented to raise. But the LOSS arm of it is then cut to
+        the EBV-negative share of post-transplant lymphoproliferative disease, because the
+        virus-rescued lesion that the transplant warning describes has no counterpart in a
+        dog: EBV qPCR was negative in 0 of 111 canine lymphoma tissues, EBER in situ
+        hybridisation in 0 of 10 and degenerate herpesvirus PCR in 0 of 112. The gain arm
+        keeps the full lymphoid weight, because an improvement in immune function from
+        intermittent mTOR inhibition is not virus-dependent.
+    """
+    tumour = tumour or canine_lymphoma_type()
+    ages, lymphoid, solid, level, lymphoid_params = fit_lymphoid_component(
+        dog, tumour, lam_per_year=lam_per_year, steps_per_year=steps_per_year
+    )
+    other = _noncancer_hazard(ages, level, slope=noncancer_slope(dog.weight_kg))
+
+    effects = dict(effect.as_mapping())
+    effects["promotion"] *= tumour.promotion_multiplier
+    if immune_channel and exposure is not None:
+        weight = dog.immune_clearance_weight() * tumour.immune_multiplier
+        gain = rejuvenation_gain * exposure.mtorc1_engagement
+        gain *= (1.0 - exposure.lymphocyte_suppression) ** 2
+        loss = suppression_loss * exposure.lymphocyte_suppression
+        loss *= tumour.transferable_immune_fraction
+        effects["clearance"] += weight * (gain - loss)
+
+    baseline, _ = _cause_specific_outcome(ages, lymphoid, other + solid)
+    # Run the channel changes through the same solver the all-tumour path uses, rather than
+    # through a closed form. A first version of this used the steady-state pool size as a
+    # shortcut and got the relative weight of the two channels wrong, because a subcritical
+    # clone pool's size goes as 1 / (clearance - division) and the fitted lymphoid pool sits
+    # only just subcritical - so a modest cut in clearance can tip it into true expansion, and
+    # no algebraic ratio captures that. It is exactly the regime the question is about, so it
+    # has to be solved rather than approximated.
+    _, treated_hazard = hazard_curve(
+        lymphoid_params,
+        horizon_years=float(ages[-1]),
+        steps_per_year=steps_per_year,
+        effects=effects,
+        effects_from_year=dog.effective_age_years,
+    )
+    treated, _ = _cause_specific_outcome(ages, treated_hazard, other + solid)
+    return float(baseline), float(treated), effects
+
+
 def load_onco_knowledge(path: Path | None = None) -> dict[str, Any]:
     """Load the curated per-agent cancer-channel knowledge file."""
     with (path or _KNOWLEDGE).open(encoding="utf-8") as handle:
@@ -1467,10 +1870,15 @@ def lifetime_cancer_risk(
     *,
     effects: Mapping[str, float] | None = None,
     start_age_years: float | None = None,
+    until_age_years: float | None = None,
     lam_per_year: float = 3.0,
     steps_per_year: int = 12,
 ) -> tuple[float, float]:
     """Lifetime cancer-death probability and median survival for a dog, with or without a drug.
+
+    ``until_age_years`` ends the exposure, for a course that was given for a period and then
+    stopped. Note that the residual is not zero: clones that expanded or were culled while it
+    ran are still there afterwards.
 
     Returns ``(cancer_death_probability, median_survival_years)``.
     """
@@ -1488,7 +1896,8 @@ def lifetime_cancer_risk(
         effects_from_year=(
             start_age_years if start_age_years is not None else dog.effective_age_years
         ),
-        age_shift_years=dog.biological_age_offset_years,
+        effects_until_year=until_age_years,
+        clones_at_birth=params.nu_per_year * max(0.0, dog.biological_age_offset_years),
     )
     other = _noncancer_hazard(ages, level, slope=noncancer_slope(dog.weight_kg))
     p_cancer, _p_other, median = _outcome_shares(ages, cancer, other)

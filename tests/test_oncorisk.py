@@ -428,3 +428,106 @@ def test_a_dog_makes_its_own_ascorbate_so_a_supplement_is_a_fraction_of_it() -> 
     """A dog is not a human for vitamin C, and the model has to know it."""
     assert o.ascorbate_fractional_load(8.8) == pytest.approx(0.22, abs=0.01)
     assert o.ascorbate_fractional_load(0.0) == 0.0
+
+
+def test_lymphoid_fit_hits_both_of_its_measured_constraints() -> None:
+    """The lymphoid split must reproduce lymphoma's share AND its age at death.
+
+    Two constraints, two free parameters. The share alone is not enough: scaled to 16%, an
+    all-cancer-shaped hazard still has its median at 12.4 years rather than the measured 7.96,
+    which is what forced the net clone growth to be fitted rather than assumed.
+    """
+    dog = o.DogProfile(weight_kg=30.0, age_years=10.0)
+    tumour = o.canine_lymphoma_type()
+    ages, lymphoid, solid, level, params = o.fit_lymphoid_component(dog, tumour)
+    other = o._noncancer_hazard(ages, level, slope=o.noncancer_slope(30.0))
+    share_ly, median_ly = o._cause_specific_outcome(ages, lymphoid, other + solid)
+    share_so, _ = o._cause_specific_outcome(ages, solid, other + lymphoid)
+    assert share_ly / (share_ly + share_so) == pytest.approx(
+        tumour.share_of_cancer_deaths, abs=0.005
+    )
+    assert median_ly == pytest.approx(tumour.median_age_at_death_years, abs=0.1)
+
+
+def test_lymphoid_clones_turn_over_rather_than_expand() -> None:
+    """The fitted lymphoid net growth must be negative, and the pool barely subcritical.
+
+    This is the structural claim of the layer: lymphoma kills earlier than solid tumours while
+    having a flatter age curve, which an expanding clone cannot do. It also sets up the thing
+    the rapamycin answer turns on - the pool sits close enough to criticality that a modest
+    change in clearance matters more than its size suggests.
+    """
+    dog = o.DogProfile(weight_kg=30.0, age_years=10.0)
+    _, _, _, _, params = o.fit_lymphoid_component(dog, o.canine_lymphoma_type())
+    assert params.net_growth_per_year < 0.0
+    assert params.delta_per_year > params.lam_per_year
+    assert 0.0 < params.delta_per_year - params.lam_per_year < 0.5
+
+
+def test_lymphoid_params_reproduce_the_fitted_curve_exactly() -> None:
+    """The returned parameters must regenerate the fitted hazard.
+
+    Without this the drug effect would have to be approximated in closed form instead of run
+    through the solver, and a first version that did exactly that got the relative weight of
+    the promotion and clearance channels wrong.
+    """
+    dog = o.DogProfile(weight_kg=30.0, age_years=10.0)
+    ages, lymphoid, _solid, _level, params = o.fit_lymphoid_component(dog, o.canine_lymphoma_type())
+    _, regenerated = o.hazard_curve(params, horizon_years=float(ages[-1]), steps_per_year=24)
+    assert np.allclose(regenerated, lymphoid, rtol=1e-8, atol=1e-18)
+
+
+def test_the_transplant_warning_only_partly_transfers_to_a_dog() -> None:
+    """More of PTLD being viral must mean less of it carries to a dog."""
+    assert (
+        o.canine_lymphoma_type(ebv_positive_fraction=0.90).transferable_immune_fraction
+        < o.canine_lymphoma_type(ebv_positive_fraction=0.48).transferable_immune_fraction
+    )
+
+
+def test_lymphoma_promotion_multiplier_follows_the_subtype_pathway_split() -> None:
+    """A T-cell-weighted breed must score above a B-cell-weighted one.
+
+    The mTOR evidence in canine lymphoma sits on the T-cell side; the B-cell side runs on
+    TRAF3 and non-canonical NF-kB, which rapamycin does not touch.
+    """
+    boxer = o.lymphoma_promotion_multiplier(
+        {"b_cell": 0.25, "t_cell_high_grade": 0.60, "t_zone": 0.15}
+    )
+    rottweiler = o.lymphoma_promotion_multiplier(
+        {"b_cell": 0.95, "t_cell_high_grade": 0.03, "t_zone": 0.02}
+    )
+    assert boxer > 1.0 > rottweiler
+    assert o.lymphoma_promotion_multiplier() < 1.0
+
+
+def test_weekly_rapamycin_is_protective_for_lymphoma_under_both_pk_scenarios() -> None:
+    """The headline lymphoma result, with the reason it is weaker than the all-tumour one."""
+    dog = o.DogProfile(weight_kg=30.0, age_years=10.0)
+    promotion = o.calibrate_mtor_promotion()
+    for scenario in ("enteric_patent", "immediate_release"):
+        exposure = o.rapamycin_exposure(scenario)
+        effect = o.AgentOncoEffect(
+            agent_id="142-rapamycin",
+            promotion=promotion * exposure.mtorc1_engagement,
+            clearance=0.05 * exposure.mtorc1_engagement,
+        )
+        baseline, treated, _channels = o.lymphoma_risk(
+            dog, effect, exposure=exposure, immune_channel=True
+        )
+        assert treated < baseline
+        # Weaker than the all-tumour answer, because the lymphoid pool is not expanding.
+        assert (treated - baseline) / baseline > -0.20
+
+
+def test_a_finite_course_is_worth_far_less_than_a_lifelong_one() -> None:
+    """Six months of an exposure must score well under the same exposure continued for life."""
+    dog = o.DogProfile(weight_kg=16.0, age_years=10.0)
+    effects = {"promotion": 0.02, "clearance": -0.02}
+    base, _ = o.lifetime_cancer_risk(dog, start_age_years=10.0)
+    short, _ = o.lifetime_cancer_risk(
+        dog, effects=effects, start_age_years=10.0, until_age_years=10.5
+    )
+    lifelong, _ = o.lifetime_cancer_risk(dog, effects=effects, start_age_years=10.0)
+    assert base < short < lifelong
+    assert (short - base) < 0.25 * (lifelong - base)
