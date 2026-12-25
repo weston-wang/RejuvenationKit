@@ -19,7 +19,8 @@ FIRST = ["Venison & Squash", "Chicken & Rice", "Fish & Sweet Potato"]
 SECOND = ["Venison & Squash", "Chicken & Rice", "Pork (JustFresh Home-Cooked)"]
 
 
-def mean(names, idx):
+def mean(names: list[str], idx: int) -> float:
+    """Average one field of the rotated recipes."""
     return sum(RECIPES[n][idx] for n in names) / len(names)
 
 
@@ -40,7 +41,7 @@ print(
     f"  {'six-month average':40s} {iu_all:5.1f} IU/kg DM -> "
     f"{iu_all * FOOD_G_DM / 1000 * IU2MG:.2f} mg aTE/kg/day"
 )
-print(f"  (SELECT's per-kg dose for comparison: 2.09 mg aTE/kg/day)\n")
+print("  (SELECT's per-kg dose for comparison: 2.09 mg aTE/kg/day)\n")
 
 d = o.DogProfile(weight_kg=DOG_KG, age_years=10.0)
 base, _ = o.lifetime_cancer_risk(d, start_age_years=10.0)
