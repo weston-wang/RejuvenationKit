@@ -1742,6 +1742,201 @@ def lymphoma_risk(
     return float(baseline), float(treated), effects
 
 
+# ---------------------------------------------------------------------------
+# Vitamin E, reworked
+# ---------------------------------------------------------------------------
+#
+# The first version of this term charged a flat harm from any vitamin E dose, scaled against
+# SELECT's dose compared PER KG to a human. Applied to a dog eating an ordinary complete diet
+# it said the FOOD was carrying most of the effect, which is a reductio: commercial dog foods
+# range about sixfold in vitamin E and nobody has reported canine cancer tracking that range.
+# Four things were wrong, and they do not all push the same way.
+#
+#   1. HUMAN-TO-DOG SCALING WAS LINEAR IN BODY WEIGHT. Interspecies dose equivalence goes by
+#      metabolic rate, not mass. A smaller animal turns over more per kg, so the same mg/kg is
+#      a smaller dose to a dog than to a human. Now scaled by body weight to the 0.75, which
+#      also makes the threshold depend on the dog's size - a small dog tolerates more per kg.
+#
+#   2. THERE WAS NO BENEFICIAL REGION. Vitamin E is an essential nutrient before it is
+#      anything else, and deficiency causes exactly the oxidative membrane and DNA damage that
+#      the initiation channel represents. So the protective arm has to saturate AT the
+#      requirement, and only the excess above it can buy the promotion and clearance harms.
+#      That produces a genuine U-shape with its minimum near the requirement, which is both
+#      what the biology says and what the low-dose arm of ATBC hints at.
+#
+#   3. THE REQUIREMENT IS NOT A CONSTANT. Polyunsaturated fat consumes tocopherol during
+#      membrane peroxidation, so a dog on fresh food with added fish oil genuinely needs more.
+#      Part of a high-vitamin-E recipe is paying for its own fat, not suppressing the
+#      oxidative pressure that culls initiated clones.
+#
+#   4. THE MAGNITUDE CAME FROM ONE ORGAN. SELECT raised PROSTATE cancer 17%; total cancer
+#      across all sites was not significantly raised, and ATBC's alpha-tocopherol arm gave
+#      lung cancer RR 0.99 (0.87-1.13). The mechanism itself does look general - the promotion
+#      findings span mouse lung, mouse melanoma and human prostate - but a coefficient fitted
+#      to the one significant single-organ result and then applied to every tumour cannot also
+#      satisfy the all-site null. Both readings are now carried explicitly instead of the
+#      harmful one being silently assumed.
+
+NRC_DOG_VITAMIN_E_MG_PER_1000_KCAL = 7.5
+"""NRC 2006 recommended allowance for adult dogs at maintenance, mg alpha-tocopherol."""
+
+DOG_MAINTENANCE_KCAL_PER_KG_075 = 110.0
+"""Maintenance energy for an adult dog, kcal per kg of body weight to the 0.75 per day."""
+
+VITAMIN_E_MG_PER_G_PUFA = 0.6
+"""Extra alpha-tocopherol needed per gram of polyunsaturated fat.
+
+The conventional range is 0.5 to 1.0 mg per gram. Held near the bottom, because the high end
+would excuse more of a rich recipe's vitamin E as nutritionally spoken for and that is the
+direction that flatters the food.
+"""
+
+SELECT_HUMAN_KG = 86.3
+SELECT_ALPHA_TE_MG_DAY = 180.0
+"""SELECT's 400 IU/day of all-rac-alpha-tocopheryl acetate, as alpha-tocopherol equivalents."""
+
+SELECT_ALL_CANCER_HR = 1.07
+SELECT_ALL_CANCER_HR_BOUNDS = (0.96, 1.19)
+"""SELECT's vitamin E arm, ALL cancers combined: HR 1.07, 99% CI 0.96-1.19, P = .13.
+
+1,190 events against 1,108 on placebo (Klein 2011, JAMA 306:1549-56, Table 5). This is the
+number the vitamin E term is now calibrated to, and using it rather than the prostate result
+is the main correction. Three reasons it is the right anchor:
+
+  * It is the endpoint this model actually represents. The model computes a cancer-death
+    probability over all tumours; the prostate figure answers a different question.
+  * It is not a null that forces the effect to zero. The point estimate sits in the harmful
+    direction, and lung (HR 1.11) and colorectal (HR 1.09) both nudge the same way, so the
+    mechanism does look general - which the mouse work supports, since those findings are in
+    lung and melanoma, not prostate.
+  * It comes with an interval, so the band is measured instead of invented. The lower bound
+    of 0.96 means a small protective all-site effect is not excluded, and that bound is
+    carried rather than hidden.
+
+The prostate-specific HR of 1.17 is kept as the single-organ worst case. It cannot be the
+all-tumour coefficient, because a coefficient fitted to it and applied to every site would
+contradict the all-site measurement from the same trial and the same participants.
+"""
+
+CANINE_PROSTATE_SHARE_OF_TUMOURS = 0.006
+"""Prostate tumours as a share of canine neoplasia.
+
+Canine prostate carcinoma is rare and most pet dogs are neutered, which removes the androgen
+drive the human finding depends on. Retained only to show why the prostate reading cannot
+simply be transferred to a dog, not used as a scaling factor.
+"""
+
+
+def metabolic_dose_equivalent(
+    mg_per_kg_day: float, *, from_kg: float, to_kg: float, exponent: float = 0.75
+) -> float:
+    """Convert a dose per kg between species by metabolic rate rather than by mass.
+
+    A dose that is ``mg_per_kg_day`` in an animal of ``from_kg`` is the same physiological
+    dose at this many mg/kg/day in an animal of ``to_kg``. Because the exponent is below one,
+    the smaller animal's equivalent is LARGER per kg: SELECT's 2.09 mg/kg in an 86 kg man is
+    3.2 mg/kg in a 16 kg dog and 2.7 mg/kg in a 30 kg dog.
+    """
+    if from_kg <= 0.0 or to_kg <= 0.0:
+        raise ValueError("body weights must be positive")
+    total = mg_per_kg_day * from_kg
+    return float(total * (to_kg / from_kg) ** exponent / to_kg)
+
+
+def dog_vitamin_e_requirement(weight_kg: float, *, pufa_g_per_kg_day: float = 0.0) -> float:
+    """Give a dog's alpha-tocopherol requirement, in mg/kg body weight/day.
+
+    Raised by polyunsaturated fat intake, because peroxidation of membrane PUFA consumes
+    tocopherol. A dog on fresh food with added fish oil genuinely needs more, so part of a
+    high-vitamin-E recipe is paying for its own fat rather than acting on tumour clearance.
+    """
+    if weight_kg <= 0.0:
+        raise ValueError("weight_kg must be positive")
+    if pufa_g_per_kg_day < 0.0:
+        raise ValueError("pufa_g_per_kg_day must not be negative")
+    kcal = DOG_MAINTENANCE_KCAL_PER_KG_075 * weight_kg**0.75
+    base = NRC_DOG_VITAMIN_E_MG_PER_1000_KCAL * kcal / 1000.0 / weight_kg
+    return float(base + VITAMIN_E_MG_PER_G_PUFA * pufa_g_per_kg_day)
+
+
+def vitamin_e_channels(
+    dose_mg_per_kg_day: float,
+    *,
+    weight_kg: float,
+    pufa_g_per_kg_day: float = 0.0,
+    target_hr: float = SELECT_ALL_CANCER_HR,
+) -> dict[str, float]:
+    """Cancer channels for a vitamin E intake, with a beneficial region below the requirement.
+
+    ``target_hr`` is the all-cancer hazard ratio the harm arm is sized against. It defaults to
+    SELECT's measured 1.07; pass the ends of its 99% interval, 0.96 and 1.19, for the band.
+
+    Below the requirement the protective initiation arm is in play and nothing else is: that
+    is a deficiency being corrected. Above it, the excess buys promotion and loss of clearance
+    on the saturating curve, measured against the metabolically scaled trial dose.
+    """
+    if dose_mg_per_kg_day < 0.0:
+        raise ValueError("dose must not be negative")
+    requirement = dog_vitamin_e_requirement(weight_kg, pufa_g_per_kg_day=pufa_g_per_kg_day)
+    anchor = metabolic_dose_equivalent(
+        SELECT_ALPHA_TE_MG_DAY / SELECT_HUMAN_KG, from_kg=SELECT_HUMAN_KG, to_kg=weight_kg
+    )
+    # Protective arm: deficiency correction, complete at the requirement.
+    sufficiency = min(1.0, dose_mg_per_kg_day / requirement) if requirement > 0.0 else 1.0
+    # Harmful arm: only the excess counts, against the trial's own excess.
+    excess = max(0.0, dose_mg_per_kg_day - requirement)
+    anchor_excess = max(anchor - requirement, 1e-9)
+    half = DOSE_RESPONSES["031-vitamin-e"].half_saturating_mg_per_kg_day
+    saturation = excess / (excess + half)
+    anchor_saturation = anchor_excess / (anchor_excess + half)
+    harm = saturation / max(anchor_saturation, 1e-12)
+    harm *= calibrate_vitamin_e_harm(round(target_hr, 4), weight_kg=round(weight_kg, 2))
+    return {
+        "initiation": -0.014 * sufficiency,
+        "promotion": 0.024 * harm,
+        "clearance": -0.030 * harm,
+        "conversion": 0.0,
+    }
+
+
+@lru_cache(maxsize=256)
+def calibrate_vitamin_e_harm(
+    target_hr: float = SELECT_ALL_CANCER_HR,
+    *,
+    weight_kg: float = 30.0,
+    age_years: float = 10.0,
+    lam_per_year: float = 3.0,
+) -> float:
+    """Scale on the vitamin E harm channels that reproduces a measured all-cancer hazard ratio.
+
+    Bisected so that a dog given the metabolically scaled equivalent of SELECT's dose, over
+    and above its requirement, shows that trial's all-cancer hazard ratio. The curated
+    coefficients become a shape and this fixes their size against a measurement, in the same
+    way rapamycin's promotion coefficient is fixed against Knoll's malignancy hazard ratio.
+
+    A target at or below 1.0 returns 0.0: the harm arm is switched off rather than inverted,
+    because a protective all-site effect would be the deficiency arm's business, not this one.
+    """
+    if target_hr <= 1.0:
+        return 0.0
+    dog = DogProfile(weight_kg=weight_kg, age_years=age_years)
+    shape = {"promotion": 0.024, "clearance": -0.030}
+    low, high = 0.0, 40.0
+    for _ in range(40):
+        mid = 0.5 * (low + high)
+        ratio = hazard_ratio(
+            dog,
+            {channel: mid * value for channel, value in shape.items()},
+            window_years=5.0,
+            lam_per_year=lam_per_year,
+        )
+        if ratio < target_hr:
+            low = mid
+        else:
+            high = mid
+    return float(0.5 * (low + high))
+
+
 def load_onco_knowledge(path: Path | None = None) -> dict[str, Any]:
     """Load the curated per-agent cancer-channel knowledge file."""
     with (path or _KNOWLEDGE).open(encoding="utf-8") as handle:

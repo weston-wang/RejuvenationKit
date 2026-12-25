@@ -531,3 +531,85 @@ def test_a_finite_course_is_worth_far_less_than_a_lifelong_one() -> None:
     lifelong, _ = o.lifetime_cancer_risk(dog, effects=effects, start_age_years=10.0)
     assert base < short < lifelong
     assert (short - base) < 0.25 * (lifelong - base)
+
+
+def test_interspecies_dose_scales_by_metabolic_rate_not_by_mass() -> None:
+    """A dose per kg must convert between species by body weight to the 0.75.
+
+    Because the exponent is below one, the smaller animal's equivalent dose is LARGER per kg.
+    Scaling linearly was what made ordinary dog food appear to sit above the trial dose.
+    """
+    human = o.SELECT_ALPHA_TE_MG_DAY / o.SELECT_HUMAN_KG
+    small = o.metabolic_dose_equivalent(human, from_kg=o.SELECT_HUMAN_KG, to_kg=15.65)
+    large = o.metabolic_dose_equivalent(human, from_kg=o.SELECT_HUMAN_KG, to_kg=30.0)
+    assert small > large > human
+    # Converting to the same species must change nothing.
+    assert o.metabolic_dose_equivalent(
+        human, from_kg=o.SELECT_HUMAN_KG, to_kg=o.SELECT_HUMAN_KG
+    ) == pytest.approx(human)
+
+
+def test_vitamin_e_requirement_rises_with_polyunsaturated_fat() -> None:
+    """Fish oil consumes tocopherol, so a dog on it genuinely needs more."""
+    plain = o.dog_vitamin_e_requirement(15.65)
+    on_oil = o.dog_vitamin_e_requirement(15.65, pufa_g_per_kg_day=0.1)
+    assert on_oil > plain
+    # Smaller dogs need more per kg, since the requirement tracks energy use.
+    assert o.dog_vitamin_e_requirement(5.0) > o.dog_vitamin_e_requirement(50.0)
+
+
+def test_vitamin_e_is_u_shaped_with_its_minimum_near_the_requirement() -> None:
+    """There must be a beneficial region below the requirement and harm only above it.
+
+    Vitamin E is an essential nutrient before it is anything else, and deficiency causes the
+    oxidative damage the initiation channel represents. The first version of this term had no
+    beneficial region at all, which is why it read any intake as harmful.
+    """
+    weight = 15.65
+    requirement = o.dog_vitamin_e_requirement(weight)
+    below = o.vitamin_e_channels(0.5 * requirement, weight_kg=weight)
+    at = o.vitamin_e_channels(requirement, weight_kg=weight)
+    above = o.vitamin_e_channels(6.0 * requirement, weight_kg=weight)
+    # The protective arm is complete at the requirement and goes no further.
+    assert at["initiation"] < below["initiation"] < 0.0
+    assert above["initiation"] == pytest.approx(at["initiation"])
+    # The harmful arms switch on only above it.
+    assert below["promotion"] == 0.0 and at["promotion"] == 0.0
+    assert above["promotion"] > 0.0 and above["clearance"] < 0.0
+
+
+def test_vitamin_e_harm_is_calibrated_to_the_measured_all_cancer_ratio() -> None:
+    """The size of the harm must come from SELECT's all-site result, not its prostate one.
+
+    A coefficient fitted to the prostate HR of 1.17 and applied to every tumour would
+    contradict the all-cancer HR of 1.07 measured in the same trial on the same participants.
+    The calibration is what cut the coefficients about sevenfold.
+    """
+    central = o.calibrate_vitamin_e_harm(o.SELECT_ALL_CANCER_HR)
+    upper = o.calibrate_vitamin_e_harm(o.SELECT_ALL_CANCER_HR_BOUNDS[1])
+    assert 0.0 < central < upper
+    # The lower bound of the interval allows no harm at all, and must not invert the arm.
+    assert o.calibrate_vitamin_e_harm(o.SELECT_ALL_CANCER_HR_BOUNDS[0]) == 0.0
+    assert o.calibrate_vitamin_e_harm(1.0) == 0.0
+    # Sanity: the calibrated scale must be well under the uncalibrated coefficients.
+    assert central < 0.5
+
+
+def test_ordinary_dog_food_no_longer_carries_most_of_the_effect() -> None:
+    """The reductio that prompted this rework must not reproduce.
+
+    Commercial dog foods range about sixfold in vitamin E and no one has reported canine
+    cancer tracking that range, so moving across the whole published range of one brand's
+    recipes must be a modest effect rather than a dominant one.
+    """
+    weight = 15.65
+    dog = o.DogProfile(weight_kg=weight, age_years=10.0)
+    base, _ = o.lifetime_cancer_risk(dog, start_age_years=10.0)
+    results = []
+    for iu_per_kg_dm in (80.0, 512.0):
+        dose = iu_per_kg_dm * 20.0 / 1000.0 * o.VITAMIN_E_IU_TO_ALPHA_TE_MG
+        effects = o.vitamin_e_channels(dose, weight_kg=weight)
+        probability, _ = o.lifetime_cancer_risk(dog, effects=effects, start_age_years=10.0)
+        results.append(100.0 * (probability - base) / base)
+    spread = results[1] - results[0]
+    assert 0.0 < spread < 6.0
