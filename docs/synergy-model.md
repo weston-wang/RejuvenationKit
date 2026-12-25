@@ -1127,3 +1127,27 @@ Two cautions travel with these numbers. The cancer model's own baseline share, 3
 38%, so the channel is, if anything, understated here. And an entry whose graph annotation
 already runs through senescent burden may be credited twice; of the entries that move by
 more than a point, only spermidine and fisetin are in that position.
+
+## What a dog actually eats
+
+`FOOD_G_PER_KG_BODY_WEIGHT` was a flat 20 g per kg of body weight a day, the 2%-of-weight
+rule of thumb, and the cancer thread was right to question it. It is wrong twice. A dog eats
+to meet an energy need, not a fraction of its weight, and that need scales with the
+three-quarter power of weight, so a fixed percentage overfeeds the big dogs and underfeeds
+the small ones. Intake is now derived from the energy:
+
+    grams a day = 110 kcal x kg^0.75 / kcal per gram of food
+
+At 3.8 kcal/g as fed that is 13.7 g/kg/day for the 20 kg reference dog, 19.4 for a 5 kg one
+and 11.5 for a 40 kg one. Every dose read off a share of the diet was therefore overstated
+by about 1.5, and every margin of exposure understated by the same. On a cooked fresh diet
+at 5 kcal/g the figure is 10.4, and the band across food types at 20 kg is roughly 11 to 15,
+so the as-fed kibble figure is kept as the conservative one for a harm model.
+
+What it moves in practice is almost nothing, which is worth recording as plainly as the
+error: only three of 161 entries state their dose as a share of the diet, and only one of
+them, spray-dried plasma, carries a risk number. Its dose falls from 800 to 548 mg/kg/day
+and its margin rises from 13.8 to 20.2, with its expected harm unchanged at 0.15 because
+that figure is a read-across from neighbours rather than a threshold of its own. No entry
+crosses a threshold and nothing on the decision sheet changes. The correction matters for
+the next per-diet dose, not for this run.

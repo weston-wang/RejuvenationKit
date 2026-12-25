@@ -777,3 +777,18 @@ def test_a_threshold_from_another_species_of_the_genus_costs_a_factor() -> None:
     matched = ToxEndpoint(**common)
     mismatched = ToxEndpoint(taxon_mismatch=True, **common)
     assert mismatched.uncertainty_factor == pytest.approx(matched.uncertainty_factor * 3.0)
+
+
+def test_food_intake_is_energy_based_and_scales_sublinearly() -> None:
+    """A dog eats to an energy need, so grams per kg of itself fall as it gets bigger."""
+    from rejuvenatekit.synergy.inference import food_g_per_kg_body_weight
+
+    small = food_g_per_kg_body_weight(5.0)
+    reference = food_g_per_kg_body_weight(20.0)
+    large = food_g_per_kg_body_weight(40.0)
+    assert small > reference > large
+    # Three-quarter power scaling: doubling the weight cuts grams per kg by 2 ** -0.25.
+    assert large / reference == pytest.approx(2.0**-0.25)
+    assert reference == pytest.approx(13.7, abs=0.1)
+    # Denser food means fewer grams for the same energy.
+    assert food_g_per_kg_body_weight(20.0, kcal_per_g=5.0) < reference

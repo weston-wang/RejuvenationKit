@@ -50,12 +50,15 @@ READ_ACROSS_FACTOR = SPECIES_FACTORS["read_across"]
 
 __all__ = [
     "FOOD_G_PER_KG_BODY_WEIGHT",
+    "FOOD_KCAL_PER_G_AS_FED",
+    "MAINTENANCE_KCAL_PER_KG075",
     "READ_ACROSS_FACTOR",
     "REFERENCE_WEIGHT_KG",
     "HypothesisSet",
     "MechanismHypothesis",
     "category_hypotheses",
     "derive_dose_per_kg",
+    "food_g_per_kg_body_weight",
     "load_hypotheses",
     "mixture_scores",
     "predict_margin",
@@ -215,10 +218,40 @@ def category_hypotheses(
     )
 
 
-# A dog to convert per-animal and per-diet doses against, and how much dry food such a dog
-# eats a day: about 2% of body weight, which is the standard maintenance figure.
+# A dog to convert per-animal and per-diet doses against, and how much food such a dog eats
+# a day. The old figure here was a flat 2% of body weight, taken from the rule of thumb and
+# wrong twice over: a dog eats to meet an energy need, not a fraction of its weight, and
+# that need scales with the three-quarter power of weight, so a fixed percentage overfeeds
+# the big dogs and underfeeds the small ones. Intake is now derived:
+#
+#     grams a day = maintenance energy / energy density = 110 kcal x kg^0.75 / kcal per gram
+#
+# 110 kcal/kg^0.75 is the usual adult pet-dog maintenance figure (the range given is 95 to
+# 130), and 3.8 kcal/g is ordinary dry food as fed. That gives 13.7 g/kg/day at the 20 kg
+# reference dog rather than 20, so every dose read off a share of the diet was overstated by
+# about a factor of 1.5 and every margin of exposure understated by the same.
+#
+# As fed, not dry matter: it is the conservative choice for a harm model, since a kibble at
+# 90% dry matter and a cooked fresh diet at 5 kcal/g of dry matter would both give a smaller
+# number. The band across those is roughly 11 to 15 g/kg/day at 20 kg.
 REFERENCE_WEIGHT_KG = 20.0
-FOOD_G_PER_KG_BODY_WEIGHT = 20.0
+MAINTENANCE_KCAL_PER_KG075 = 110.0
+FOOD_KCAL_PER_G_AS_FED = 3.8
+
+
+def food_g_per_kg_body_weight(
+    weight_kg: float = REFERENCE_WEIGHT_KG,
+    kcal_per_g: float = FOOD_KCAL_PER_G_AS_FED,
+) -> float:
+    """Give the grams of food a dog of this weight eats per kilogram of itself per day."""
+    if weight_kg <= 0 or kcal_per_g <= 0:
+        raise ValueError("weight and energy density must both be positive")
+    grams_per_day = MAINTENANCE_KCAL_PER_KG075 * weight_kg**0.75 / kcal_per_g
+    return float(grams_per_day / weight_kg)
+
+
+# The value at the reference dog, which is what the dose conversions below use.
+FOOD_G_PER_KG_BODY_WEIGHT = food_g_per_kg_body_weight()
 
 _PER_DAY = re.compile(
     r"(\d[\d,.]*)\s*(mg|g|mcg|iu)\b(?![\s/]*/?\s*kg)[^.;]{0,60}?"
@@ -260,7 +293,7 @@ def derive_dose_per_kg(text: str) -> tuple[float, str] | None:
             milligrams = milligrams / 1000.0 if found.group(2).lower() == "mcg" else milligrams
             per_kg = milligrams * FOOD_G_PER_KG_BODY_WEIGHT / 1000.0
             return per_kg, (
-                f"{found.group(0)} converted at {FOOD_G_PER_KG_BODY_WEIGHT:.0f} g of food "
+                f"{found.group(0)} converted at {FOOD_G_PER_KG_BODY_WEIGHT:.1f} g of food "
                 "per kg of body weight a day"
             )
     found = _PERCENT_OF_DIET.search(text)
@@ -269,7 +302,7 @@ def derive_dose_per_kg(text: str) -> tuple[float, str] | None:
         if value is not None:
             per_kg = value / 100.0 * FOOD_G_PER_KG_BODY_WEIGHT * 1000.0
             return per_kg, (
-                f"{found.group(0)} converted at {FOOD_G_PER_KG_BODY_WEIGHT:.0f} g of food "
+                f"{found.group(0)} converted at {FOOD_G_PER_KG_BODY_WEIGHT:.1f} g of food "
                 "per kg of body weight a day"
             )
     best: float | None = None
