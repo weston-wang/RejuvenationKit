@@ -9,9 +9,11 @@ from rejuvenatekit.synergy.individual import (
     Dog,
     Gompertz,
     IndividualFactors,
+    cancer_hazard_multiplier_for_share,
     cause_weight,
     exposure_multiplier,
     individual_risks,
+    lifespan_percent_from_cancer_change,
     start_age_band,
 )
 from rejuvenatekit.synergy.toxicity import load_toxicity
@@ -207,3 +209,23 @@ def test_the_toy_breed_cancer_share_stays_near_the_per_breed_data() -> None:
     assert shares["toy"]["neoplasia"] < shares["small"]["neoplasia"] < shares["medium"]["neoplasia"]
     for block in shares.values():
         assert sum(block.values()) == pytest.approx(1.0)
+
+
+def test_a_change_in_cancer_share_understates_the_change_in_hazard() -> None:
+    """Competing risks: a dog spared a tumour still dies of something else."""
+    multiplier = cancer_hazard_multiplier_for_share(10.9, 0.3271, 0.2851)
+    # The share fell by 12.8% relative; the hazard behind it fell by more than that.
+    assert 0.70 < multiplier < 0.85
+    assert (1.0 - multiplier) > (0.3271 - 0.2851) / 0.3271
+
+
+def test_cutting_cancer_buys_less_life_than_people_expect() -> None:
+    """The cancer hazard doubles every 1.73 years, so holding it down shifts little."""
+    modest = lifespan_percent_from_cancer_change(10.9, 0.3271, 0.2851)
+    assert 1.0 < modest < 2.5
+    halved = lifespan_percent_from_cancer_change(10.9, 0.3271, 0.3271 / 2)
+    assert halved < 8.0
+    assert halved > modest
+    # A small dog, whose deaths are less often neoplastic, gains less from the same change.
+    small = lifespan_percent_from_cancer_change(12.9, 0.20, 0.20 * 0.87)
+    assert small < modest

@@ -1077,3 +1077,53 @@ no-effect dose, three because an extract is not the powder it was measured on. T
 that deserves trust is not the raw ratio but the ratio after those divisions, and a dog
 NOAEL measured on the right constituent needs only 43x, which is why the turkey tail figure
 at 11x is the one worth improving and the cordyceps figure at 94x is not reassuring at all.
+
+## The channel the graph did not have
+
+Asked whether the mushroom blend has any benefit at all, the model said +0.6% on the
+lifespan scale, and that sat oddly beside the cancer-risk model's finding that the same
+blend cuts neoplastic deaths from 32.7% to 28.5% in a 30 kg dog. The explanation is
+structural and worth stating plainly: **of the mechanism graph's 77 nodes, not one is
+cancer.** The only node in that neighbourhood is senescent burden. So an agent whose effect
+runs through cancer risk scores its lifespan effect through whatever else it happens to
+touch, which for a mushroom blend is almost nothing.
+
+`lifespan_percent_from_cancer_change` closes that. It inverts the share into a hazard, which
+is not the same thing, because competing risks make a dog spared a tumour die of something
+else: a 12.8% relative fall in the share of neoplastic deaths needs a 21% fall in the cancer
+hazard behind it. Then it reads the change in median lifespan off the two-component
+mortality model.
+
+The size of the conversion is the surprise, and it goes against intuition in both
+directions. Cancer is a third of canine deaths, so halving it sounds like it should be worth
+years. It is worth about 5% of life, because the canine cancer hazard doubles every 1.73
+years: holding it down shifts the curve by the logarithm of the multiplier over that rate,
+about eight months, and the non-cancer hazard, doubling every 2.8 years, closes most of the
+gap. A 13% relative cut is worth 1.2 to 1.6%, and less in a small dog, whose deaths are less
+often neoplastic.
+
+`tools/run_cancer_channel.py` applies this to every entry both models cover, 121 of them,
+and writes `lifespan_with_cancer.csv`. What it moves:
+
+| Entry | Mechanism | Cancer channel | Total |
+| --- | --- | --- | --- |
+| Rapamycin | 13.1 | +2.4 | 15.5 |
+| Metformin / acarbose class | 7.8 | +1.8 | 9.6 |
+| Spermidine | 3.6 | +2.4 | 6.1 |
+| LOY-002 | 4.0 | +1.3 | 5.4 |
+| Mushroom blend | 0.6 | +1.6 | 2.2 |
+| Vitamin E | 4.1 | -2.6 | 1.5 |
+| GlyNAC | 0.9 | -2.7 | -1.8 |
+| N-acetylcysteine | 0.4 | -3.2 | -2.8 |
+
+Nothing changes order at the top, which is itself informative: the cancer channel is worth
+one to three points and the spread between the leading agents is larger than that. It
+rescues the two antioxidant entries from looking harmless - they lose more to the promotion
+channel than they gain anywhere else - and it moves the mushroom blend from 0.6 to 2.2,
+which is the edge of the model's 2.2-point resolution rather than comfortably inside it.
+
+Two cautions travel with these numbers. The cancer model's own baseline share, 32.7% at
+30 kg, is at the insurance-cohort end of the literature while the individual-dog model uses
+38%, so the channel is, if anything, understated here. And an entry whose graph annotation
+already runs through senescent burden may be credited twice; of the entries that move by
+more than a point, only spermidine and fisetin are in that position.

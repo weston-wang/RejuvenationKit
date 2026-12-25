@@ -59,9 +59,11 @@ __all__ = [
     "IndividualFactors",
     "StartAgeBand",
     "TwoComponentMortality",
+    "cancer_hazard_multiplier_for_share",
     "cause_weight",
     "exposure_multiplier",
     "individual_risks",
+    "lifespan_percent_from_cancer_change",
     "non_cancer_hazard",
     "start_age_band",
     "time_above_threshold_margin",
@@ -499,3 +501,54 @@ def individual_risks(
         if held is None or hazard > held.probability:
             out[endpoint.node] = OrganRisk(endpoint.node, hazard, margin, endpoint)
     return out
+
+
+def cancer_hazard_multiplier_for_share(
+    median_years: float, baseline_share: float, treated_share: float
+) -> float:
+    """Solve for the change in cancer hazard behind a change in the share of cancer deaths.
+
+    The cancer-risk model reports what it can measure against: the proportion of dogs whose
+    death is neoplastic, before and after. That is a lifetime cumulative quantity, and it is
+    not the hazard. Competing risks make the mapping non-linear, because a dog spared a
+    tumour does not become immortal: it dies of something else, so the share falls by less
+    than the hazard does. This inverts the mapping inside the same two-component structure
+    the rest of the individual model uses.
+    """
+    mortality = TwoComponentMortality.for_breed(median_years, baseline_share)
+
+    def share_at(multiplier: float) -> float:
+        scaled = TwoComponentMortality(
+            cancer_level=mortality.cancer_level * multiplier,
+            other_level=mortality.other_level,
+            other_rate=mortality.other_rate,
+            cancer_rate=mortality.cancer_rate,
+        )
+        return scaled.cancer_share()
+
+    return float(brentq(lambda m: share_at(m) - treated_share, 1e-4, 50.0))
+
+
+def lifespan_percent_from_cancer_change(
+    median_years: float, baseline_share: float, treated_share: float
+) -> float:
+    """Turn a modelled change in cancer deaths into a change in median lifespan, in percent.
+
+    This is the channel the mechanism graph does not have. Its 77 nodes carry no cancer
+    node at all, so an agent that works by lowering cancer risk scores its lifespan effect
+    through whatever else it touches, which is usually nothing. The conversion is worth
+    knowing in its own right, because it is smaller than people expect: the canine cancer
+    hazard doubles every 1.73 years, so holding it down shifts the curve by the logarithm of
+    the multiplier divided by that rate, and the non-cancer hazard then takes over. A 13%
+    relative fall in cancer deaths is worth about 1.2% of life in a 30 kg dog and 0.5% in a
+    5 kg one; even halving the cancer hazard buys about 5%.
+    """
+    multiplier = cancer_hazard_multiplier_for_share(median_years, baseline_share, treated_share)
+    mortality = TwoComponentMortality.for_breed(median_years, baseline_share)
+    treated = TwoComponentMortality(
+        cancer_level=mortality.cancer_level * multiplier,
+        other_level=mortality.other_level,
+        other_rate=mortality.other_rate,
+        cancer_rate=mortality.cancer_rate,
+    )
+    return float((treated.age_at_mortality(0.5) / mortality.age_at_mortality(0.5) - 1.0) * 100.0)
