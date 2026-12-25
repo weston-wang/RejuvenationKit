@@ -1,15 +1,23 @@
-import json
+"""Score the three ThorneVet formulas at the label dose, daily and twice weekly.
+
+Superseded for Wes's own dogs by tools/score_rotation.py, which scores what was actually
+given against the food's own contribution. This one answers the simpler question of what
+the products do at the dose on the tub.
+"""
+
 from rejuvenatekit.synergy.oncorisk import (
     CHANNELS,
-    DogProfile,
     DOSE_RESPONSES,
-    VITAMIN_E_IU_TO_ALPHA_TE_MG as IU2MG,
+    DogProfile,
     cysteine_equivalents_mg,
     lifetime_cancer_risk,
     load_onco_knowledge,
     nac_equivalent_mg,
     schedule_scale,
     selenium_scale,
+)
+from rejuvenatekit.synergy.oncorisk import (
+    VITAMIN_E_IU_TO_ALPHA_TE_MG as IU2MG,
 )
 
 ag = load_onco_knowledge()["agents"]
@@ -67,11 +75,13 @@ for product in ("joint", "heart", "liver"):
             solo = {c: k * ch.get(c, 0.0) for c in CHANNELS}
             t, _ = lifetime_cancer_risk(d, effects=solo, start_age_years=10.0)
             rows.append(
-                f"      {label:32s} dose x{dscale:.2f}  sched x{ss:.2f}  -> {100 * (t - base) / base:+6.2f}%"
+                f"      {label:32s} dose x{dscale:.2f}  sched x{ss:.2f}"
+                f"  -> {100 * (t - base) / base:+6.2f}%"
             )
         t, _ = lifetime_cancer_risk(d, effects=total, start_age_years=10.0)
         print(
-            f"  {sched}:  {100 * base:.1f}% -> {100 * t:.1f}%   ({100 * (t - base) / base:+.1f}% relative, {100 * (t - base):+.2f} points)"
+            f"  {sched}:  {100 * base:.1f}% -> {100 * t:.1f}%   "
+            f"({100 * (t - base) / base:+.1f}% relative, {100 * (t - base):+.2f} points)"
         )
         for r in rows:
             print(r)
