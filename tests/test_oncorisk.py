@@ -439,7 +439,7 @@ def test_lymphoid_fit_hits_both_of_its_measured_constraints() -> None:
     """
     dog = o.DogProfile(weight_kg=30.0, age_years=10.0)
     tumour = o.canine_lymphoma_type()
-    ages, lymphoid, solid, level, params = o.fit_lymphoid_component(dog, tumour)
+    ages, lymphoid, solid, level, _params = o.fit_lymphoid_component(dog, tumour)
     other = o._noncancer_hazard(ages, level, slope=o.noncancer_slope(30.0))
     share_ly, median_ly = o._cause_specific_outcome(ages, lymphoid, other + solid)
     share_so, _ = o._cause_specific_outcome(ages, solid, other + lymphoid)
