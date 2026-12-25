@@ -68,6 +68,7 @@ def main() -> None:
     args = parser.parse_args()
 
     cancer: dict[str, tuple[float, float]] = {}
+    raw: dict[str, dict[str, str]] = {}
     curve: dict[float, tuple[Any, Any, Any]] = {}
     for row in csv.DictReader(args.cancer.read_text(encoding="utf-8").splitlines()):
         base = _float(row.get("baseline_cancer_death_pct"))
@@ -75,15 +76,24 @@ def main() -> None:
         if base is None or treated is None:
             continue
         cancer[row["agent_id"]] = (base / 100.0, treated / 100.0)
+        raw[row["agent_id"]] = row
 
     rows = list(csv.DictReader(args.lifespan.read_text(encoding="utf-8").splitlines()))
     out_rows = []
     for row in rows:
         mechanism = _float(row.get("lifespan_percent_mean")) or 0.0
         pair = cancer.get(row["agent_id"])
+        row_cancer = raw.get(row["agent_id"])
         channel = None
         multiplier = None
-        if pair is not None:
+        lifelong = _float(row_cancer.get("lifelong_median_gain_months")) if row_cancer else None
+        if lifelong is not None:
+            # The cancer model's own from-birth figure, which is the scenario the mechanism
+            # model's percentages assume. Its age-10 columns belong in the per-dog section:
+            # a late start barely moves the median and the mean is the statistic that
+            # survives. See docs, "The channel the graph did not have".
+            channel = lifelong / 12.0 / args.median_years * 100.0
+        elif pair is not None:
             base, treated = pair
             if base not in curve:
                 curve[base] = _grid(args.median_years, base)
@@ -98,6 +108,16 @@ def main() -> None:
                 "mechanism_percent": round(mechanism, 2),
                 "cancer_hazard_multiplier": round(multiplier, 3) if multiplier else "",
                 "cancer_channel_percent": round(channel, 2) if channel is not None else "",
+                "cancer_channel_basis": (
+                    "lifelong median shift, cancer model"
+                    if row_cancer and row_cancer.get("lifelong_median_gain_months")
+                    else ("share inversion" if channel is not None else "")
+                ),
+                "dose_basis": (row_cancer or {}).get("dose_basis", ""),
+                "mean_gain_months_from_age_10": (row_cancer or {}).get(
+                    "mean_lifespan_gain_months", ""
+                ),
+                "conditional_gain_years": (row_cancer or {}).get("conditional_gain_years", ""),
                 "total_percent": round(mechanism + (channel or 0.0), 2),
                 "expected_harm": row.get("expected_harm", ""),
             }
