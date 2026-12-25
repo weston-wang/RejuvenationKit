@@ -667,3 +667,75 @@ def test_the_worst_organ_is_the_one_that_matters_most_not_the_likeliest() -> Non
     assert worst is not None
     assert worst.node == "CARDIAC_REPOLARIZATION"
     assert worst.expected_harm == pytest.approx(worst.probability * 0.9)
+
+
+def test_component_dose_overrides_the_agent_dose() -> None:
+    """A blend's threshold is compared against the component's dose, not the whole scoop."""
+    ToxEndpoint = _ToxEndpoint
+    endpoint = ToxEndpoint(
+        node="GENERAL_TOXICITY",
+        kind="dose_threshold_mg_per_kg_day",
+        value=100.0,
+        species="dog",
+        endpoint="NOAEL",
+        confidence=1.0,
+        basis="test",
+        component="turkey tail",
+        component_dose_mg_per_kg_day=10.0,
+    )
+    assert endpoint.dose_given(50.0) == 10.0
+    assert endpoint.margin_of_exposure(50.0) == pytest.approx(10.0)
+
+
+def test_powder_threshold_is_bridged_to_the_extract_by_the_yield() -> None:
+    """A NOAEL measured on the powder is worth less per gram of a concentrated extract."""
+    ToxEndpoint = _ToxEndpoint
+    powder = ToxEndpoint(
+        node="GENERAL_TOXICITY",
+        kind="dose_threshold_mg_per_kg_day",
+        value=2000.0,
+        species="rat",
+        endpoint="NOAEL",
+        confidence=1.0,
+        basis="test",
+        preparation="powder",
+        concentration_factor=10.0,
+    )
+    assert powder.oral_equivalent == pytest.approx(200.0)
+    # Rodent 3 times the unmeasured preparation factor 3.
+    assert powder.uncertainty_factor == pytest.approx(9.0)
+    assert powder.margin_of_exposure(10.0) == pytest.approx(200.0 / 9.0 / 10.0)
+
+
+def test_a_load_the_body_already_carries_charges_only_the_increment() -> None:
+    """Oxalate: the agent is charged the share of the load it adds, not the whole load."""
+    ToxEndpoint = _ToxEndpoint
+    endpoint = ToxEndpoint(
+        node="RENAL_TUBULAR_INJURY",
+        kind="dose_threshold_mg_per_kg_day",
+        value=5.28,
+        species="human",
+        endpoint="LOAEL",
+        confidence=1.0,
+        basis="test",
+        component_dose_mg_per_kg_day=0.785,
+        baseline_load_mg_per_kg_day=2.64,
+    )
+    hazard = endpoint.hazard(44.1)
+    assert hazard is not None
+    # The total load is over the adjusted threshold, so the probability at that load is
+    # near one; what the supplement adds to it is a fraction of a percentage point.
+    assert hazard < 0.02
+    bare = ToxEndpoint(
+        node="RENAL_TUBULAR_INJURY",
+        kind="dose_threshold_mg_per_kg_day",
+        value=5.28,
+        species="human",
+        endpoint="LOAEL",
+        confidence=1.0,
+        basis="test",
+        component_dose_mg_per_kg_day=0.785,
+    )
+    bare_hazard = bare.hazard(44.1)
+    assert bare_hazard is not None
+    assert bare_hazard > 0.5

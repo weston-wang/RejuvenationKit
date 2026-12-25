@@ -926,3 +926,74 @@ together: the doubling time barely moves with the share, 1.78 years at a share o
 against 1.82 at 0.53. A rate taken from one share can therefore be carried to another, and
 the tension that model found is inside its own carcinogenesis process rather than between
 the two models.
+
+## A blend is not an agent, and a powder is not an extract
+
+The mushroom blend was the entry that first showed the text-mining harm layer was measuring
+prose rather than risk, and it was still unscored after the margin-of-exposure model
+replaced that layer, for a reason the model stated honestly: its thresholds were measured on
+reishi powder and cordyceps mycelium while the product sells hot-water fruiting-body
+extracts, and dividing one by the other is arithmetic, not evidence. Two changes close that
+gap rather than reporting it.
+
+The first is that an endpoint can belong to a **component**. A ThorneVet-type scoop is
+100 mg each of five extracts, given at one scoop per 25 lb, so the dog gets 44.1 mg/kg/day
+of extract in all and 8.82 mg/kg/day of each mushroom. The thresholds belong to different
+mushrooms and different organs, so each endpoint now carries its own component dose and is
+compared against that, not against the weight of the scoop. Scoring the blend as one 44.1
+mg/kg/day agent against a reishi threshold overstates the reishi dose fivefold; scoring it
+against the whole scoop understates every component.
+
+The second is a **preparation bridge**, built the same way as the route bridge. A hot-water
+extract is the soluble part of several grams of dried mushroom concentrated into one gram,
+so a NOAEL measured on the powder understates what the same weight of extract does, by the
+extraction yield. The measured chaga extraction in the oxalate literature is 25 g of powder
+to 1 g of extract, i.e. 4%; mushroom hot-water yields generally run 4 to 20%. The model
+restates a powder threshold as `value / concentration_factor`, takes 10x as the central
+figure, and charges one more uncertainty factor of 3 because the yield was not measured for
+that species. The band over 4x to 25x is reported with the result.
+
+## A load the body already carries
+
+Chaga is the component nobody warns about and the only one in the blend with a reported
+human organ failure at a plausible dose: oxalate nephropathy, two cases, one ending in
+dialysis-dependent end-stage disease after years of chaga powder. Hot-water chaga extracts
+carry 65 to 122 mg of oxalate per gram, measured in the extract itself, so the chaga in a
+scoop is 0.57 to 1.08 mg/kg/day of oxalate.
+
+Comparing that with a threshold the way every other endpoint is compared would be a third
+kind of error, and a worse one than the route and preparation errors, because it would read
+the diet's risk onto the supplement. A dog's kidney already clears roughly 1 to 7.5 mg of
+oxalate per kg per day, almost all of it endogenous or from its food; a human clears about
+0.43, so a dog runs about six times the oxalate turnover per kg and the same added milligram
+is proportionally smaller. The human cases needed an intake about twice habitual, sustained
+for years, and the dose-response is in the total load, not in the increment.
+
+So for an endpoint that names a `baseline_load`, the model computes the probability at the
+total load, the probability at the baseline alone, and charges the agent the difference.
+The chaga in a scoop raises a dog's oxalate load by about 3%, and the attributable
+probability of renal injury is 0.4 percentage points, against the 92% the model reads off
+the total load, which belongs to the dog's diet and metabolism and does not move if the
+supplement is stopped. The same treatment is what phosphorus, calcium, iron and vitamin A
+endpoints would need.
+
+## What the blend scores
+
+Taking every component at the label dose, the limiting organ is the kidney at a margin of
+1.26 and an expected harm of 0.74, from cordyceps: a 28-day weanling-rat study saw tubular
+degeneration at 3 g/kg/day of powder, which bridges to 300 mg/kg/day of extract, and the
+dog's 8.82 sits 34-fold below that before the interspecies, lesion-dose and preparation
+factors, which is thin by the conventions this model uses everywhere else. That study
+conflicts with a 90-day rat NOAEL of 4 g/kg/day on a different cordyceps preparation. With
+the weanling study excluded the limiting finding becomes reishi's own dog ceiling - 15
+mg/kg/day was the highest dose ever given to a dog, for 28 days, and the label dose is 59%
+of it - at an expected harm of 0.45. The headline is therefore a band, 0.45 to 0.74, which
+is above CBD (0.48 at the bottom of the band, equal at the top), above berberine (0.66) at
+the top, and far above rapamycin (0.15). Reishi's platelet endpoint sits beside those at
+0.38: the dog's 8.82 mg/kg/day is 2.4-fold under the human dose that changed nothing and
+4.9-fold under the dose that inhibited aggregation by 31.5%, which is not a wide margin once
+the human-to-dog factor of 2 is taken.
+
+Maitake is the one component the model cannot score: the literature for it is efficacy work
+in diabetic mice, not a NOAEL. It would have to be worse than the other four to move the
+headline.

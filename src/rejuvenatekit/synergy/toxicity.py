@@ -49,6 +49,7 @@ __all__ = [
     "ENDPOINT_FACTORS",
     "MOE_REFERENCE",
     "ORGAN_SEVERITY",
+    "PREPARATION_UNCERTAINTY",
     "ROUTE_UNCERTAINTY",
     "SPECIES_FACTORS",
     "AgentToxicity",
@@ -114,6 +115,13 @@ ORGAN_SEVERITY: dict[str, float] = {
 # number with its own spread, and it is usually measured in another species.
 ROUTE_UNCERTAINTY = 3.0
 
+# Bridging a threshold measured on a weaker preparation of the same mushroom or plant costs
+# the same kind of factor. A hot-water extract is the soluble part of several grams of dried
+# material concentrated into one, so a NOAEL measured on the powder understates what the
+# same weight of extract does by the extraction yield, and reading one off the other without
+# the yield is the preparation error this model used to answer by scoring nothing at all.
+PREPARATION_UNCERTAINTY = 3.0
+
 # A margin of ten between the adjusted threshold and the dose given is the usual
 # intraspecies allowance, and is where this curve puts the probability of harm at one half.
 MOE_REFERENCE = 10.0
@@ -149,15 +157,29 @@ class ToxEndpoint:
     route: str = "oral"
     oral_bioavailability: float | None = None
     bioavailability_basis: str = ""
+    preparation: str = ""
+    concentration_factor: float | None = None
+    concentration_basis: str = ""
+    concentration_measured: bool = False
+    component: str = ""
+    component_dose_mg_per_kg_day: float | None = None
+    baseline_load_mg_per_kg_day: float | None = None
+    baseline_load_basis: str = ""
 
     @property
     def uncertainty_factor(self) -> float:
         """Combined interspecies, endpoint-type and route allowance applied to the threshold."""
         route = ROUTE_UNCERTAINTY if self.route != "oral" else 1.0
+        preparation = (
+            PREPARATION_UNCERTAINTY
+            if self.concentration_factor is not None and not self.concentration_measured
+            else 1.0
+        )
         return (
             SPECIES_FACTORS.get(self.species, 3.0)
             * ENDPOINT_FACTORS.get(self.endpoint, 3.0)
             * route
+            * preparation
         )
 
     @property
@@ -172,11 +194,12 @@ class ToxEndpoint:
         systemic equivalent of swallowing nearly 2 g/kg. Without a measured oral fraction
         the bridge cannot be built and the endpoint scores nothing at all.
         """
+        concentration = self.concentration_factor or 1.0
         if self.route == "oral":
-            return self.value
+            return self.value / concentration
         if not self.oral_bioavailability:
             return None
-        return self.value / self.oral_bioavailability
+        return self.value / self.oral_bioavailability / concentration
 
     @property
     def scores_risk(self) -> bool:
@@ -192,14 +215,55 @@ class ToxEndpoint:
             return False
         return self.oral_equivalent is not None
 
+    def dose_given(self, agent_dose_mg_per_kg_day: float) -> float:
+        """Give the dose this endpoint is compared against.
+
+        An entry can be a blend, and then the dose that matters at an organ is the dose of
+        the one component that acts there, not the weight of the whole scoop. The mushroom
+        blend is five extracts at 100 mg each per scoop, so every component is given at a
+        fifth of the label dose and each carries its own threshold.
+        """
+        if self.component_dose_mg_per_kg_day is not None:
+            return self.component_dose_mg_per_kg_day
+        return agent_dose_mg_per_kg_day
+
     def margin_of_exposure(self, dose_mg_per_kg_day: float) -> float | None:
         """Divide the adjusted threshold by the dose given, or return nothing if it cannot form."""
-        if not self.scores_risk or dose_mg_per_kg_day <= 0:
+        if not self.scores_risk:
+            return None
+        dose = self.dose_given(dose_mg_per_kg_day)
+        if dose <= 0:
             return None
         threshold = self.oral_equivalent
         if threshold is None:
             return None
-        return (threshold / self.uncertainty_factor) / dose_mg_per_kg_day
+        baseline = self.baseline_load_mg_per_kg_day or 0.0
+        return (threshold / self.uncertainty_factor) / (dose + baseline)
+
+    def hazard(self, dose_mg_per_kg_day: float) -> float | None:
+        """Probability of harm this endpoint charges the agent at that dose.
+
+        For most endpoints that is the probability read off the margin of exposure. For a
+        substance the body already carries a daily load of, it is the share of that
+        probability the agent is responsible for, which is a different quantity. Oxalate is
+        the case: a dog's kidney already clears roughly 1 to 7.5 mg/kg/day of it, almost
+        all of it from its own metabolism and its food, and the chaga in a scoop of mushroom
+        blend adds a few per cent to that. Comparing the few per cent with a threshold as
+        though the dog started from zero reads the diet's risk onto the supplement, so the
+        model charges the difference the supplement makes to the load, not the load.
+        """
+        margin = self.margin_of_exposure(dose_mg_per_kg_day)
+        if margin is None:
+            return None
+        hazard = hazard_from_moe(margin)
+        baseline = self.baseline_load_mg_per_kg_day
+        if baseline:
+            threshold = self.oral_equivalent
+            if threshold is None:
+                return None
+            without = hazard_from_moe((threshold / self.uncertainty_factor) / baseline)
+            hazard = max(hazard - without, 0.0)
+        return hazard
 
 
 @dataclass(frozen=True)
@@ -282,10 +346,9 @@ class AgentToxicity:
             total = 0.0
             seen: dict[str, float] = {}
             for endpoint in self.endpoints:
-                margin = endpoint.margin_of_exposure(dose)
-                if margin is None:
+                hazard = endpoint.hazard(dose)
+                if hazard is None:
                     continue
-                hazard = hazard_from_moe(margin)
                 seen[endpoint.node] = max(seen.get(endpoint.node, 0.0), hazard)
             for node, hazard in seen.items():
                 total += ORGAN_SEVERITY.get(node, 0.5) * hazard
@@ -305,11 +368,11 @@ class AgentToxicity:
         risks: dict[str, OrganRisk] = {}
         for endpoint in self.endpoints:
             margin = endpoint.margin_of_exposure(dose)
-            if margin is None:
+            hazard = endpoint.hazard(dose)
+            if margin is None or hazard is None:
                 continue
             if rng is not None and rng.random() > endpoint.confidence:
                 continue
-            hazard = hazard_from_moe(margin)
             held = risks.get(endpoint.node)
             if held is None or hazard > held.probability:
                 risks[endpoint.node] = OrganRisk(endpoint.node, hazard, margin, endpoint)
@@ -361,6 +424,26 @@ def load_toxicity(path: Path | None = None) -> dict[str, AgentToxicity]:
                         else None
                     ),
                     bioavailability_basis=str(item.get("bioavailability_basis") or ""),
+                    preparation=str(item.get("preparation") or ""),
+                    concentration_factor=(
+                        float(item["concentration_factor"])
+                        if item.get("concentration_factor") is not None
+                        else None
+                    ),
+                    concentration_basis=str(item.get("concentration_basis") or ""),
+                    concentration_measured=bool(item.get("concentration_measured", False)),
+                    component=str(item.get("component") or ""),
+                    component_dose_mg_per_kg_day=(
+                        float(item["component_dose_mg_per_kg_day"])
+                        if item.get("component_dose_mg_per_kg_day") is not None
+                        else None
+                    ),
+                    baseline_load_mg_per_kg_day=(
+                        float(item["baseline_load_mg_per_kg_day"])
+                        if item.get("baseline_load_mg_per_kg_day") is not None
+                        else None
+                    ),
+                    baseline_load_basis=str(item.get("baseline_load_basis") or ""),
                 )
                 for item in block.get("endpoints") or ()
             ),
