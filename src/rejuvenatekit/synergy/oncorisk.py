@@ -521,8 +521,14 @@ def _outcome_shares(
     ages: npt.NDArray[np.float64],
     cancer: npt.NDArray[np.float64],
     other: npt.NDArray[np.float64],
-) -> tuple[float, float, float]:
-    """Lifetime cancer-death probability, other-death probability and median survival."""
+) -> tuple[float, float, float, float]:
+    """Cancer-death and other-death probability, and median and mean survival.
+
+    The median and the mean answer different questions and diverge sharply for anything
+    acting late in life. Removing deaths that fall after the median cannot move the 50th
+    percentile, but it does move life expectancy, so a late intervention shows almost
+    nothing on the median and a real gain on the mean.
+    """
     total = cancer + other
     dt = float(ages[1] - ages[0])
     cum = np.concatenate([[0.0], np.cumsum(0.5 * (total[1:] + total[:-1]) * dt)])
@@ -533,7 +539,8 @@ def _outcome_shares(
         median = float(ages[-1])
     else:
         median = float(np.interp(-0.5, -surv, ages))
-    return p_cancer, p_other, median
+    mean = _trapz(surv, dx=dt)
+    return p_cancer, p_other, median, mean
 
 
 @lru_cache(maxsize=256)
@@ -608,7 +615,7 @@ def _baseline_cached(
         )
         ages, cancer = hazard_curve(params, horizon_years=horizon, steps_per_year=steps_per_year)
         other = _noncancer_hazard(ages, level, slope=noncancer_slope_value)
-        p_cancer, p_other, median = _outcome_shares(ages, cancer, other)
+        p_cancer, p_other, median, _mean = _outcome_shares(ages, cancer, other)
 
         # Match the median lifespan by moving the competing hazard.
         if median > target_lifespan:
@@ -2052,6 +2059,8 @@ class CancerRiskResult:
     treated_cancer_death_pct: float
     baseline_median_lifespan_years: float
     treated_median_lifespan_years: float
+    baseline_mean_lifespan_years: float = 0.0
+    treated_mean_lifespan_years: float = 0.0
     effects: Mapping[str, float] = field(default_factory=dict)
     exposure: ExposureProfile | None = None
     basis: str = "derived"
@@ -2089,6 +2098,37 @@ class CancerRiskResult:
         return 12.0 * (self.treated_median_lifespan_years - self.baseline_median_lifespan_years)
 
     @property
+    def mean_lifespan_gain_months(self) -> float:
+        """Change in mean all-cause survival - life expectancy - in months.
+
+        This is the field to report for an agent started late in life, and the median is the
+        one to report for a lifelong one. The two diverge because the median is a local
+        property of the survival curve at the 50th percentile, while the mean integrates the
+        whole of it. A drug started at 10 years removes cancer deaths that nearly all fall
+        *after* the median age, so it barely moves the median and still moves life
+        expectancy: for a 30 kg dog on weekly rapamycin the median gain is 0.2 months and the
+        mean gain 1.7.
+
+        The lifetime cancer-death share does NOT by itself determine either. Inverting a
+        share change into a hazard multiplier and reading a median shift off that assumes the
+        hazard changed over the whole of life, which overstates a late intervention several
+        fold.
+        """
+        return 12.0 * (self.treated_mean_lifespan_years - self.baseline_mean_lifespan_years)
+
+    @property
+    def conditional_gain_years(self) -> float:
+        """Mean gain shared only among the dogs whose cancer death was actually averted.
+
+        The population mean is small because most dogs were never going to die of this
+        cancer. Spread over the few spared, the gain is in years.
+        """
+        spared = (self.baseline_cancer_death_pct - self.treated_cancer_death_pct) / 100.0
+        if spared <= 0.0:
+            return 0.0
+        return self.mean_lifespan_gain_months / 12.0 / spared
+
+    @property
     def direction(self) -> str:
         """``protective``, ``harmful`` or ``neutral`` at a one-point threshold."""
         if self.relative_change_pct <= -1.0:
@@ -2098,7 +2138,7 @@ class CancerRiskResult:
         return "neutral"
 
 
-def lifetime_cancer_risk(
+def lifetime_outcomes(
     dog: DogProfile,
     *,
     effects: Mapping[str, float] | None = None,
@@ -2106,14 +2146,15 @@ def lifetime_cancer_risk(
     until_age_years: float | None = None,
     lam_per_year: float = 3.0,
     steps_per_year: int = 12,
-) -> tuple[float, float]:
-    """Lifetime cancer-death probability and median survival for a dog, with or without a drug.
+) -> tuple[float, float, float]:
+    """Cancer-death probability, and median and mean all-cause survival.
 
     ``until_age_years`` ends the exposure, for a course that was given for a period and then
     stopped. Note that the residual is not zero: clones that expanded or were culled while it
     ran are still there afterwards.
 
-    Returns ``(cancer_death_probability, median_survival_years)``.
+    Returns ``(cancer_death_probability, median_survival_years, mean_survival_years)``. Use
+    the mean for anything acting late in life: see ``_outcome_shares``.
     """
     params, level = baseline_params(dog, lam_per_year=lam_per_year, steps_per_year=steps_per_year)
     combined = dict(effects or {})
@@ -2133,7 +2174,31 @@ def lifetime_cancer_risk(
         clones_at_birth=params.nu_per_year * max(0.0, dog.biological_age_offset_years),
     )
     other = _noncancer_hazard(ages, level, slope=noncancer_slope(dog.weight_kg))
-    p_cancer, _p_other, median = _outcome_shares(ages, cancer, other)
+    p_cancer, _p_other, median, mean = _outcome_shares(ages, cancer, other)
+    return p_cancer, median, mean
+
+
+def lifetime_cancer_risk(
+    dog: DogProfile,
+    *,
+    effects: Mapping[str, float] | None = None,
+    start_age_years: float | None = None,
+    until_age_years: float | None = None,
+    lam_per_year: float = 3.0,
+    steps_per_year: int = 12,
+) -> tuple[float, float]:
+    """Lifetime cancer-death probability and median survival, as ``(probability, median)``.
+
+    Kept for callers that want only these two. ``lifetime_outcomes`` also returns the mean.
+    """
+    p_cancer, median, _mean = lifetime_outcomes(
+        dog,
+        effects=effects,
+        start_age_years=start_age_years,
+        until_age_years=until_age_years,
+        lam_per_year=lam_per_year,
+        steps_per_year=steps_per_year,
+    )
     return p_cancer, median
 
 
@@ -2161,10 +2226,10 @@ def cancer_risk(
             exposure, immune_weight=dog.immune_clearance_weight()
         )
 
-    base_p, base_median = lifetime_cancer_risk(
+    base_p, base_median, base_mean = lifetime_outcomes(
         dog, lam_per_year=lam_per_year, steps_per_year=steps_per_year
     )
-    treated_p, treated_median = lifetime_cancer_risk(
+    treated_p, treated_median, treated_mean = lifetime_outcomes(
         dog, effects=effects, lam_per_year=lam_per_year, steps_per_year=steps_per_year
     )
     return CancerRiskResult(
@@ -2173,11 +2238,67 @@ def cancer_risk(
         treated_cancer_death_pct=100.0 * treated_p,
         baseline_median_lifespan_years=base_median,
         treated_median_lifespan_years=treated_median,
+        baseline_mean_lifespan_years=base_mean,
+        treated_mean_lifespan_years=treated_mean,
         effects=effects,
         exposure=exposure,
         basis=effect.basis,
         notes=effect.notes,
     )
+
+
+# Agents the ORDINARY DIET already supplies, with what a mid-range dog food gives. The
+# model's baseline is fitted to dogs eating that food, so the diet's contribution is already
+# inside the baseline and only the increment on top is chargeable.
+#
+# Deliberately short. An agent belongs here only where the dietary form is interchangeable
+# with the supplemented one for the mechanism in question. NAC and GlyNAC are NOT here: the
+# mouse experiment that anchors them gave NAC on top of a normal diet containing methionine
+# and cysteine and still promoted tumours, so dietary sulfur amino acids demonstrably do not
+# saturate that effect. It looks like an acute glutathione pulse, which food does not
+# reproduce. Subtracting dietary protein there would be arithmetically tidy and wrong.
+DIETARY_BASELINE_IU_PER_1000_KCAL = {"031-vitamin-e": 50.0}
+
+
+def dietary_increment_scale(
+    agent_id: str, *, weight_kg: float, supplement_mg_per_kg_day: float | None = None
+) -> tuple[float, str]:
+    """Scale an agent's channel terms for dose and for what the diet already supplies.
+
+    Returns ``(scale, basis)``. The basis names which correction was applied, because the
+    three cases differ by severalfold and a chart that mixes them is misleading.
+
+    Dose scaling alone barely moves an antioxidant: half-saturation sits well below ordinary
+    supplement doses, so a realistic dose is already near the top of the curve. What matters
+    is the dietary baseline, and only for the agents the diet actually supplies.
+    """
+    if agent_id == "030-selenium":
+        # Selenium is not a saturating curve but a ratio to SELECT's own excess, and a
+        # complete diet already meets the requirement, so the whole supplement is excess.
+        # It can land either side of 1.0 depending on the product, so it is only corrected
+        # when a dose is actually given.
+        if supplement_mg_per_kg_day is None:
+            return 1.0, "undosed: selenium needs a product dose, and may scale either way"
+        return (
+            selenium_scale(supplement_mg_per_kg_day * 1000.0),
+            "ratio to SELECT's selenium excess",
+        )
+    response = DOSE_RESPONSES.get(agent_id)
+    if response is None:
+        return 1.0, "undosed: no dose-response curve for this agent"
+    dose = (
+        supplement_mg_per_kg_day
+        if supplement_mg_per_kg_day is not None
+        else metabolic_dose_equivalent(
+            response.anchor_dose_mg_per_kg_day, from_kg=SELECT_HUMAN_KG, to_kg=weight_kg
+        )
+    )
+    iu = DIETARY_BASELINE_IU_PER_1000_KCAL.get(agent_id)
+    if iu is None:
+        return response.scale(dose), "dosed from zero: no interchangeable dietary source"
+    diet = diet_dose_mg_per_kg_day(weight_kg=weight_kg, iu_per_1000_kcal=iu)
+    increment = response.scale(diet + dose) - response.scale(diet)
+    return increment, "increment over an ordinary diet"
 
 
 def rank_agents(

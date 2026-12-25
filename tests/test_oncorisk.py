@@ -661,3 +661,59 @@ def test_the_food_intake_fix_lowers_the_dietary_vitamin_e_figure() -> None:
     label_basis = o.diet_dose_mg_per_kg_day(weight_kg=15.65, iu_per_1000_kcal=77.0)
     assert old / label_basis == pytest.approx(1.61, rel=0.02)
     assert 1.8 < label_basis < 2.0
+
+
+def test_the_median_misses_a_late_intervention_and_the_mean_does_not() -> None:
+    """A drug started at 10 barely moves the median but does move life expectancy.
+
+    The lifetime cancer-death share does not determine the median shift: the share
+    integrates over all ages, the median is local to the 50th percentile, and a late
+    intervention removes deaths that nearly all fall after it.
+    """
+    lam = 3.0
+    dog = o.DogProfile(weight_kg=30.0, age_years=10.0)
+    coefficient = o.calibrate_mtor_promotion(lam_per_year=lam)
+    exposure = o.rapamycin_exposure("enteric_patent", interval_h=168.0)
+    effect = o.AgentOncoEffect(
+        agent_id="142-rapamycin",
+        promotion=coefficient * exposure.mtorc1_engagement,
+        clearance=0.05 * exposure.mtorc1_engagement,
+        basis="calibrated",
+    )
+    result = o.cancer_risk(dog, effect, exposure=exposure, lam_per_year=lam, immune_channel=True)
+    assert result.median_lifespan_gain_months < 0.5
+    assert result.mean_lifespan_gain_months > 5.0 * result.median_lifespan_gain_months
+    # Spread over the few dogs actually spared, the gain is in years, not months.
+    assert 1.0 < result.conditional_gain_years < 4.0
+    # Same effect from birth moves both, and moves them together.
+    _, med, mean = o.lifetime_outcomes(
+        dog, effects=result.effects, start_age_years=0.0, lam_per_year=lam
+    )
+    _, bmed, bmean = o.lifetime_outcomes(dog, lam_per_year=lam)
+    assert 12.0 * (med - bmed) > 5.0
+    assert abs(12.0 * ((med - bmed) - (mean - bmean))) < 2.0
+
+
+def test_dose_scaling_alone_does_not_rescue_an_antioxidant() -> None:
+    """Half-saturation sits below supplement doses, so dosing barely changes the score.
+
+    The dietary baseline is what shrinks it, and only for agents the diet supplies.
+    """
+    scale, basis = o.dietary_increment_scale("031-vitamin-e", weight_kg=30.0)
+    assert "increment over an ordinary diet" == basis
+    assert 0.1 < scale < 0.5
+    # Dosed from zero it is if anything slightly above the undosed term.
+    response = o.DOSE_RESPONSES["031-vitamin-e"]
+    dose = o.metabolic_dose_equivalent(
+        response.anchor_dose_mg_per_kg_day, from_kg=o.SELECT_HUMAN_KG, to_kg=30.0
+    )
+    assert response.scale(dose) > 1.0
+    # NAC is deliberately excluded from the dietary correction.
+    nac_scale, nac_basis = o.dietary_increment_scale("022-n-acetylcysteine", weight_kg=30.0)
+    assert "no interchangeable dietary source" in nac_basis
+    assert nac_scale > scale
+    # An agent with no curve is reported as undosed rather than silently scaled.
+    assert o.dietary_increment_scale("059-quercetin", weight_kg=30.0) == (
+        1.0,
+        "undosed: no dose-response curve for this agent",
+    )

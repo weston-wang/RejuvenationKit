@@ -300,27 +300,67 @@ def main() -> None:  # noqa: D103
 
     exposures = {"142-rapamycin": o.rapamycin_exposure("enteric_patent")}
     ranked = o.rank_agents(dog, effects, exposures=exposures, lam_per_year=args.lam)
+    # Re-score any agent that has a dose-response curve, for dose and for the dietary
+    # baseline. Without this the chart charges the full curve for a dog whose food already
+    # supplies most of it, which overstates vitamin E about fourfold.
+    rescored = []
+    for r in ranked:
+        scale, basis = o.dietary_increment_scale(r.agent_id, weight_kg=dog.weight_kg)
+        if scale == 1.0:
+            rescored.append((r, r, basis, scale))
+            continue
+        scaled = {c: v * scale for c, v in r.effects.items()}
+        adjusted = o.cancer_risk(
+            dog,
+            o.AgentOncoEffect(agent_id=r.agent_id, basis=r.basis, **scaled),
+            lam_per_year=args.lam,
+        )
+        rescored.append((r, adjusted, basis, scale))
+
+    def lifelong(effects: dict[str, float]) -> tuple[float, float]:
+        """Cancer share and median gain if the agent were given from birth, not from 10.
+
+        The mechanism model's percentages assume lifelong use, so this is the column that
+        belongs beside them. A late start is a different scenario and must not be mixed in.
+        """
+        p_t, med_t, _ = o.lifetime_outcomes(
+            dog, effects=effects, start_age_years=0.0, lam_per_year=args.lam
+        )
+        return 100.0 * p_t, 12.0 * (med_t - base_median_lifelong)
+
+    _, base_median_lifelong, _ = o.lifetime_outcomes(
+        dog, start_age_years=0.0, lam_per_year=args.lam
+    )
+    # One solver run per agent, not one per column.
+    lifelong_by_agent = {r.agent_id: lifelong(dict(a.effects)) for r, a, _b, _s in rescored}
     agents = pd.DataFrame(
         [
             {
                 "agent_id": r.agent_id,
                 "basis": r.basis,
+                "dose_basis": dose_basis,
+                "dose_scale": round(scale, 4),
+                "undosed_change_relative_pct": round(r.relative_change_pct, 1),
                 "initiation": round(r.effects.get("initiation", 0.0), 4),
                 "promotion": round(r.effects.get("promotion", 0.0), 4),
                 "clearance": round(r.effects.get("clearance", 0.0), 4),
                 "conversion": round(r.effects.get("conversion", 0.0), 4),
-                "baseline_cancer_death_pct": round(r.baseline_cancer_death_pct, 2),
-                "treated_cancer_death_pct": round(r.treated_cancer_death_pct, 2),
-                "change_pct_points": round(r.absolute_change_pct_points, 2),
-                "change_relative_pct": round(r.relative_change_pct, 1),
+                "baseline_cancer_death_pct": round(a.baseline_cancer_death_pct, 2),
+                "treated_cancer_death_pct": round(a.treated_cancer_death_pct, 2),
+                "change_pct_points": round(a.absolute_change_pct_points, 2),
+                "change_relative_pct": round(a.relative_change_pct, 1),
                 "cancer_hazard_ratio": round(
-                    o.hazard_ratio(dog, r.effects, window_years=5.0, lam_per_year=args.lam),
+                    o.hazard_ratio(dog, a.effects, window_years=5.0, lam_per_year=args.lam),
                     3,
                 ),
-                "median_lifespan_gain_months": round(r.median_lifespan_gain_months, 2),
-                "direction": r.direction,
+                "median_lifespan_gain_months": round(a.median_lifespan_gain_months, 2),
+                "mean_lifespan_gain_months": round(a.mean_lifespan_gain_months, 2),
+                "conditional_gain_years": round(a.conditional_gain_years, 2),
+                "lifelong_cancer_death_pct": round(lifelong_by_agent[r.agent_id][0], 2),
+                "lifelong_median_gain_months": round(lifelong_by_agent[r.agent_id][1], 2),
+                "direction": a.direction,
             }
-            for r in ranked
+            for r, a, dose_basis, scale in rescored
         ]
     )
     agents.to_csv(args.out / "agent_cancer_risk.csv", index=False)
