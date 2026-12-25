@@ -281,3 +281,150 @@ def test_profile_validation() -> None:
         o.DogProfile(weight_kg=30.0, age_years=8.0, exposure_multiplier=0.0)
     with pytest.raises(ValueError):
         o.CarcinogenesisParams(nu_per_year=1e-6, lam_per_year=0.1, net_growth_per_year=0.4)
+
+
+def test_cancer_benefit_does_not_translate_into_much_median_lifespan() -> None:
+    """A large cut in cancer risk buys little median life, and less the later it starts.
+
+    Worth a test because it is the easiest result here to overstate. The cancer hazard
+    doubles every 1.73 years, so a hazard multiplier shifts the cancer curve by only
+    ``ln(multiplier)`` over that rate, and the competing hazard closes most of the gap.
+    """
+    exposure = o.rapamycin_exposure("enteric_patent")
+    effect = o.AgentOncoEffect(
+        agent_id="142-rapamycin",
+        promotion=o.calibrate_mtor_promotion() * exposure.mtorc1_engagement,
+        clearance=0.05 * exposure.mtorc1_engagement,
+    )
+    early = o.cancer_risk(
+        o.DogProfile(weight_kg=30.0, age_years=7.0),
+        effect,
+        exposure=exposure,
+        immune_channel=True,
+    )
+    late = o.cancer_risk(
+        o.DogProfile(weight_kg=30.0, age_years=10.0),
+        effect,
+        exposure=exposure,
+        immune_channel=True,
+    )
+    # Both cut cancer risk substantially.
+    assert early.relative_change_pct < -15.0
+    assert late.relative_change_pct < -15.0
+    # Neither buys much median life, and the later start buys far less.
+    assert 0.0 < late.median_lifespan_gain_months < 2.0
+    assert late.median_lifespan_gain_months < early.median_lifespan_gain_months
+    assert early.median_lifespan_gain_months < 12.0
+
+
+def test_hazard_ratio_is_stronger_than_the_share_change() -> None:
+    """Competing risks mean a share change understates the hazard change behind it."""
+    dog = _dog()
+    exposure = o.rapamycin_exposure("enteric_patent")
+    effect = o.AgentOncoEffect(
+        agent_id="142-rapamycin",
+        promotion=o.calibrate_mtor_promotion() * exposure.mtorc1_engagement,
+        clearance=0.05 * exposure.mtorc1_engagement,
+    )
+    result = o.cancer_risk(dog, effect, exposure=exposure, immune_channel=True)
+    ratio = o.hazard_ratio(dog, result.effects, window_years=5.0)
+    share_ratio = result.treated_cancer_death_pct / result.baseline_cancer_death_pct
+    assert ratio < share_ratio
+
+
+def test_dose_response_fit_reproduces_the_two_measured_vitamin_e_points() -> None:
+    """The two-point fit must return the serum alpha-tocopherol rises it was fitted through."""
+    half, maximum = o.fit_half_saturating(50.0, 0.60, 400.0, 1.39)
+    assert half == pytest.approx(92.67, abs=0.05)
+    assert maximum * 50.0 / (50.0 + half) == pytest.approx(0.60, abs=1e-6)
+    assert maximum * 400.0 / (400.0 + half) == pytest.approx(1.39, abs=1e-6)
+
+
+def test_dose_response_saturates_rather_than_scaling_in_proportion() -> None:
+    """A fifth of the studied dose must keep far more than a fifth of the effect.
+
+    This is the whole point of the saturating shape, and it is what Kashif 2023 measured: a
+    ten-fold dose range gave the same rise in metastasis. If this test ever reads close to
+    0.2 then the curve has become proportional and the dose layer is telling owners they can
+    dose their way out of the antioxidant result, which the evidence does not support.
+    """
+    response = o.DOSE_RESPONSES["031-vitamin-e"]
+    fifth = response.scale(response.anchor_dose_mg_per_kg_day / 5.0)
+    assert 0.5 < fifth < 0.8
+    assert response.scale(response.anchor_dose_mg_per_kg_day) == pytest.approx(1.0)
+    # Far above the studied dose the effect must not run away.
+    assert response.scale(response.anchor_dose_mg_per_kg_day * 100.0) < 1.3
+
+
+def test_omega3_is_not_scored_as_an_antioxidant() -> None:
+    """Omega-3 must not carry a negative clearance term, and must turn at the measured dose.
+
+    EPA and DHA donate no electron and scavenge nothing, so the antioxidant penalty does not
+    apply to them. Above the dose at which Guillot 2009 measured peroxidation rising, the
+    clearance term must be positive, and the routine canine dose is above it.
+    """
+    reversal = o.OMEGA3_PEROXIDATION_REVERSAL_MG_PER_KG_DAY
+    assert o.omega3_channels(reversal)["clearance"] == pytest.approx(0.0, abs=1e-9)
+    assert o.omega3_channels(reversal / 4.0)["clearance"] < 0.0
+    assert o.omega3_channels(reversal * 4.0)["clearance"] > 0.0
+    # The canine label dose, 50-110 mg EPA+DHA/kg/day, sits on the pro-oxidant side.
+    for dose in (50.0, 110.0):
+        assert o.omega3_channels(dose)["clearance"] > 0.0
+
+
+def test_stacked_glutathione_precursors_are_put_on_one_basis() -> None:
+    """Three precursors of one pool must add as cysteine, not as labelled milligrams."""
+    alone = o.cysteine_equivalents_mg(n_acetylcysteine_mg=100.0)
+    stacked = o.cysteine_equivalents_mg(
+        n_acetylcysteine_mg=100.0, methionine_mg=100.0, glutathione_mg=50.0
+    )
+    assert stacked > alone
+    # Adding labels would have given 250 mg; the shared pool gives far less.
+    assert stacked < 0.5 * 250.0
+    assert o.nac_equivalent_mg(alone) == pytest.approx(100.0, abs=0.5)
+
+
+def test_intermittent_dosing_helps_a_short_lived_biomarker_far_more() -> None:
+    """Spacing doses out must help the pulse and barely touch the persistent one.
+
+    Vitamin E rides on lipoproteins with a 57 h half-life, so a twice-weekly schedule holds a
+    nearly flat level and keeps most of its effect. The glutathione rise after
+    N-acetylcysteine is a pulse of a few hours, so the same schedule is close to
+    proportional. A product is not one exposure just because it is one chew.
+    """
+    twice_weekly = 84.0
+    vitamin_e = o.schedule_scale(
+        "031-vitamin-e",
+        interval_h=twice_weekly,
+        dose_response=o.DOSE_RESPONSES["031-vitamin-e"],
+        dose_mg_per_kg_day=2.78,
+    )
+    cysteine = o.schedule_scale(
+        "022-n-acetylcysteine",
+        interval_h=twice_weekly,
+        dose_response=o.DOSE_RESPONSES["022-n-acetylcysteine"],
+        dose_mg_per_kg_day=12.4,
+    )
+    proportional = 24.0 / twice_weekly
+    assert cysteine == pytest.approx(proportional, abs=0.05)
+    assert vitamin_e > 2.0 * cysteine
+    assert o.schedule_scale("031-vitamin-e", interval_h=24.0) == pytest.approx(1.0)
+
+
+def test_a_nutrient_dose_inside_the_requirement_is_not_charged_as_an_excess() -> None:
+    """Selenium at or under what the diet already supplies must score small.
+
+    Scoring a labelled microgram count against a trial dose that was itself pure excess over
+    a replete diet double-counts the diet, which is the same error the harm model made before
+    it carried a baseline load.
+    """
+    label = 20.0 / 11.34
+    assert o.selenium_scale(label) < 1.0
+    assert o.selenium_scale(0.0) == 0.0
+    assert o.selenium_scale(label, diet_meets_requirement=False) == 0.0
+
+
+def test_a_dog_makes_its_own_ascorbate_so_a_supplement_is_a_fraction_of_it() -> None:
+    """A dog is not a human for vitamin C, and the model has to know it."""
+    assert o.ascorbate_fractional_load(8.8) == pytest.approx(0.22, abs=0.01)
+    assert o.ascorbate_fractional_load(0.0) == 0.0

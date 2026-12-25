@@ -901,6 +901,444 @@ def channel_effects_from_targets(
     return {ch: float(cap * math.tanh(raw[ch] / cap)) for ch in CHANNELS}
 
 
+# ---------------------------------------------------------------------------
+# Dose response
+# ---------------------------------------------------------------------------
+#
+# The curated channel coefficients above are the effect measured in one anchoring
+# experiment, at that experiment's dose. Applying them flat to whatever dose a dog
+# actually receives is the same mistake the harm model made before it was given a margin
+# of exposure, and it is wrong in both directions: it over-charges a trace dose in a blend
+# and under-charges a dose above the one that was studied.
+#
+# The shape is NOT proportional. Three independent lines say it saturates:
+#
+#   * Kashif 2023 (Redox Biol, doi 10.1016/j.redox.2023.102619) gave four antioxidants at
+#     two doses a factor of ten apart and measured the same 1.6-2.0x rise in lymph-node
+#     metastasis at both, concluding there is "a threshold dose in vivo which is easily
+#     reached by dietary supplementation after which there is no further increase".
+#   * Huang 2020 (Cancer Epidemiol Biomarkers Prev, doi 10.1158/1055-9965.EPI-20-0187)
+#     measured serum alpha-tocopherol in two trials of the same chemical form: 50 IU/day
+#     raised it 60% and 400 IU/day raised it 139%. An eight-fold dose bought 2.3 times the
+#     fractional rise. Those two points fit a one-site saturating curve exactly and fix its
+#     half-saturating dose at 0.48 mg alpha-tocopherol equivalents per kg per day.
+#   * Le Gal 2021 (Antioxidants, doi 10.3390/antiox10020163) ran MitoQ and MitoTEMPO
+#     through the same melanoma and lung models and got no change in tumours AND no change
+#     in 8-hydroxyguanosine or gamma-H2AX. Antioxidants that did not move the DNA-oxidation
+#     biomarker did not promote tumours, which is the evidence that the right scaling
+#     variable is the biomarker and not the milligram.
+#
+# So the effect is scaled by how far up the saturating curve the dog's dose sits relative
+# to the anchoring study's dose. The consequence is uncomfortable and is the point: because
+# half-saturation sits at or below ordinary supplement doses, cutting the dose buys very
+# little. A supplement at a fifth of the studied dose still carries most of the effect.
+# Dose-scaling is not a way out of the antioxidant result; it is a way of showing that it
+# cannot be dosed around.
+
+VITAMIN_E_IU_TO_ALPHA_TE_MG = 0.45
+"""mg alpha-tocopherol equivalents per IU of all-rac-alpha-tocopheryl acetate.
+
+The synthetic ester is a racemic mixture and only the 2R stereoisomers are retained, so an
+IU of it is worth about 0.45 mg of activity. Natural RRR material is about 1.49 times richer
+per IU. Every vitamin E figure in this module is in alpha-TE mg, never in IU, because the
+two differ by a factor of 2.2 depending on the form and that has been mis-stated before.
+"""
+
+
+@dataclass(frozen=True)
+class DoseResponse:
+    """A saturating dose-response for one agent's cancer-channel effect.
+
+    ``half_saturating`` and ``anchor_dose`` are both in mg per kg body weight per day of the
+    same stated substance, and ``substance`` names it, because a dose of a blend is not a
+    dose of its active constituent and a dose in IU is not a dose in mg.
+    """
+
+    half_saturating_mg_per_kg_day: float
+    anchor_dose_mg_per_kg_day: float
+    substance: str
+    basis: str
+    hill: float = 1.0
+
+    def __post_init__(self) -> None:
+        if self.half_saturating_mg_per_kg_day <= 0.0:
+            raise ValueError("half_saturating_mg_per_kg_day must be positive")
+        if self.anchor_dose_mg_per_kg_day <= 0.0:
+            raise ValueError("anchor_dose_mg_per_kg_day must be positive")
+        if self.hill <= 0.0:
+            raise ValueError("hill must be positive")
+
+    def saturation(self, dose_mg_per_kg_day: float) -> float:
+        """Fraction of the maximum attainable effect reached at this dose."""
+        if dose_mg_per_kg_day <= 0.0:
+            return 0.0
+        d = dose_mg_per_kg_day**self.hill
+        k = self.half_saturating_mg_per_kg_day**self.hill
+        return float(d / (d + k))
+
+    def scale(self, dose_mg_per_kg_day: float) -> float:
+        """Multiplier on the curated coefficients for a dog receiving this dose.
+
+        1.0 means the dog is at the anchoring study's dose. The ratio is bounded above by
+        ``1 / saturation(anchor)``, so a dose far above the studied one cannot inflate the
+        effect without limit - which is what the ten-fold null in Kashif 2023 requires.
+        """
+        anchor = self.saturation(self.anchor_dose_mg_per_kg_day)
+        if anchor <= 0.0:
+            return 0.0
+        return float(self.saturation(dose_mg_per_kg_day) / anchor)
+
+
+def fit_half_saturating(
+    dose_low: float, fraction_low: float, dose_high: float, fraction_high: float
+) -> tuple[float, float]:
+    """Fit a one-site saturating curve through two measured dose-biomarker points.
+
+    Returns ``(half_saturating_dose, maximum_fractional_change)`` in the units the doses were
+    given in. This is what turns the two serum alpha-tocopherol measurements into a dose
+    axis; with only two points the fit is exact rather than over-determined, so it carries no
+    residual and should not be read as confirming the one-site shape - only as being
+    consistent with it.
+    """
+    if dose_low <= 0.0 or dose_high <= 0.0:
+        raise ValueError("doses must be positive")
+    if dose_low >= dose_high:
+        raise ValueError("dose_low must be below dose_high")
+    if fraction_low <= 0.0 or fraction_high <= fraction_low:
+        raise ValueError("the higher dose must give the larger fractional change")
+    ratio = fraction_high / fraction_low
+    denom = ratio * dose_low - dose_high
+    if denom >= 0.0:
+        raise ValueError(
+            "these two points are proportional or super-linear, so no saturating curve fits"
+        )
+    half = dose_low * dose_high * (1.0 - ratio) / denom
+    maximum = fraction_low * (dose_low + half) / dose_low
+    return float(half), float(maximum)
+
+
+DOSE_RESPONSES: dict[str, DoseResponse] = {
+    "031-vitamin-e": DoseResponse(
+        half_saturating_mg_per_kg_day=0.4832,
+        anchor_dose_mg_per_kg_day=2.0857,
+        substance="alpha-tocopherol equivalents",
+        basis=(
+            "measured: fitted exactly through the two serum alpha-tocopherol points in "
+            "Huang 2020 (50 IU/day -> +60%, 400 IU/day -> +139%, same all-rac ester), "
+            "converted at 0.45 mg alpha-TE per IU and 86.3 kg body weight. The anchor is "
+            "SELECT's own 400 IU/day, the dose that raised prostate cancer 17%."
+        ),
+    ),
+    "022-n-acetylcysteine": DoseResponse(
+        half_saturating_mg_per_kg_day=20.0,
+        anchor_dose_mg_per_kg_day=160.0,
+        substance="N-acetylcysteine",
+        basis=(
+            "inferred, not measured. The anchor is the 1 g/L drinking water in Sayin 2014 "
+            "and Le Gal 2015, which the same laboratory states is 160 mg/kg/day at an "
+            "assumed 160 mL/kg/day water intake. No second dose was tested, so the "
+            "half-saturating value is taken from the shape rather than from NAC data: "
+            "Kashif 2023 found the effect already flat at a tenth of its high dose, and "
+            "glutathione synthesis saturates in cysteine at the ligase step, so the curve "
+            "must turn over well below the anchor. Swept in the uncertainty run."
+        ),
+    ),
+    "073-glynac": DoseResponse(
+        half_saturating_mg_per_kg_day=20.0,
+        anchor_dose_mg_per_kg_day=160.0,
+        substance="N-acetylcysteine moiety",
+        basis="as N-acetylcysteine; the glycine arm carries no tumour-promotion anchor.",
+    ),
+}
+"""Per-agent dose responses, keyed by catalogue id.
+
+Only the agents whose anchoring experiment has a usable dose appear here. An agent with no
+entry keeps its flat coefficient and is reported as unscaled, which is honest about the gap
+rather than inventing a dose axis. Quercetin, resveratrol, sulforaphane and melatonin are
+deliberately absent: their dose reversals are measured only in cell culture, in micromolar,
+and the review that collected them (Jodynis-Liebert 2020, doi 10.3390/jcm9030718) found just
+two rodent experiments showing a reversal for any phytochemical, neither of them oncologic.
+The NRF2 tumour-acceleration experiments cannot be placed on a dose axis at all, because the
+exposure in them is a Keap1 or Nfe2l2 genotype rather than a dose of anything.
+"""
+
+OMEGA3_PEROXIDATION_REVERSAL_MG_PER_KG_DAY = 20.0
+"""Dose of DHA above which measured peroxidation rises rather than falls.
+
+Guillot 2009 (FASEB J, doi 10.1096/fj.09-133421) stepped twelve men through 200, 400, 800
+and 1600 mg DHA a day for two weeks each and measured urinary isoprostanes at every step:
+significantly LOWER at 200 mg/day and HIGHER at 1600. At an assumed 80 kg that is 2.5 and 20
+mg/kg/day. Veicel 2015 confirms the low side (400 mg/day, F2-isoprostanes -19.6%).
+
+This matters because the routine canine fish-oil dose is 50-110 mg EPA+DHA/kg/day, which is
+two to five times the dose at which the human measurement turned over. A dog on fish oil is
+on the pro-oxidant side of its own dose-response, not the antioxidant side.
+"""
+
+
+def omega3_channels(dose_mg_per_kg_day: float) -> dict[str, float]:
+    """Cancer channels for long-chain omega-3 at a stated EPA+DHA dose.
+
+    Omega-3 is handled apart from the antioxidants because it is not an antioxidant. EPA and
+    DHA have no phenol, thiol or enediol group and donate no electron; their bis-allylic
+    hydrogens make them substrates of chain peroxidation rather than terminators of it, and
+    DHA's six double bonds make it the most peroxidisable fatty acid in an ordinary diet. So
+    it must not carry the negative clearance term that the scavengers carry - there is no
+    scavenging to charge for.
+
+    What it carries instead is the mirror image. Above the measured reversal dose the
+    supplement raises lipid peroxidation, and by the same mechanism that makes antioxidants
+    harmful in this model - oxidative pressure culls initiated clones - raising it is mildly
+    protective. The term is therefore positive on clearance above the reversal and slightly
+    negative below it.
+
+    The size is held small on purpose. VITAL randomised 25,871 people to 840 mg EPA+DHA a day
+    and found invasive cancer HR 1.03 (0.93-1.13), a clean null, so whatever this mechanism
+    is worth in a human at 10 mg/kg/day is inside that interval. The only positive signal,
+    Brasky 2013's prostate HR 1.43, is observational, has no dose at all, and spans a 1.6
+    percentage-point range of plasma phospholipid composition that ordinary diet covers.
+    """
+    if dose_mg_per_kg_day < 0.0:
+        raise ValueError("dose must not be negative")
+    reversal = OMEGA3_PEROXIDATION_REVERSAL_MG_PER_KG_DAY
+    # Signed, saturating in log dose about the measured reversal point.
+    if dose_mg_per_kg_day <= 0.0:
+        peroxidation = 0.0
+    else:
+        peroxidation = math.tanh(math.log(dose_mg_per_kg_day / reversal) / math.log(8.0))
+    return {
+        "initiation": 0.0,
+        # Resolvin and protectin signalling, dose-independent at supplement doses.
+        "promotion": -0.012,
+        # Positive above the reversal dose, slightly negative below it.
+        "clearance": 0.012 * peroxidation,
+        "conversion": 0.0,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Multi-ingredient products
+# ---------------------------------------------------------------------------
+
+CYSTEINE_MW = 121.16
+NAC_MW = 163.2
+METHIONINE_MW = 149.21
+GLUTATHIONE_MW = 307.3
+
+METHIONINE_TRANSSULFURATION_FRACTION = 0.30
+"""Share of a methionine dose that reaches cysteine rather than protein or methylation.
+
+Transsulfuration is regulated and competes with remethylation and protein synthesis, so a
+milligram of methionine is not a milligram of cysteine. 0.30 is a working figure, not a
+measured dog flux, and the product scores are reported with it swept.
+"""
+
+ORAL_GLUTATHIONE_BIOAVAILABILITY = 0.30
+"""Fraction of swallowed glutathione that reaches the systemic pool as cysteine equivalents.
+
+Intact glutathione is largely hydrolysed by gut gamma-glutamyl transpeptidase, so an oral
+dose acts mostly as its constituent amino acids. Held low and flagged.
+"""
+
+
+def cysteine_equivalents_mg(
+    *,
+    n_acetylcysteine_mg: float = 0.0,
+    methionine_mg: float = 0.0,
+    glutathione_mg: float = 0.0,
+) -> float:
+    """Put every glutathione precursor in a product on one basis: mg of cysteine delivered.
+
+    A product that stacks N-acetylcysteine, methionine and glutathione is not three separate
+    small doses, because all three feed the same pool through the same rate-limiting ligase.
+    Adding them as labelled milligrams would be wrong in both directions - the molecular
+    weights differ by a factor of two and the three routes differ in yield by a factor of
+    three. Scoring them separately against separate thresholds would miss the stacking
+    entirely, which is the thing worth knowing about a liver formula.
+    """
+    for value in (n_acetylcysteine_mg, methionine_mg, glutathione_mg):
+        if value < 0.0:
+            raise ValueError("ingredient masses must not be negative")
+    from_nac = n_acetylcysteine_mg * CYSTEINE_MW / NAC_MW
+    from_met = methionine_mg * CYSTEINE_MW / METHIONINE_MW * METHIONINE_TRANSSULFURATION_FRACTION
+    from_gsh = glutathione_mg * CYSTEINE_MW / GLUTATHIONE_MW * ORAL_GLUTATHIONE_BIOAVAILABILITY
+    return float(from_nac + from_met + from_gsh)
+
+
+def nac_equivalent_mg(cysteine_mg: float) -> float:
+    """Express a cysteine load back as the mass of N-acetylcysteine that would deliver it.
+
+    The anchoring tumour-promotion experiment was dosed in N-acetylcysteine, so the dose axis
+    has to be in those units for the dose response to apply.
+    """
+    if cysteine_mg < 0.0:
+        raise ValueError("cysteine_mg must not be negative")
+    return float(cysteine_mg * NAC_MW / CYSTEINE_MW)
+
+
+DOG_ASCORBATE_SYNTHESIS_MG_PER_KG_DAY = 40.0
+"""Ascorbate a dog makes for itself each day, per kg of body weight.
+
+Dogs are not primates and are not guinea pigs: they carry a working L-gulonolactone oxidase
+and synthesise ascorbate in the liver. Published estimates of the rate span roughly 18 to 40
+mg/kg/day. The high end is used here because it makes a supplement look smaller, so the
+number is the conservative one for anyone hoping the supplement matters.
+
+The consequence is the one that matters for a joint formula: a supplemental dose has to be
+read as a fractional addition to a pool that is already full, exactly as the harm model reads
+an oxalate dose against the dog's habitual oxalate load. 100 mg in a dog of 11.3 kg is 8.8
+mg/kg/day, which is a fifth of what the dog already makes - and unlike a human, the dog has
+no deficit for it to correct.
+"""
+
+
+def ascorbate_fractional_load(dose_mg_per_kg_day: float) -> float:
+    """Fractional rise in a dog's ascorbate supply from a supplemental dose."""
+    if dose_mg_per_kg_day < 0.0:
+        raise ValueError("dose must not be negative")
+    return float(dose_mg_per_kg_day / DOG_ASCORBATE_SYNTHESIS_MG_PER_KG_DAY)
+
+
+@dataclass(frozen=True)
+class ProductIngredient:
+    """One labelled ingredient of a multi-ingredient product."""
+
+    name: str
+    mg_per_unit: float
+    agent_id: str | None = None
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class Product:
+    """A multi-ingredient product dosed by body weight."""
+
+    name: str
+    ingredients: tuple[ProductIngredient, ...]
+    kg_per_unit: float
+    source: str
+
+    def dose_mg_per_kg_day(self, name: str) -> float:
+        """Dose of one named ingredient, per kg of dog per day."""
+        for item in self.ingredients:
+            if item.name == name:
+                return float(item.mg_per_unit / self.kg_per_unit)
+        raise KeyError(name)
+
+
+DOG_SELENIUM_REQUIREMENT_MCG_PER_KG_DAY = 3.5
+"""A dog's daily selenium requirement, per kg of body weight (NRC recommended allowance).
+
+Selenium is a nutrient before it is anything else, and an ordinary complete food already
+meets this. A supplement's cancer-relevant dose is therefore only its EXCESS over what the
+dog already gets, in the same way the harm model charges only a supplement's excess over the
+dog's habitual oxalate load. Scoring the labelled microgram count against a trial dose that
+was itself pure excess over a replete diet double-counts the diet.
+"""
+
+SELECT_SELENIUM_EXCESS_MCG_PER_KG_DAY = 2.3
+"""The selenium excess per kg in SELECT: 200 mcg/day of selenomethionine over 86.3 kg.
+
+Worth stating plainly because it is a weak anchor: SELECT's selenium arm found prostate
+cancer HR 1.09 with a confidence interval spanning no effect, so this dose axis is pinned to
+a null. The selenium coefficient should be read as an upper bound rather than a measurement,
+and the model reports selenium's contribution separately for that reason.
+"""
+
+
+def selenium_scale(
+    supplement_mcg_per_kg_day: float, *, diet_meets_requirement: bool = True
+) -> float:
+    """Multiplier on the selenium coefficients for a supplemental dose.
+
+    With a complete diet the requirement is already met, so the whole supplemental dose is
+    excess and is compared against SELECT's excess. The result is usually small, and for a
+    dose at or below the requirement it is smaller still.
+    """
+    if supplement_mcg_per_kg_day < 0.0:
+        raise ValueError("dose must not be negative")
+    excess = supplement_mcg_per_kg_day
+    if not diet_meets_requirement:
+        excess = max(0.0, supplement_mcg_per_kg_day - DOG_SELENIUM_REQUIREMENT_MCG_PER_KG_DAY)
+    return float(excess / SELECT_SELENIUM_EXCESS_MCG_PER_KG_DAY)
+
+
+BIOMARKER_HALF_LIFE_H: dict[str, float] = {
+    "031-vitamin-e": 57.0,
+    "022-n-acetylcysteine": 8.0,
+    "073-glynac": 8.0,
+    "059-quercetin": 18.0,
+    "057-curcumin-alone": 2.0,
+    "030-selenium": 1000.0,
+}
+"""How long the cancer-relevant biomarker stays up after a dose, as a half-life in hours.
+
+This is the variable that decides whether dosing a supplement intermittently helps, and it
+is a property of the biomarker rather than of the capsule:
+
+  * alpha-tocopherol, 57 h - measured by deuterated RRR-alpha-tocopherol tracer in humans.
+    Long, because it rides on lipoproteins and exchanges with tissue stores.
+  * the glutathione rise after N-acetylcysteine, about 8 h - plasma NAC itself clears with a
+    2-6 h half-life and the glutathione pool turns over in hours, so the rise is a pulse.
+  * quercetin conjugates, about 18 h.
+  * curcumin, about 2 h, and systemically almost absent at any oral dose.
+  * selenium, of order weeks, because it is incorporated into selenoproteins. Intermittent
+    dosing does essentially nothing to a selenium exposure.
+
+The spread matters more than any single value. Two ingredients in the same product can
+respond to an every-few-days schedule in completely different ways, and a product is not one
+exposure just because it is one chew.
+"""
+
+
+def schedule_scale(
+    agent_id: str,
+    *,
+    interval_h: float,
+    dose_response: DoseResponse | None = None,
+    dose_mg_per_kg_day: float | None = None,
+    samples: int = 336,
+) -> float:
+    """Effect of an intermittent schedule relative to the same per-dose amount given daily.
+
+    The level is accumulated to steady state and the SATURATION is averaged over the cycle,
+    not the level. Averaging the level would be wrong in the direction that flatters
+    intermittent dosing, because a saturating response turns a tall narrow peak into much
+    less than its area.
+
+    A long-lived biomarker barely notices the gaps, so spacing the doses out buys little. A
+    short-lived one is down to nothing between doses, so spacing them out is close to
+    proportional. That is the whole answer to whether giving a supplement twice a week helps,
+    and it is different for different ingredients of the same product.
+    """
+    if interval_h <= 0.0:
+        raise ValueError("interval_h must be positive")
+    half_life = BIOMARKER_HALF_LIFE_H.get(agent_id)
+    if half_life is None:
+        return float(24.0 / interval_h)
+    ke = math.log(2.0) / half_life
+
+    def mean_saturation(interval: float) -> float:
+        accumulation = 1.0 / (1.0 - math.exp(-ke * interval))
+        times = np.linspace(0.0, interval, samples, endpoint=False, dtype=np.float64)
+        level = accumulation * np.exp(-ke * times)
+        if dose_response is None or dose_mg_per_kg_day is None:
+            return float(level.mean())
+        # Scale so that the peak of the daily schedule corresponds to the stated daily dose.
+        peak_daily = 1.0 / (1.0 - math.exp(-ke * 24.0))
+        equivalent = dose_mg_per_kg_day * level / peak_daily
+        sat = np.array(
+            [dose_response.saturation(float(value)) for value in equivalent],
+            dtype=np.float64,
+        )
+        return float(sat.mean())
+
+    daily = mean_saturation(24.0)
+    if daily <= 0.0:
+        return 0.0
+    return float(mean_saturation(interval_h) / daily)
+
+
 def load_onco_knowledge(path: Path | None = None) -> dict[str, Any]:
     """Load the curated per-agent cancer-channel knowledge file."""
     with (path or _KNOWLEDGE).open(encoding="utf-8") as handle:
@@ -994,6 +1432,25 @@ class CancerRiskResult:
         if self.baseline_cancer_death_pct <= 0:
             return 0.0
         return 100.0 * self.absolute_change_pct_points / self.baseline_cancer_death_pct
+
+    @property
+    def median_lifespan_gain_months(self) -> float:
+        """Change in median all-cause survival, in months.
+
+        Almost always much smaller than the change in cancer risk suggests, and the gap is
+        the point. Cancer hazard doubles every 1.73 years, so a hazard multiplier shifts the
+        cancer curve by only ``ln(multiplier)`` over that rate, and the competing non-cancer
+        hazard - doubling every 2.2 to 3.2 years depending on size - closes most of what that
+        buys. An intervention started at an age already close to the breed median has almost
+        no room left to move it at all: in this model a 30 kg dog started at 10 years gains
+        0.2 months from halving its cancer hazard outright, and the same dog started at 7
+        years gains 3 months from the weekly rapamycin effect.
+
+        So a large reduction in cancer risk mostly changes *what the dog dies of*, not when,
+        unless it starts early. Read this field alongside the risk change, never instead of
+        it, and never report the risk change as a lifespan benefit.
+        """
+        return 12.0 * (self.treated_median_lifespan_years - self.baseline_median_lifespan_years)
 
     @property
     def direction(self) -> str:

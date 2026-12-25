@@ -82,6 +82,7 @@ def rapamycin_table(dog: o.DogProfile, coefficient: float, lam: float) -> pd.Dat
                     "treated_cancer_death_pct": round(result.treated_cancer_death_pct, 2),
                     "change_pct_points": round(result.absolute_change_pct_points, 2),
                     "change_relative_pct": round(result.relative_change_pct, 1),
+                    "median_lifespan_gain_months": round(result.median_lifespan_gain_months, 2),
                     "direction": result.direction,
                 }
             )
@@ -221,6 +222,7 @@ def individual_table(base: o.DogProfile, coefficient: float, lam: float) -> pd.D
                     "treated_cancer_death_pct": round(result.treated_cancer_death_pct, 2),
                     "change_pct_points": round(result.absolute_change_pct_points, 2),
                     "change_relative_pct": round(result.relative_change_pct, 1),
+                    "median_lifespan_gain_months": round(result.median_lifespan_gain_months, 2),
                 }
             )
     return pd.DataFrame(rows)
@@ -311,6 +313,11 @@ def main() -> None:  # noqa: D103
                 "treated_cancer_death_pct": round(r.treated_cancer_death_pct, 2),
                 "change_pct_points": round(r.absolute_change_pct_points, 2),
                 "change_relative_pct": round(r.relative_change_pct, 1),
+                "cancer_hazard_ratio": round(
+                    o.hazard_ratio(dog, r.effects, window_years=5.0, lam_per_year=args.lam),
+                    3,
+                ),
+                "median_lifespan_gain_months": round(r.median_lifespan_gain_months, 2),
                 "direction": r.direction,
             }
             for r in ranked
