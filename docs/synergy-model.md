@@ -1248,3 +1248,48 @@ and a platelet channel that is already open before any senolytic is added. Combi
 two on a pulse day by the model's usual rule gives a probability of 0.997 at that organ
 against 0.90 on an ordinary day — which says less about the pulse than about the fact that
 the channel was never closed.
+
+## Looking for the over-the-counter rapamycin
+
+Asked which buyable compound is closest to rapamycin, the tempting move is to name the
+agents people call CR mimetics. The graph answers it directly instead: MTORC1 and
+AUTOPHAGY are nodes, so every entry has a number at each, and the two lists are not the
+same list.
+
+At MTORC1, after rapamycin (-0.274, surviving 90% of draws) and the prescription metformin
+class (-0.115 at 78%), the only over-the-counter entry with a real effect is berberine
+(-0.054 at 50%). At AUTOPHAGY, which is what the mTOR suppression is for, the order
+changes: rapamycin 0.301, then **spermidine 0.165 with a MTORC1 effect of exactly zero**,
+then the metformin class, berberine and resveratrol. So spermidine is rapamycin-like at
+the outcome and not at the target, which is the right way to describe it and also the
+reason it is not redundant with rapamycin for the usual reason.
+
+Glucosamine took more work, because the catalog had it annotated only to cartilage and
+graded N, and that grade is about joint pain, which it failed in dogs. The ageing claim is
+a different outcome and deserved its own scoring. Its mechanism is not the hexosamine
+pathway, which the anchoring paper explicitly rules out: glucosamine inhibits glycolysis,
+the energy deficit raises phosphorylated AMPK, mitochondrial biogenesis follows, and the
+lifespan extension in nematodes needs AAK-2 and SKN-1 and is abolished by antioxidants.
+Mice started at 100 weeks lived significantly longer, median and maximum, in both sexes.
+It reaches MTORC1 only through AMPK, one edge further out than berberine.
+
+The dose bridge there is worth keeping. Those mice ate 10 g/kg of diet, about
+1,500 mg/kg/day, twelve times what a 15.65 kg dog gets from the 2,000 mg trial dose and
+2.5 times it after allometric scaling — which would read as out of reach. But the paper
+measures the exposure that diet achieved: plasma glucosamine around 2 micromolar, which it
+calls pharmacologically achievable and which an ordinary oral dose reaches in dogs and
+people. Scaling the milligrams says unreachable; scaling the exposure says reached. The
+model takes the exposure.
+
+The arithmetic that follows is unkind to both picks. Glucosamine scores +2.6% against a
+resolution of 2.2, so it is barely distinguishable from zero, and it carries a measured
+dog platelet finding at label dose. Spermidine scores +3.6% from mechanism and +6.2%
+through the cancer channel, but at a dose nobody sells: canned dog food holds a median
+14.1 mg of spermidine per kg, so a 15.65 kg dog on fresh food already takes about 10 mg a
+day and a 1 mg capsule adds a tenth of that. The dose that might do something, the 40 to
+80 mg/kg/day of a patent application, sits at or above the rat no-effect level EFSA set
+for heart muscle damage.
+
+And both pairs are redundant with rapamycin rather than additive: spermidine plus
+rapamycin comes to 15.8 against a sum of 16.7, glucosamine plus rapamycin 15.1 against
+15.7. Only berberine departs upward, by +0.31, which is inside the noise.

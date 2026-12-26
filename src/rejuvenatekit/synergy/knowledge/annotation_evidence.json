@@ -736,6 +736,44 @@
     }
    ],
    "notes": []
+  },
+  "137-glucosamine-chondroitin": {
+   "batch": "otc_mtor",
+   "targets": [
+    {
+     "node": "AMPK",
+     "sign": 1,
+     "confidence": 0.45,
+     "basis": "Glucosamine inhibits glycolysis and the energy deficit raises Thr172-phosphorylated AMPK in HepG2 cells; lifespan extension in C. elegans needs AAK-2, the AMPK catalytic subunit (PMID 24714520). The route is NOT the hexosamine pathway, which the same paper rules out.",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "MITOBIOGENESIS",
+     "sign": 1,
+     "confidence": 0.4,
+     "basis": "Aged C57BL/6 mice on glucosamine from 100 weeks showed induced mitochondrial biogenesis, lower blood glucose and raised amino-acid catabolism, with significantly longer median and maximum lifespan in both sexes (PMID 24714520).",
+     "evidence_level": "mammal_in_vivo"
+    },
+    {
+     "node": "ROS_MITO",
+     "sign": 1,
+     "confidence": 0.3,
+     "basis": "Mitohormesis: a transient rise in mitochondrial ROS is required, and antioxidants abolish the lifespan extension (PMID 24714520). Signed positive because the model's ROS node is the signal, and the benefit arrives through NRF2 downstream.",
+     "evidence_level": "invertebrate"
+    },
+    {
+     "node": "NRF2",
+     "sign": 1,
+     "confidence": 0.35,
+     "basis": "The extension is SKN-1 dependent in nematodes, SKN-1 being the NRF2 orthologue (PMID 24714520).",
+     "evidence_level": "invertebrate"
+    }
+   ],
+   "notes": [
+    "THE DOSE BRIDGE IS EXPOSURE, NOT MG PER KG. The mice ate 10 g/kg of diet, about 1,500 mg/kg of body weight a day, which is roughly twelve times the 128 mg/kg a 15.65 kg dog gets from the 2,000 mg/dog trial dose, and 2.5 times it after allometric scaling. But the paper measures what that diet achieved: plasma glucosamine of about 2 micromolar, which it calls a pharmacologically achievable concentration, and which an ordinary oral dose reaches in dogs and people. Scaling the milligrams would have called this unreachable; scaling the exposure says it is reached.",
+    "Oral glucosamine uptake in dogs is about 12% (evidence file S16), comparable to the human figure, so the species do not differ much in what a swallowed gram delivers.",
+    "The catalog entry is glucosamine PLUS chondroitin. Every target here is glucosamine's; chondroitin keeps its own cartilage annotation."
+   ]
   }
  },
  "batch_notes": {

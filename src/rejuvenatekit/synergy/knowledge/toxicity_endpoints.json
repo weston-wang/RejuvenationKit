@@ -3234,6 +3234,37 @@
     "Single dose, not per day; drug class effect (ketosis, diuresis), not organ injury. Limiting ingredient chosen: dapagliflozin.",
     "Metformin lactic acidosis (300 mg/kg anesthetized dogs) and poison-centre figures are in the evidence file but I could not find them in PubMed, so LACTIC_ACIDOSIS is not recorded. Metformin ChEMBL id CHEMBL1431, MW 129.17."
    ]
+  },
+  "137-glucosamine-chondroitin": {
+   "dog_dose_mg_per_kg_day": {
+    "low": 67.0,
+    "high": 128.0,
+    "basis": "Glucosamine HCl 2,000 mg per dog per day in the two dog trials: 67 mg/kg at 30 kg, 128 mg/kg at 15.65 kg."
+   },
+   "compound": {
+    "is_defined_compound": true,
+    "chembl_id": null,
+    "molecular_weight": 179.17
+   },
+   "endpoints": [
+    {
+     "node": "PLATELET_INHIBITION",
+     "kind": "dose_threshold_mg_per_kg_day",
+     "value": 150.0,
+     "species": "dog",
+     "endpoint": "LOAEL",
+     "confidence": 0.4,
+     "basis": "13 beagles on a label dose of a glucosamine-chondroitin chondroprotective for 30 days had significant falls in platelet aggregation to ADP and collagen, in collagen-induced ATP release and in platelet count, with hematocrit, haemoglobin and white cells also down on days 3 and 14 (PMID 8874739). Mucosal bleeding time, prothrombin and partial thromboplastin times were UNCHANGED, so hemostasis scores nothing by the bound-not-threshold rule. The product dose is not stated in the abstract; 150 mg/kg/day of glucosamine is the usual label dose for a beagle, which is why confidence is low.",
+     "pmids": [
+      "8874739"
+     ]
+    }
+   ],
+   "notes": [
+    "Single massive ingestions: death at 2,173 mg/kg of glucosamine, survival at about 4,615 mg/kg. Acute lethality, so it scores no chronic probability, by the same rule that stops an LD50 doing so.",
+    "Dog trials up to 150 days reported no serious harm. That is a bound and not a threshold, so it scores nothing either way.",
+    "Haematology moved in the same beagles, but the falls were within reference intervals and the authors call them not clinically important, so no marrow endpoint is entered."
+   ]
   }
  }
 }
