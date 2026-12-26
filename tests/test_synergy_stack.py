@@ -779,6 +779,28 @@ def test_a_threshold_from_another_species_of_the_genus_costs_a_factor() -> None:
     assert mismatched.uncertainty_factor == pytest.approx(matched.uncertainty_factor * 3.0)
 
 
+def test_one_matching_endpoint_survives_its_mismatched_neighbours() -> None:
+    """Fish oil's dog platelet figure is not blocked by its DHA-ethyl-ester neighbours."""
+    from rejuvenatekit.synergy.toxicity import AgentToxicity, ToxEndpoint
+
+    borrowed = ToxEndpoint(
+        "GENERAL_TOXICITY",
+        "dose_threshold_mg_per_kg_day",
+        2000.0,
+        "dog",
+        "NOAEL",
+        0.6,
+        "",
+        preparation_mismatch=True,
+    )
+    matched = ToxEndpoint(
+        "PLATELET_INHIBITION", "dose_threshold_mg_per_kg_day", 333.0, "dog", "LOAEL", 0.5, ""
+    )
+    agent = AgentToxicity("a", 50.0, 110.0, "", (borrowed, matched))
+    assert agent.measurable
+    assert set(agent.organ_risks()) == {"PLATELET_INHIBITION"}
+
+
 def test_a_threshold_read_from_a_structural_analogue_costs_a_factor() -> None:
     """Quercetin's kidney study used on fisetin is charged for the substitution."""
     ToxEndpoint = _ToxEndpoint

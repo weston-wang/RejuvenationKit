@@ -384,7 +384,7 @@ class AgentToxicity:
         thresholds are for reishi powder and cordyceps mycelium while its dose range is
         turkey tail extract, and dividing one by the other is arithmetic, not evidence.
         """
-        if self.dose is None:
+        if self.dose is None or self.preparation_mismatch:
             return False
         return any(
             endpoint.comparable and endpoint.margin_of_exposure(self.dose) is not None
@@ -419,7 +419,7 @@ class AgentToxicity:
         only threshold is a doubtful one then carries harm in some draws and not others.
         """
         dose = self.dose
-        if dose is None:
+        if dose is None or self.preparation_mismatch:
             return {}
         risks: dict[str, OrganRisk] = {}
         for endpoint in self.endpoints:
