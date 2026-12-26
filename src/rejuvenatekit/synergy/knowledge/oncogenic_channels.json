@@ -1,0 +1,272 @@
+{
+  "schema_version": 1,
+  "description": "Per-agent effects on the four carcinogenesis channels used by rejuvenatekit.synergy.oncorisk: initiation (first driver lesion), promotion (division rate of an initiated clone), clearance (loss of initiated cells to apoptosis, autophagy and immune surveillance) and conversion (malignant transformation inside an expanded clone). Values are fractional changes at the dose the catalogue entry describes. Positive clearance lowers cancer risk; positive promotion, initiation and conversion raise it. Agents absent from this file are derived from the mechanism graph instead.",
+  "provenance": {
+    "curated": "2026-12-24",
+    "rule": "A curated entry exists where a specific carcinogenesis finding is on record - a mutagenicity assay, a tumour-promotion experiment, a hormone dependence, a carcinogenicity bioassay, a randomised cancer-incidence result - that the mechanism graph does not encode. The number is a modelling choice informed by that finding; the finding itself is in the notes.",
+    "sign_conventions": "Antioxidant capacity is deliberately NOT monotonically protective. It lowers initiation and also lowers the oxidative pressure that culls already-initiated clones, so strong antioxidants carry a negative clearance term. That is the only parameterisation consistent with N-acetylcysteine and vitamin E accelerating established tumours in mice while leaving initiation untouched, and with the vitamin E arm of SELECT raising prostate cancer incidence in men."
+  },
+  "agents": {
+    "142-rapamycin": {
+      "basis": "calibrated",
+      "channels": {"initiation": 0.0, "promotion": -0.166, "clearance": 0.05, "conversion": 0.0},
+      "notes": [
+        "Promotion coefficient is the value at FULL mTORC1 inhibition, calibrated inside the model to Knoll 2014 (BMJ 349:g6679) HR 0.60 for any malignancy in 5,876 randomised kidney recipients, with half the benefit attributed to withdrawal of the calcineurin inhibitor rather than to sirolimus. It must be scaled by the mTORC1 engagement the actual schedule achieves and combined with the schedule's immune-clearance term; use oncorisk.cancer_risk with immune_channel=True rather than these raw numbers.",
+        "Initiation is zero because sirolimus is not genotoxic: negative in the bacterial reverse mutation assay, the CHO chromosomal aberration assay, the mouse lymphoma forward mutation assay and the in vivo mouse micronucleus assay (Rapamune label, Nonclinical Toxicology).",
+        "The label's lymphoma warning is attributed to immunosuppression as a class effect and was observed under continuous daily dosing combined with cyclosporine and corticosteroids: 0.7-3.2% versus 0.6-0.8% on comparator. The 86-week mouse bioassay raised malignant lymphoma only at 30-120x the clinical dose; a second study raised hepatocellular tumours at 3-16x; the 104-week rat study at or below the clinical dose found nothing. All continuous exposure.",
+        "Clearance gain of 0.05 at full engagement is the autophagy and senescence arm. It is the smallest coefficient here because autophagy is double-edged - tumour-suppressive before transformation, pro-survival after - and no experiment separates the two in a dog."
+      ]
+    },
+    "141-metformin-acarbose-sglt2-inhibitors": {
+      "basis": "curated",
+      "channels": {"initiation": 0.0, "promotion": -0.030, "clearance": 0.010, "conversion": 0.0},
+      "notes": [
+        "Mechanism is indirect and that is why the number is small: complex I inhibition and AMPK activation lower circulating insulin and IGF-1, which feeds the same PI3K/Akt/mTORC1 arm the promotion channel represents.",
+        "The large observational literature showing lower cancer incidence in metformin users is contaminated by immortal-time bias, and the randomised test that exists - adjuvant metformin in breast cancer, MA.32 - was null. The coefficient is therefore set from the mechanism, not from the epidemiology.",
+        "Acarbose shares the mechanism through postprandial glucose and insulin and extends lifespan in the NIA Interventions Testing Program; SGLT2 inhibitors share it through glycosuria. Their non-cancer harms differ sharply and are not represented here."
+      ]
+    },
+    "140-loy-002-loyal": {
+      "basis": "inferred",
+      "channels": {"initiation": 0.0, "promotion": -0.022, "clearance": 0.008, "conversion": 0.0},
+      "notes": [
+        "No published mechanism of action and no carcinogenicity data exist for this compound. The effect is INFERRED from the developer's stated target - metabolic fitness in senior dogs through reduced insulin resistance and lower IGF-1 signalling - and is therefore modelled as an insulin-sensitising, IGF-1-lowering agent, i.e. the same channel as the metformin class, at slightly smaller magnitude because the daily oral dose and systemic exposure are not public.",
+        "This is the weakest entry in the file by provenance. It is included rather than omitted because leaving it out would silently score it as neutral, which is a stronger claim than the inference.",
+        "If the compound turns out to act by raising rather than lowering IGF-1 availability - the opposite reading of 'metabolic fitness' - the sign of the promotion term flips."
+      ]
+    },
+    "069-berberine": {
+      "basis": "curated",
+      "channels": {"initiation": 0.006, "promotion": -0.008, "clearance": 0.004, "conversion": 0.004},
+      "notes": [
+        "Two opposing effects, both scaled down hard by absorption. Berberine is an AMPK activator that lowers insulin and glucose, which lowers promotion; it is also a DNA intercalator and topoisomerase poison with positive in vitro genotoxicity, which raises initiation and conversion.",
+        "Oral bioavailability in rats is 0.26% (PMID 37914368), so systemic exposure at any ordinary dose is tiny and both systemic effects are small. Most of what berberine does happens in the gut lumen and through the microbiome, which the promotion channel only partly captures.",
+        "The project's earlier claim that berberine's label dose sits ten times over a dog lesion dose was withdrawn after the route correction; the cardiac repolarisation hazard in the organ harm model is a separate and larger concern than anything in this file."
+      ]
+    },
+    "054-spermidine": {
+      "basis": "curated",
+      "channels": {"initiation": -0.004, "promotion": -0.012, "clearance": 0.050, "conversion": 0.0},
+      "notes": [
+        "The strongest clearance term in the file. Spermidine induces autophagy through eIF5A hypusination and TFEB, and unlike most autophagy inducers it has supporting tumour data: dietary spermidine suppressed hepatocellular carcinoma in mice, and higher dietary spermidine intake tracks lower cancer mortality in human cohorts.",
+        "The promotion term is small and negative because polyamines are themselves growth substrates; ornithine decarboxylase is a classic tumour-promotion target, so a polyamine given exogenously is not unambiguously anti-proliferative.",
+        "No dog data of any kind."
+      ]
+    },
+    "059-quercetin": {
+      "basis": "curated",
+      "channels": {"initiation": 0.030, "promotion": -0.006, "clearance": 0.030, "conversion": 0.010},
+      "notes": [
+        "The clearest case in the catalogue of an agent that is protective and harmful through different channels at once, which is why a single risk score would mis-rank it.",
+        "Harmful side: quercetin is mutagenic in the bacterial reverse mutation assay, acts as a topoisomerase II poison, and the two-year NTP bioassay produced renal tubule adenomas in male rats. These act on initiation and conversion.",
+        "Protective side: quercetin is a senolytic, and clearing senescent cells removes a source of the secretory phenotype that promotes neighbouring clones. That acts on clearance.",
+        "In a middle-aged dog the protective channel has more to act on than the harmful one, because initiated clones already exist and new initiation has less time left to matter. That is a structural result of when the agent is started, not a property of the molecule."
+      ]
+    },
+    "072-fisetin": {
+      "basis": "curated",
+      "channels": {"initiation": 0.012, "promotion": -0.004, "clearance": 0.030, "conversion": 0.004},
+      "notes": [
+        "Same shape as quercetin and the same flavonol topoisomerase liability, but with a weaker mutagenicity record, so the initiation term is smaller while the senolytic clearance term is comparable."
+      ]
+    },
+    "091-urolithin-a": {
+      "basis": "curated",
+      "channels": {"initiation": 0.0, "promotion": -0.004, "clearance": 0.028, "conversion": 0.0},
+      "notes": [
+        "Mitophagy induction, which removes damaged mitochondria and with them a source of the oxidative and metabolic stress that sustains initiated clones. No carcinogenicity signal in the toxicology package; no tumour-incidence experiment either, so the clearance term rests on the mechanism alone."
+      ]
+    },
+    "022-n-acetylcysteine": {
+      "basis": "curated",
+      "channels": {"initiation": -0.020, "promotion": 0.030, "clearance": -0.040, "conversion": 0.0},
+      "notes": [
+        "Protective at initiation, harmful afterwards - and in a dog old enough to be given it, the second dominates. Sayin et al. (2014, Sci Transl Med 6:221ra15) found N-acetylcysteine and vitamin E accelerated lung tumour progression and shortened survival in mice with established KRAS- and p53-driven tumours, by lowering reactive oxygen species and so lowering p53 activity; tumour initiation was unchanged. Le Gal et al. (2015) found antioxidants increased melanoma metastasis by the same route.",
+        "This is the mechanism the project's harm model cannot see, because it reads safety text and nothing in a safety text calls an antioxidant a tumour promoter.",
+        "Glycine, the other half of GlyNAC, carries none of this; the harmful term belongs to the cysteine donor."
+      ]
+    },
+    "073-glynac": {
+      "basis": "curated",
+      "channels": {"initiation": -0.016, "promotion": 0.024, "clearance": -0.032, "conversion": 0.0},
+      "notes": [
+        "Inherits the N-acetylcysteine terms at about four fifths weight, since glycine contributes a small favourable term of its own and does not share the redox effect."
+      ]
+    },
+    "031-vitamin-e": {
+      "basis": "curated",
+      "channels": {"initiation": -0.014, "promotion": 0.024, "clearance": -0.030, "conversion": 0.0},
+      "notes": [
+        "The only supplement in the catalogue with randomised human evidence of raising cancer incidence. SELECT (Klein et al., JAMA 2011) randomised 35,533 men to 400 IU/day vitamin E and found prostate cancer hazard ratio 1.17 (1.004-1.36), significant, after a median 7 years.",
+        "Same redox mechanism as N-acetylcysteine, and the same split: tumour initiation untouched, progression of what already exists accelerated.",
+        "At the dose used to top up a dog's diet rather than to supplement a man at 400 IU, these terms are an overstatement; they apply to the high-dose antioxidant stacks, not to a complete-and-balanced food."
+      ]
+    },
+    "001-antioxidant-mitochondrial-cofactor-diet-vitamins-e": {
+      "basis": "curated",
+      "channels": {"initiation": -0.012, "promotion": 0.018, "clearance": -0.022, "conversion": 0.0},
+      "notes": [
+        "A blend whose cancer-relevant content is its antioxidant load, so it inherits a damped version of the vitamin E terms. The cognitive benefit this entry is in the catalogue for is real and is scored elsewhere; it is not a cancer effect in either direction."
+      ]
+    },
+    "030-selenium": {
+      "basis": "curated",
+      "channels": {"initiation": -0.006, "promotion": 0.012, "clearance": -0.012, "conversion": 0.0},
+      "notes": [
+        "SELECT found no cancer benefit from selenium alone and a signal of harm when combined with vitamin E. High selenium status has been associated with higher prostate cancer risk in observational work. The terms are the antioxidant pattern at low weight; selenium's narrow margin between requirement and toxicity is an organ-harm issue, not a cancer one."
+      ]
+    },
+    "061-sulforaphane-broccoli-sprout": {
+      "basis": "curated",
+      "channels": {"initiation": -0.040, "promotion": 0.015, "clearance": 0.0, "conversion": 0.0},
+      "notes": [
+        "The largest initiation reduction in the file, and a real promotion cost. Sulforaphane activates NRF2, which induces phase II detoxification enzymes and is genuinely chemopreventive against chemical carcinogenesis in rodents - an initiation effect.",
+        "The same pathway is what established tumours co-opt: constitutive NRF2 activation is a recognised survival advantage in lung and other cancers ('NRF2 addiction'), which is a promotion effect.",
+        "So this agent is worth more to a young dog than to an old one, and the model says so by construction rather than by assertion."
+      ]
+    },
+    "144-dhea": {
+      "basis": "curated",
+      "channels": {"initiation": 0.0, "promotion": 0.045, "clearance": -0.008, "conversion": 0.0},
+      "notes": [
+        "The largest promotion increase among the ordinary supplements. DHEA is a precursor to both androgens and oestrogens, and it raises them in whatever tissue expresses the converting enzymes. Mammary and prostatic tissue in a dog are hormone-responsive, and mammary tumours are the single largest category of canine tumour deaths in the Swedish insurance data.",
+        "Neutering changes this substantially and the model does not currently take neuter status as an input; for an intact bitch the number should be read as a floor."
+      ]
+    },
+    "080-astragalus-cycloastragenol": {
+      "basis": "curated",
+      "channels": {"initiation": 0.0, "promotion": 0.010, "clearance": 0.0, "conversion": 0.030},
+      "notes": [
+        "The only agent in the catalogue whose advertised mechanism is itself a cancer hallmark. Cycloastragenol is a telomerase activator, and telomerase reactivation is one of the steps by which an expanded clone becomes immortal - the conversion channel, precisely.",
+        "No bioassay has tested it for carcinogenicity, and the conversion term is therefore a mechanism-based prediction with wide uncertainty rather than a finding. It is the entry most likely to be wrong in either direction."
+      ]
+    },
+    "146-injectable-peptides-epitalon-bpc-157-thymosin-and": {
+      "basis": "curated",
+      "channels": {"initiation": 0.0, "promotion": 0.030, "clearance": -0.004, "conversion": 0.020},
+      "notes": [
+        "No genotoxicity testing, no carcinogenicity bioassay, no pharmacokinetics in dogs, and in most cases no identified receptor. The terms here are mechanism-based predictions, as required, not measurements.",
+        "BPC-157 promotes angiogenesis through VEGFR2 signalling, which supports clone expansion past the size a diffusion-limited lesion can reach. Epitalon is claimed to activate telomerase, which goes to conversion for the same reason as cycloastragenol. Thymosin beta-4 is pro-angiogenic and pro-migratory.",
+        "Of everything in the catalogue, this is the group whose cancer risk is least constrained by data, and the model should be read as flagging that rather than as quantifying it."
+      ]
+    },
+    "086-nmn": {
+      "basis": "curated",
+      "channels": {"initiation": -0.016, "promotion": 0.020, "clearance": 0.006, "conversion": 0.0},
+      "notes": [
+        "Double-edged through one molecule. Raising NAD supports PARP-dependent DNA repair, which lowers initiation; it also feeds the salvage pathway that proliferating cells, including tumour cells, depend on, and NAMPT inhibitors are being developed as anticancer drugs precisely for that reason.",
+        "Nicotinamide riboside supplementation increased brain metastasis in a mouse triple-negative breast cancer model, which is a promotion and dissemination effect in an animal that already had a tumour.",
+        "The net sign depends on whether the dog already carries initiated clones, and at seven to ten years it does."
+      ]
+    },
+    "107-nicotinamide-riboside-nr": {
+      "basis": "curated",
+      "channels": {"initiation": -0.016, "promotion": 0.020, "clearance": 0.006, "conversion": 0.0},
+      "notes": ["Same NAD precursor logic and the same two-sided result as NMN; the mouse metastasis finding was made with this compound specifically."]
+    },
+    "119-direct-nad-products": {
+      "basis": "curated",
+      "channels": {"initiation": -0.010, "promotion": 0.014, "clearance": 0.004, "conversion": 0.0},
+      "notes": ["NAD given directly is poorly absorbed intact, so the same two-sided terms apply at lower weight."]
+    },
+    "053-hmb": {
+      "basis": "curated",
+      "channels": {"initiation": 0.0, "promotion": 0.018, "clearance": -0.006, "conversion": 0.0},
+      "notes": [
+        "HMB is a leucine metabolite given in order to activate mTORC1 in muscle. mTORC1 activation is the promotion channel, so this agent does deliberately and systemically what rapamycin is given to undo.",
+        "Given together with rapamycin the two partly cancel, and the cancellation is not symmetric in time: HMB is dosed daily and rapamycin weekly, so for most of the week the muscle-building signal runs unopposed."
+      ]
+    },
+    "006-protein-adequacy": {
+      "basis": "curated",
+      "channels": {"initiation": 0.0, "promotion": 0.010, "clearance": -0.004, "conversion": 0.0},
+      "notes": [
+        "Dietary protein raises IGF-1 and leucine-driven mTORC1 signalling, which is a promotion effect. It is kept small and is not a recommendation to restrict protein: the muscle-mass and all-cause-mortality consequences of inadequate protein in an old dog are scored in the lifespan model and are larger than this term."
+      ]
+    },
+    "096-colostrum": {
+      "basis": "curated",
+      "channels": {"initiation": 0.0, "promotion": 0.006, "clearance": 0.014, "conversion": 0.0},
+      "notes": [
+        "Colostrum contains IGF-1, but orally administered IGF-1 is largely proteolysed, so the promotion term is small. Bovine lactoferrin, the other active fraction, reduced chemically induced colon carcinogenesis in rats and has innate-immune effects, which is where the clearance term comes from. Net slightly protective."
+      ]
+    },
+    "064-nucleotides-lactoferrin": {
+      "basis": "curated",
+      "channels": {"initiation": 0.0, "promotion": 0.004, "clearance": 0.016, "conversion": 0.0},
+      "notes": ["Lactoferrin's rodent colon-carcinogenesis result, without the IGF-1 load that colostrum carries."]
+    },
+    "103-medicinal-mushrooms-reishi-cordyceps-turkey-tail-p": {
+      "basis": "curated",
+      "channels": {"initiation": 0.0, "promotion": -0.006, "clearance": 0.032, "conversion": 0.0},
+      "notes": [
+        "Beta-glucans are recognised by dectin-1 and complement receptor 3 on innate immune cells, which is a clearance mechanism rather than a growth-signalling one. Polysaccharide-K from Coriolus versicolor is a licensed adjuvant in Japan with randomised survival benefit in resected gastric cancer.",
+        "The closest canine evidence is a small single-arm trial of a Coriolus versicolor preparation in dogs with haemangiosarcoma reporting longer than expected survival; with fifteen dogs and no control arm that is suggestive and no more.",
+        "Note the direction relative to rapamycin: this agent raises immune clearance while rapamycin at a high enough exposure lowers it, so the two act on the same channel with opposite signs."
+      ]
+    },
+    "106-mushroom-beta-glucan-colostrum": {
+      "basis": "curated",
+      "channels": {"initiation": 0.0, "promotion": -0.004, "clearance": 0.030, "conversion": 0.0},
+      "notes": ["Both components act on innate immune clearance; the colostrum IGF-1 term is negligible beside it."]
+    },
+    "024-melatonin": {
+      "basis": "curated",
+      "channels": {"initiation": -0.008, "promotion": -0.020, "clearance": 0.012, "conversion": 0.0},
+      "notes": [
+        "Melatonin is oncostatic in rodent mammary carcinogenesis, suppresses tumour linoleic acid uptake and 13-HODE signalling, and is antiproliferative at physiological concentrations. Light-at-night and shift-work epidemiology runs the same way. One of the few agents here that is protective through promotion rather than clearance."
+      ]
+    },
+    "009-cbd": {
+      "basis": "curated",
+      "channels": {"initiation": 0.0, "promotion": -0.006, "clearance": -0.020, "conversion": 0.0},
+      "notes": [
+        "Cannabidiol suppresses T-cell and natural-killer function in vitro, which is a clearance cost in an animal relying on immune surveillance. It is also directly antiproliferative in several tumour lines, hence the small negative promotion term.",
+        "The organ-harm model already rates CBD highly for hepatic enzyme elevation; the cancer channel is a separate and smaller concern."
+      ]
+    },
+    "143-methylene-blue": {
+      "basis": "curated",
+      "channels": {"initiation": 0.020, "promotion": 0.0, "clearance": 0.0, "conversion": 0.006},
+      "notes": [
+        "The National Toxicology Program two-year bioassay of methylene blue trihydrate found malignant lymphoma in female mice and pancreatic islet cell adenoma in male rats, read as some evidence of carcinogenic activity. Methylene blue is also a redox cycler that generates reactive oxygen species at concentrations above its therapeutic window, and it intercalates DNA.",
+        "This is one of only two agents in the catalogue with a positive rodent carcinogenicity bioassay at ordinary multiples of a plausible dose."
+      ]
+    },
+    "154-green-tea-extract-egcg-capsules": {
+      "basis": "curated",
+      "channels": {"initiation": 0.015, "promotion": -0.010, "clearance": 0.004, "conversion": 0.004},
+      "notes": [
+        "EGCG is a topoisomerase II poison and a pro-oxidant at the concentrations reached by concentrated capsules, as opposed to brewed tea. Set against that, catechins are chemopreventive in several rodent models, hence the negative promotion term. The dominant hazard of this entry in a dog is hepatotoxicity, which the organ model carries, not cancer."
+      ]
+    },
+    "111-resveratrol": {
+      "basis": "curated",
+      "channels": {"initiation": -0.006, "promotion": -0.010, "clearance": 0.008, "conversion": 0.004},
+      "notes": [
+        "Chemopreventive in several rodent carcinogenesis models and a weak topoisomerase II inhibitor at high concentration. It did not extend lifespan in the NIA Interventions Testing Program, and its bioavailability is poor, so every term is small."
+      ]
+    },
+    "057-curcumin-alone": {
+      "basis": "curated",
+      "channels": {"initiation": 0.004, "promotion": -0.012, "clearance": 0.008, "conversion": 0.0},
+      "notes": [
+        "Anti-inflammatory through NF-kB and COX-2, which is a promotion effect, against a small topoisomerase II liability. Oral bioavailability in rats is under 1% (PMID 26563392), which caps every systemic term; the project has already corrected one harm estimate for exactly this reason."
+      ]
+    },
+    "004-omega-3-epa-dha-fish-oil": {
+      "basis": "curated",
+      "channels": {"initiation": 0.0, "promotion": -0.012, "clearance": 0.004, "conversion": 0.0},
+      "notes": [
+        "Shifts eicosanoid production away from arachidonic-acid-derived prostaglandin E2 and toward resolvins, lowering the inflammatory promotion term. Randomised human cancer-prevention results (VITAL) were null, so the coefficient is set from the mechanism and kept small."
+      ]
+    },
+    "003-keep-the-dog-lean-about-25-less-food-than-free-fee": {
+      "basis": "curated",
+      "channels": {"initiation": -0.010, "promotion": -0.050, "clearance": 0.020, "conversion": 0.0},
+      "notes": [
+        "Included for calibration reference only, as the largest promotion effect available in the catalogue and the benchmark any supplement is being compared against. It is deliberately excluded from reports at the owner's request."
+      ]
+    }
+  }
+}
