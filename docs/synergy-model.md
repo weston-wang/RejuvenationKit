@@ -1177,3 +1177,39 @@ one of the seven measured outcomes the lifespan scale is fitted to, and it is a 
 cells with fisetin and the trial finding no extra life are both true at once, which is as
 clean a demonstration as this project has that a hallmark is a mechanism and not an
 outcome. Senolysis earns its place in the sheet as a column, not as a goal.
+
+## A flavonol is not another flavonol, and a pulse is not a daily dose
+
+Fisetin had no harm number at all, because the catalog has no dog dose for it and the
+model scores nothing without one. Asked for the harm of a specific pulse — roughly
+19 mg/kg on two consecutive days a month — two things had to be built.
+
+The first is `ANALOGUE_UNCERTAINTY`, a factor of three for reading a threshold measured on
+one compound onto a close structural analogue. Fisetin has no chronic study; quercetin has
+a two-year NTP rodent feeding study with a clean kidney NOAEL at 40 mg/kg/day, rising
+nephropathy and tubule hyperplasia at 400, and renal tubule adenomas in males at 1,900.
+The two molecules differ by one hydroxyl, which is as near as a read-across gets and is
+still a different molecule with a different absorbed fraction, so the substitution is
+charged rather than waved through. With the rodent factor that is 9, and the adjusted
+threshold is 4.4 mg/kg/day against a monthly average of 1.3: a margin of 3.3, where the
+raw ratio is 30 and this model wants 90.
+
+The second is the choice of which dose to compare. A cumulative lesion integrates
+exposure, so it is scored against the monthly average; a threshold effect on the day of
+dosing is not, and fisetin's other endpoint is one of those. Rats given 100 mg/kg/day
+orally for seven days became resistant to arterial thrombosis, and fisetin inhibits
+collagen-, thrombin- and ADP-induced aggregation in vitro with the longest duration of the
+Rhus flavonols. That is a bleeding channel at five times the pulse dose, and it lands on
+the days the pulse is given.
+
+Over structural draws, with each endpoint kept at its own confidence, the pulse scores an
+expected harm of 0.33 (median 0.22, tenth to ninetieth 0 to 0.63), which places fisetin
+beside berberine rather than among the harmless entries. Dropping the pulse to a single
+day a month halves it, and to 4 mg/kg on two days takes it to 0.13.
+
+The interaction everyone asks about is the one that is not there. Fisetin is a weak
+CYP3A4 inhibitor but a potent CYP2C9, CYP2C19 and CYP1A2 inhibitor, and in the assay where
+quercetin and biochanin A inhibited P-glycoprotein, fisetin did not. Rapamycin is cleared
+by CYP3A and effluxed by P-glycoprotein, so neither of its routes is blocked: the model
+charges no exposure multiplier, and even charging it as a weak inhibitor would move
+rapamycin's expected harm only from 0.156 to 0.192.

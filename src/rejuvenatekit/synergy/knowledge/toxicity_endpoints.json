@@ -992,18 +992,49 @@
   },
   "072-fisetin": {
    "dog_dose_mg_per_kg_day": {
-    "low": null,
-    "high": null,
-    "basis": "No oral dog dose exists."
+    "low": 1.33,
+    "high": 1.33,
+    "basis": "No product dose exists for dogs. Scored at the pulse this project is considering: 300 mg to a 15.65 kg dog (19.2 mg/kg) on two consecutive days a month, which is 1.33 mg/kg/day averaged over the month. A cumulative endpoint is scored against the average and a same-day endpoint against the 19.2."
    },
    "compound": {
     "is_defined_compound": true,
     "chembl_id": "CHEMBL31574",
     "molecular_weight": 286.24
    },
-   "endpoints": [],
+   "endpoints": [
+    {
+     "node": "PLATELET_INHIBITION",
+     "kind": "dose_threshold_mg_per_kg_day",
+     "value": 100.0,
+     "species": "rat",
+     "endpoint": "LOAEL",
+     "confidence": 0.6,
+     "basis": "Rats given 100 mg/kg/day orally for 7 days were resistant to arterial thrombosis; fisetin inhibits collagen-, thrombin- and ADP-induced aggregation in vitro (IC50 22 uM against arachidonate) and had the longest duration of the three Rhus constituents tested. The paper reports this as a benefit; in a dog it is the bleeding channel.",
+     "pmids": [
+      "25372471",
+      "1776142"
+     ]
+    },
+    {
+     "node": "RENAL_TUBULAR_INJURY",
+     "kind": "dose_threshold_mg_per_kg_day",
+     "value": 40.0,
+     "species": "rat",
+     "endpoint": "NOAEL",
+     "confidence": 0.4,
+     "analogue_mismatch": true,
+     "analogue_of": "quercetin",
+     "basis": "Quercetin read across to fisetin, one hydroxyl apart. NTP two-year F344 feed study: 1,000 ppm = 40 mg/kg/day left kidneys unaffected, 10,000 ppm = 400 mg/kg/day raised nephropathy severity and tubule hyperplasia, 40,000 ppm = 1,900 mg/kg/day gave renal tubule adenomas in males (9/50 vs 1/50). No chronic study of fisetin itself exists.",
+     "pmids": [
+      "12621521"
+     ]
+    }
+   ],
    "notes": [
-    "No in-vivo toxicity threshold found in the evidence file or searches. ChEMBL CYP2C9 qHTS potency 19.95-25.12 uM (activity outcome inconclusive/active) not recorded because the vocabulary has no CYP node."
+    "Fisetin is a WEAK CYP3A4 inhibitor but a potent CYP2C9, CYP2C19 and CYP1A2 inhibitor and a selective CYP2C8 inhibitor (PMIDs 25061471, 15155559, 12920504). Rapamycin is cleared by CYP3A, so the usual flavonoid worry about raising a rapamycin level is not supported for this flavonol.",
+    "Fisetin did not inhibit P-glycoprotein in the MCF-7/ADR assay that quercetin and biochanin A did; it reduced daunomycin accumulation rather than raising it (PMID 16114498). So neither of rapamycin's two clearance routes is blocked by it.",
+    "Fisetin binds beta-tubulin and stabilises microtubules in vitro at micromolar concentrations (PMID 26235140). Not scored: free plasma fisetin after an oral dose is far below those concentrations, and the model has no node for an antimitotic effect.",
+    "The male-rat renal tumours in the quercetin study sit on chronic progressive nephropathy, which is a rat-specific lesion, so the renal endpoint is held at confidence 0.4."
    ]
   },
   "139-tryptophan": {
@@ -2955,7 +2986,7 @@
    "dog_dose_mg_per_kg_day": {
     "low": 13,
     "high": 26,
-    "basis": "脳内革命 label ~13-26 mg/kg/day EPA+DHA (evidence file)."
+    "basis": "\u8133\u5185\u9769\u547d label ~13-26 mg/kg/day EPA+DHA (evidence file)."
    },
    "compound": {
     "is_defined_compound": false,

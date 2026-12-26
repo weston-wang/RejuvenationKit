@@ -46,6 +46,7 @@ import numpy as np
 KNOWLEDGE_DIR = Path(__file__).parent / "knowledge"
 
 __all__ = [
+    "ANALOGUE_UNCERTAINTY",
     "ENDPOINT_FACTORS",
     "MOE_REFERENCE",
     "ORGAN_SEVERITY",
@@ -129,6 +130,14 @@ PREPARATION_UNCERTAINTY = 3.0
 # is poor in, and the product sells sinensis.
 TAXON_UNCERTAINTY = 3.0
 
+# Reading a threshold measured on one compound onto a close structural analogue costs a
+# factor of the same size. Quercetin and fisetin are both flavonols differing by one
+# hydroxyl, which is as near as a read-across gets, and it is still a different molecule
+# with a different absorbed fraction: the cheapest honest way to use quercetin's two-year
+# rodent kidney data on fisetin, which has no chronic study of its own, is to charge for
+# the substitution rather than pretend the number was measured on fisetin.
+ANALOGUE_UNCERTAINTY = 3.0
+
 # A margin of ten between the adjusted threshold and the dose given is the usual
 # intraspecies allowance, and is where this curve puts the probability of harm at one half.
 MOE_REFERENCE = 10.0
@@ -169,6 +178,8 @@ class ToxEndpoint:
     constituent_recovery: float | None = None
     mass_yield: float | None = None
     taxon_mismatch: bool = False
+    analogue_mismatch: bool = False
+    analogue_of: str = ""
     concentration_factor_value: float | None = None
     concentration_basis: str = ""
     concentration_measured: bool = False
@@ -203,12 +214,14 @@ class ToxEndpoint:
             else 1.0
         )
         taxon = TAXON_UNCERTAINTY if self.taxon_mismatch else 1.0
+        analogue = ANALOGUE_UNCERTAINTY if self.analogue_mismatch else 1.0
         return (
             SPECIES_FACTORS.get(self.species, 3.0)
             * ENDPOINT_FACTORS.get(self.endpoint, 3.0)
             * route
             * preparation
             * taxon
+            * analogue
         )
 
     @property
@@ -464,6 +477,8 @@ def load_toxicity(path: Path | None = None) -> dict[str, AgentToxicity]:
                         float(item["mass_yield"]) if item.get("mass_yield") is not None else None
                     ),
                     taxon_mismatch=bool(item.get("taxon_mismatch", False)),
+                    analogue_mismatch=bool(item.get("analogue_mismatch", False)),
+                    analogue_of=str(item.get("analogue_of", "")),
                     concentration_factor_value=(
                         float(item["concentration_factor"])
                         if item.get("concentration_factor") is not None

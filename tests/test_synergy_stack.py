@@ -779,6 +779,40 @@ def test_a_threshold_from_another_species_of_the_genus_costs_a_factor() -> None:
     assert mismatched.uncertainty_factor == pytest.approx(matched.uncertainty_factor * 3.0)
 
 
+def test_a_threshold_read_from_a_structural_analogue_costs_a_factor() -> None:
+    """Quercetin's kidney study used on fisetin is charged for the substitution."""
+    ToxEndpoint = _ToxEndpoint
+    common = {
+        "node": "RENAL_TUBULAR_INJURY",
+        "kind": "dose_threshold_mg_per_kg_day",
+        "value": 40.0,
+        "species": "rat",
+        "endpoint": "NOAEL",
+        "confidence": 1.0,
+        "basis": "test",
+    }
+    measured = ToxEndpoint(**common)
+    borrowed = ToxEndpoint(analogue_mismatch=True, analogue_of="quercetin", **common)
+    assert borrowed.uncertainty_factor == pytest.approx(measured.uncertainty_factor * 3.0)
+    assert borrowed.margin_of_exposure(1.33) == pytest.approx(
+        measured.margin_of_exposure(1.33) / 3.0
+    )
+
+
+def test_fisetin_is_scored_at_the_pulse_and_the_kidney_is_the_limiting_organ() -> None:
+    """The entry carries both channels, and the borrowed one is the stricter."""
+    from rejuvenatekit.synergy.toxicity import load_toxicity
+
+    fisetin = load_toxicity()["072-fisetin"]
+    nodes = {endpoint.node: endpoint for endpoint in fisetin.endpoints}
+    assert "PLATELET_INHIBITION" in nodes
+    kidney = nodes["RENAL_TUBULAR_INJURY"]
+    assert kidney.analogue_mismatch
+    assert kidney.uncertainty_factor == pytest.approx(9.0)
+    platelets = nodes["PLATELET_INHIBITION"]
+    assert kidney.margin_of_exposure(1.33) < platelets.margin_of_exposure(1.33)
+
+
 def test_food_intake_is_energy_based_and_scales_sublinearly() -> None:
     """A dog eats to an energy need, so grams per kg of itself fall as it gets bigger."""
     from rejuvenatekit.synergy.inference import food_g_per_kg_body_weight
