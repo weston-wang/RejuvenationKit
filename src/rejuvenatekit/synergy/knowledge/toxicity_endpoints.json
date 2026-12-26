@@ -43,7 +43,8 @@
     "Dosing schedule of the 0.3 mg/kg dog figure is not stated in the abstract (daily vs other); treated as mg/kg/day, may overstate daily exposure.",
     "Transplant setting with cyclosporine/ATG co-treatment; not healthy aging dogs.",
     "ChEMBL: CYP3A4 IC50 2 uM (DrugMatrix) and hERG inactive/AC50 >30 uM were found but not mapped (CYP is not a node; hERG is a bound only).",
-    "Hypertriglyceridemia case report (PMID 38094495) has no dose threshold."
+    "Hypertriglyceridemia case report (PMID 38094495) has no dose threshold.",
+    "Dog immune data now exists and does NOT change the margin, for the same reason fish oil's bleeding figures do not. Two Chinese cohorts dosed continuously well above the weekly pulse: 3 mg/dog every 48 h in 25-43 kg retired police dogs (doi 10.1111/acel.14127, 10.1111/acel.70868) and 0.25 mg/kg twice weekly for 90 days (doi 10.1007/s10522-026-10518-w), holding troughs of 4.3-7.4 ng/mL inside the transplant immunosuppressive band against about 0.65 ng/mL for 0.15 mg/kg weekly. No infections or haematological abnormality over 45-90 days, and the cytokine direction was anti-immunosenescent rather than immunosuppressive. A dose at which nothing happened is a bound and not a threshold, so it scores nothing; what it does is support the 0.3 mg/kg figure as the place the threshold sits. n is 5-6 per arm, endpoints are cytokines only, no infection challenge or lymphocyte subsets, and the 90-day cohort was 0.8-1.3 years old."
    ]
   },
   "041-eggshell-membrane": {
