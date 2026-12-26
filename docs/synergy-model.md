@@ -1151,3 +1151,29 @@ and its margin rises from 13.8 to 20.2, with its expected harm unchanged at 0.15
 that figure is a read-across from neighbours rather than a threshold of its own. No entry
 crosses a threshold and nothing on the decision sheet changes. The correction matters for
 the next per-diet dose, not for this run.
+
+## Senescence is a node, not a label
+
+Asked which supplements clear senescent cells, the usual answer is the list of agents
+somebody has published the word "senolytic" about. That list is a property of the
+literature. `SENESCENT_BURDEN` is an ordinary node in the graph with five inputs — mTOR,
+oxidative damage, autophagy, BCL-2/BCL-xL and p16, with SASP feeding back into it — so
+every entry in the catalog has a modelled effect on it whether or not the word has been
+used, and `tools/run_senescence_effect.py` reads that effect straight off the steady state
+rather than from an annotation.
+
+Of 133 usable entries, 111 lower senescent burden and 5 raise it. The largest effect in
+the catalog is rapamycin, at roughly 1.6 times fisetin's and surviving in 87% of
+structural draws against fisetin's 56%; the metformin class is a quarter of rapamycin's
+but at 78%. That ordering is the opposite of the usual framing, where rapamycin is the
+one that merely quiets senescent cells and fisetin is the one that kills them. The reason
+is the graph's confidences, not its topology: both of rapamycin's routes into the node run
+through edges the graph is sure of, while fisetin and quercetin reach it through a single
+low-confidence edge.
+
+The result that matters for a recommendation is the one the chart cannot show. Fisetin is
+one of the seven measured outcomes the lifespan scale is fitted to, and it is a measured
+*null*: the ITP found no extension at any dose or start age. The model clearing senescent
+cells with fisetin and the trial finding no extra life are both true at once, which is as
+clean a demonstration as this project has that a hallmark is a mechanism and not an
+outcome. Senolysis earns its place in the sheet as a column, not as a goal.
