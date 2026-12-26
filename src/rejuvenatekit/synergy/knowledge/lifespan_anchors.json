@@ -1,0 +1,20 @@
+{
+ "schema_version": 1,
+ "description": "Measured median-lifespan outcomes used to calibrate the mechanism paths into the LIFESPAN node. Percentages are changes in median lifespan. The dog anchor is the only one in dogs; the rest are NIA Interventions Testing Program mouse results, pooled across sexes, and using them assumes a proportional lifespan effect transfers between species, which is an assumption and not a finding. Null results are anchors too, and are the ones that stop the fit running away.",
+ "anchors": [
+  {"agent_id": "003-keep-the-dog-lean-about-25-less-food-than-free-fee", "percent": 16.1, "species": "dog", "weight": 2.0,
+   "basis": "Purina lifelong Labrador restriction study: median 13.0 years against 11.2."},
+  {"agent_id": "142-rapamycin", "percent": 14.0, "species": "mouse", "weight": 1.0,
+   "basis": "ITP rapamycin from 9 months, median gain about +10% male and +18% female; pooled."},
+  {"agent_id": "141-metformin-acarbose-sglt2-inhibitors", "percent": 10.0, "species": "mouse", "weight": 0.5,
+   "basis": "ITP acarbose (+22% male, +5% female) and canagliflozin (+14% male, null female); metformin alone was null. This catalog entry lumps the class, so the anchor is weak and weighted accordingly."},
+  {"agent_id": "107-nicotinamide-riboside-nr", "percent": 0.0, "species": "mouse", "weight": 1.0,
+   "basis": "ITP nicotinamide riboside: no lifespan extension."},
+  {"agent_id": "072-fisetin", "percent": 0.0, "species": "mouse", "weight": 1.0,
+   "basis": "ITP fisetin: no lifespan extension at any dose or start age."},
+  {"agent_id": "067-alpha-ketoglutarate-ca-akg", "percent": 0.0, "species": "mouse", "weight": 1.0,
+   "basis": "ITP alpha-ketoglutarate did not replicate the single-laboratory mouse benefit."},
+  {"agent_id": "111-resveratrol", "percent": 0.0, "species": "mouse", "weight": 1.0,
+   "basis": "ITP resveratrol: no lifespan extension in normally fed mice."}
+ ]
+}

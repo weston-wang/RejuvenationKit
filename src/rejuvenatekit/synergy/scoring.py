@@ -17,6 +17,7 @@ for choosing which combination to test first, not evidence that a combination wo
 from __future__ import annotations
 
 from dataclasses import dataclass
+from hashlib import sha256
 from itertools import combinations
 
 import numpy as np
@@ -99,15 +100,26 @@ class SynergyModel:
         seed: int | None = None,
         samples_per_period: int = 128,
         gain: float = 1.0,
+        response: str = "tanh",
+        hill_exponent: float | npt.NDArray[np.float64] | None = None,
     ) -> None:
         """Prepare the network, the microbial layer and the Monte Carlo draws."""
         self.agents = agents
         self.network = network or MechanismNetwork.load()
         self.microbial = microbial or MicrobialLayer.load()
         self.draws = draws
+        self.seed = seed
         self.rng = np.random.default_rng(seed) if seed is not None else None
         self.samples_per_period = samples_per_period
         self.gain = gain
+        # The node response is a structural choice, not a measurement, so it is a knob the
+        # sensitivity analysis can turn. See tools/run_synergy_sensitivity.py.
+        self.response = response
+        # No exponent given and a Hill response asked for means: take the cooperativity of
+        # each node from the evidence file rather than imposing one number on the graph.
+        self.hill_exponent = (
+            self.network.hill_exponents() if hill_exponent is None else hill_exponent
+        )
         self.sampled: SampledNetwork = self.network.sample(draws=draws, rng=self.rng)
         self._drives: dict[str, AgentDrive] = {}
         self._benefit: dict[str, npt.NDArray[np.float64]] = {}
@@ -118,8 +130,14 @@ class SynergyModel:
         if exposure_multiplier == 1.0 and agent_id in self._drives:
             return self._drives[agent_id]
         agent = self.agents[agent_id]
-        half_lives = self._sample_half_lives(agent)
-        presence = self._sample_link_presence(agent)
+        # An agent's own randomness is seeded from its id, not drawn from the model's one
+        # stream. Otherwise the draws an agent receives depend on how many agents were
+        # scored before it, so the same pair scored in a different order gives a different
+        # departure from additivity, and a departure of a few tenths of a point is exactly
+        # the size this model is asked to resolve.
+        rng = self._agent_rng(agent_id)
+        half_lives = self._sample_half_lives(agent, rng)
+        presence = self._sample_link_presence(agent, rng)
         drive = np.zeros((self.draws, self.network.size))
         engagement: dict[str, float] = {}
         signals: dict[str, npt.NDArray[np.float64]] = {}
@@ -164,7 +182,16 @@ class SynergyModel:
             self._drives[agent_id] = record
         return record
 
-    def _sample_link_presence(self, agent: AgentRecord) -> list[npt.NDArray[np.float64]]:
+    def _agent_rng(self, agent_id: str) -> np.random.Generator | None:
+        """Return one agent's generator, the same whatever order the agents are scored in."""
+        if self.seed is None:
+            return None
+        digest = sha256(agent_id.encode("utf-8")).digest()[:8]
+        return np.random.default_rng([self.seed, int.from_bytes(digest, "big")])
+
+    def _sample_link_presence(
+        self, agent: AgentRecord, rng: np.random.Generator | None
+    ) -> list[npt.NDArray[np.float64]]:
         """Per-draw strength of each annotated action, zero where the draw rejects it.
 
         An annotation confidence is the chance that the agent really has that action in a
@@ -173,20 +200,22 @@ class SynergyModel:
         """
         values: list[npt.NDArray[np.float64]] = []
         for link in agent.targets:
-            if self.rng is None:
+            if rng is None:
                 values.append(np.full(self.draws, link.confidence))
                 continue
-            present = self.rng.random(self.draws) < link.confidence
-            strength = self.rng.uniform(0.5, 1.0, size=self.draws)
+            present = rng.random(self.draws) < link.confidence
+            strength = rng.uniform(0.5, 1.0, size=self.draws)
             values.append(present * strength)
         return values
 
-    def _sample_half_lives(self, agent: AgentRecord) -> npt.NDArray[np.float64]:
-        if self.rng is None:
+    def _sample_half_lives(
+        self, agent: AgentRecord, rng: np.random.Generator | None
+    ) -> npt.NDArray[np.float64]:
+        if rng is None:
             return np.full(self.draws, agent.half_life_h)
         sigma = np.log(max(agent.half_life_gsd, 1.01))
         drawn: npt.NDArray[np.float64] = agent.half_life_h * np.exp(
-            self.rng.normal(0.0, sigma, size=self.draws)
+            rng.normal(0.0, sigma, size=self.draws)
         )
         return drawn
 
@@ -194,7 +223,11 @@ class SynergyModel:
         """Benefit of one agent alone, cached per agent."""
         if agent_id not in self._benefit:
             state = self.network.simulate(
-                self.sampled, self.drive_for(agent_id).drive, gain=self.gain
+                self.sampled,
+                self.drive_for(agent_id).drive,
+                gain=self.gain,
+                response=self.response,
+                hill_exponent=self.hill_exponent,
             )
             self._benefit[agent_id] = self.network.benefit(self.sampled, state)
         return self._benefit[agent_id]
@@ -217,7 +250,11 @@ class SynergyModel:
         together = self.network.benefit(
             combined_network,
             self.network.simulate(
-                combined_network, first_drive.drive + second_drive.drive, gain=self.gain
+                combined_network,
+                first_drive.drive + second_drive.drive,
+                gain=self.gain,
+                response=self.response,
+                hill_exponent=self.hill_exponent,
             ),
         )
         alone_first = (
@@ -226,7 +263,13 @@ class SynergyModel:
             else (
                 self.network.benefit(
                     self.sampled,
-                    self.network.simulate(self.sampled, first_drive.drive, gain=self.gain),
+                    self.network.simulate(
+                        self.sampled,
+                        first_drive.drive,
+                        gain=self.gain,
+                        response=self.response,
+                        hill_exponent=self.hill_exponent,
+                    ),
                 )
             )
         )
@@ -236,7 +279,13 @@ class SynergyModel:
             else (
                 self.network.benefit(
                     self.sampled,
-                    self.network.simulate(self.sampled, second_drive.drive, gain=self.gain),
+                    self.network.simulate(
+                        self.sampled,
+                        second_drive.drive,
+                        gain=self.gain,
+                        response=self.response,
+                        hill_exponent=self.hill_exponent,
+                    ),
                 )
             )
         )
