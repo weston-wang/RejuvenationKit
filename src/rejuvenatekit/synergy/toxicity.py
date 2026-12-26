@@ -179,6 +179,7 @@ class ToxEndpoint:
     mass_yield: float | None = None
     taxon_mismatch: bool = False
     analogue_mismatch: bool = False
+    preparation_mismatch: bool = False
     analogue_of: str = ""
     concentration_factor_value: float | None = None
     concentration_basis: str = ""
@@ -242,6 +243,18 @@ class ToxEndpoint:
         if not self.oral_bioavailability:
             return None
         return self.value / self.oral_bioavailability / concentration
+
+    @property
+    def comparable(self) -> bool:
+        """Whether this threshold was measured on something the dose can be compared with.
+
+        The flag used to sit on the agent, which was right while every figure an agent
+        carried was measured on the wrong preparation. It stopped being right as soon as
+        one of them was not: fish oil's organ thresholds are for a purified DHA ethyl
+        ester, but its platelet threshold was measured on fish oil, in dogs, and blocking
+        that because of its neighbours threw away the only endpoint that matched.
+        """
+        return not self.preparation_mismatch
 
     @property
     def scores_risk(self) -> bool:
@@ -371,10 +384,11 @@ class AgentToxicity:
         thresholds are for reishi powder and cordyceps mycelium while its dose range is
         turkey tail extract, and dividing one by the other is arithmetic, not evidence.
         """
-        if self.preparation_mismatch or self.dose is None:
+        if self.dose is None:
             return False
         return any(
-            endpoint.margin_of_exposure(self.dose) is not None for endpoint in self.endpoints
+            endpoint.comparable and endpoint.margin_of_exposure(self.dose) is not None
+            for endpoint in self.endpoints
         )
 
     def risk_band(self) -> tuple[float, float] | None:
@@ -388,7 +402,7 @@ class AgentToxicity:
             total = 0.0
             seen: dict[str, float] = {}
             for endpoint in self.endpoints:
-                hazard = endpoint.hazard(dose)
+                hazard = endpoint.hazard(dose) if endpoint.comparable else None
                 if hazard is None:
                     continue
                 seen[endpoint.node] = max(seen.get(endpoint.node, 0.0), hazard)
@@ -405,10 +419,12 @@ class AgentToxicity:
         only threshold is a doubtful one then carries harm in some draws and not others.
         """
         dose = self.dose
-        if dose is None or self.preparation_mismatch:
+        if dose is None:
             return {}
         risks: dict[str, OrganRisk] = {}
         for endpoint in self.endpoints:
+            if not endpoint.comparable:
+                continue
             margin = endpoint.margin_of_exposure(dose)
             hazard = endpoint.hazard(dose)
             if margin is None or hazard is None:
@@ -478,6 +494,9 @@ def load_toxicity(path: Path | None = None) -> dict[str, AgentToxicity]:
                     ),
                     taxon_mismatch=bool(item.get("taxon_mismatch", False)),
                     analogue_mismatch=bool(item.get("analogue_mismatch", False)),
+                    preparation_mismatch=bool(
+                        item.get("preparation_mismatch", block.get("preparation_mismatch", False))
+                    ),
                     analogue_of=str(item.get("analogue_of", "")),
                     concentration_factor_value=(
                         float(item["concentration_factor"])

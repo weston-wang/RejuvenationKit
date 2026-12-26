@@ -1213,3 +1213,38 @@ quercetin and biochanin A inhibited P-glycoprotein, fisetin did not. Rapamycin i
 by CYP3A and effluxed by P-glycoprotein, so neither of its routes is blocked: the model
 charges no exposure multiplier, and even charging it as a weak inhibitor would move
 rapamycin's expected harm only from 0.156 to 0.192.
+
+## The bleeding channel, and a flag that was on the wrong object
+
+Scoring fisetin's antiplatelet endpoint raised the obvious next question: what else in the
+regimen is already in that channel? Two candidates, and they came out opposite ways.
+
+Fish oil is in it, and the evidence is canine. Hypercholesterolaemic dogs on 200 mg/kg/day
+of EPA for three months had platelet aggregation fall about 30%, restated here as
+333 mg/kg/day of EPA plus DHA at the MaxEPA ratio because this catalog doses the pair. The
+same dogs had normal bleeding times, platelet counts, prothrombin and partial
+thromboplastin times, as did dogs at 12 to 24 and at about 90 mg/kg/day in two vein-graft
+studies. So aggregation gets a LOAEL and hemostasis gets nothing at all: a dose at which
+nothing happened is a bound on the threshold, not the threshold, and scoring it would have
+made a negative finding into the catalog's largest harm.
+
+Getting that far needed a model fix. `preparation_mismatch` was a flag on the agent, which
+was right while every figure an agent carried was measured on the wrong material — fish
+oil's organ thresholds are all for a purified DHA ethyl ester. It stopped being right the
+moment one figure matched, because the agent-level flag threw away the only canine
+platelet measurement in the file. The flag now sits on the endpoint, an agent-level flag
+is pushed down onto its endpoints when the file is read, and the published "safe upper
+limit" of 370 mg × kg^0.75 was demoted to a note: a recommendation already contains its
+own safety allowance, and demanding a further tenfold margin against it charges the same
+caution twice.
+
+Green-lipped mussel is not in the channel. The stabilised lipid extract was tested on
+human and rat platelets and does not affect aggregation, which is a measured negative
+rather than a gap, and the whole freeze-dried powder carries less lipid per gram than the
+extract.
+
+The result for a dog on daily fish oil: expected harm 0.34, all of it that one biomarker,
+and a platelet channel that is already open before any senolytic is added. Combining the
+two on a pulse day by the model's usual rule gives a probability of 0.997 at that organ
+against 0.90 on an ordinary day — which says less about the pulse than about the fact that
+the channel was never closed.

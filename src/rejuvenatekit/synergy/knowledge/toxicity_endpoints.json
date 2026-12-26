@@ -1886,7 +1886,8 @@
      "basis": "Beagle 9-mo gavage, DHA ethyl ester (algal) NOAEL 2000 mg/kg/day, highest dose tested; no organ lesions, lower cholesterol/TG (PMID 27036332).",
      "pmids": [
       "27036332"
-     ]
+     ],
+     "preparation_mismatch": true
     },
     {
      "node": "GENERAL_TOXICITY",
@@ -1898,27 +1899,31 @@
      "basis": "Same beagle 9-mo DHA-EE study: dry flaky skin from 1000 mg/kg/day, reversible, no histology correlate, judged non-adverse (PMID 27036332).",
      "pmids": [
       "27036332"
-     ]
+     ],
+     "preparation_mismatch": true
     },
     {
-     "node": "GENERAL_TOXICITY",
+     "node": "PLATELET_INHIBITION",
      "kind": "dose_threshold_mg_per_kg_day",
-     "value": 208,
+     "value": 333.0,
      "species": "dog",
-     "endpoint": "clinical_threshold",
-     "confidence": 0.3,
-     "basis": "Published safe upper limit 370 mg EPA+DHA x kg^0.75/day = 2,080 mg at 10 kg (208 mg/kg; 158 mg/kg at 30 kg), limited evidence (review PMID 22087720).",
+     "endpoint": "LOAEL",
+     "confidence": 0.5,
+     "basis": "Hypercholesterolaemic dogs on MaxEPA at 200 mg/kg/day of EPA for 3 months had platelet aggregation reduced 30 +/- 5%. Restated as 333 mg/kg/day of EPA+DHA at the MaxEPA ratio of 18% EPA to 12% DHA, because this catalog's dose is EPA+DHA. Aggregation is the biomarker, not the injury: see the hemostasis endpoint.",
      "pmids": [
-      "22087720"
+      "2766520"
      ]
     }
    ],
    "notes": [
     "Figures are for purified DHA ethyl ester, not fish oil, which also carries EPA and calories. 370 mg x kg^0.75 limit is a consensus guideline, not a measured threshold, and falls as dog weight rises.",
     "Skipped: omega-3 arrhythmia in post-MI dogs (PMID 22333345: 1-4 g/day per dog, no body weight given, surgical model, VT/VF 33% vs 0% in resistant dogs); 200 mg/kg DHA+EPA oxidative-stress study (PMID 20613960, unit ambiguous, may be per kg of diet).",
-    "No named organ lesion at a dose, so no organ nodes used. Salmon-oil hypercalcaemia report (PMID 26577081) has no dose. Aspirin platelet interaction (PMID 29120035) has no mg/kg figure in file."
+    "No named organ lesion at a dose, so no organ nodes used. Salmon-oil hypercalcaemia report (PMID 26577081) has no dose. Aspirin platelet interaction (PMID 29120035) has no mg/kg figure in file.",
+    "Platelet aggregation falls before anything bleeds: the dog studies separate the two, which is why the biomarker is a LOAEL at the same number where hemostasis is a NOAEL. The channel matters mainly when it stacks with another antiplatelet agent.",
+    "Hemostasis was measured in those dogs and was NORMAL at every dose tested: bleeding time, platelet count, prothrombin and partial thromboplastin times unchanged at 200 mg/kg/day of EPA for three months, and at 12-24 and about 90 mg/kg/day in two vein-graft studies (PMIDs 2766520, 2554068, 3942432). A dose at which nothing happened is a bound, not a threshold, so it scores nothing, by the same rule that stops a missing threshold scoring zero. The one positive, a marine fish DIET prolonging bleeding time (PMID 3001406), states no dose.",
+    "The published safe upper limit of 370 mg EPA+DHA x kg^0.75/day (208 mg/kg at 10 kg, 158 at 30 kg) is NOT scored as a threshold. It is a recommendation that already contains its own safety allowance, so comparing a dose with it and then demanding a further tenfold margin charges the same caution twice. Kept here as the number a label should stay under."
    ],
-   "preparation_mismatch": true
+   "preparation_mismatch": false
   },
   "028-vitamin-d3": {
    "dog_dose_mg_per_kg_day": {
@@ -2687,7 +2692,8 @@
    "endpoints": [],
    "notes": [
     "No quantitative threshold verified: PubMed searches for PCSO-524 beagle safety returned nothing. Evidence file cites a beagle study at 10x lipid-extract dose for 8 weeks with no changes (jamikorn2014); not independently verified, no PMID, so not recorded.",
-    "Two human liver injury cases per file; no dose."
+    "Two human liver injury cases per file; no dose.",
+    "Platelet channel searched and found NEGATIVE, not missing: the stabilised lipid extract (Lyprinol) does not affect platelet aggregation in human or rat platelets (PMID 11094640). No dose is stated for that finding, so it scores no endpoint rather than a zero, and the whole freeze-dried powder Wes gives carries far less lipid per gram than the extract. Green-lipped mussel is not part of the bleeding channel."
    ]
   },
   "035-apoaequorin-jellyfish-protein": {
