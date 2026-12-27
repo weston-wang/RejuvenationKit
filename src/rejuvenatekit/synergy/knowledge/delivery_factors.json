@@ -1,0 +1,42 @@
+{
+ "schema_version": 1,
+ "description": "How much of a cancer-channel effect survives delivery to the tissue the mechanism acts on. A mechanism annotation is scored as if the compound fully engaged its target; for a compound that barely leaves the gut, that is the largest error in the channel. The factor is the ratio the cancer model measured between an agent's catalog effect and its delivery-corrected effect, species-matched where a dog measurement exists. A gut-local mechanism needs no absorption and keeps 1.0.",
+ "agents": {
+  "059-quercetin": {
+   "factor": 0.045,
+   "basis": "Absolute oral bioavailability 4% in 9 beagles against an intravenous reference, with over 80% of circulating flavonols conjugated rather than quercetin (Reinboth 2010); a second beagle study found 4.6%. In dogs, unlike humans, pigs or rats, rutin is as good a source as the aglycone and isoquercitrin about 1.5 times better."
+  },
+  "072-fisetin": {
+   "factor": 0.043,
+   "basis": "Read across from quercetin's measured beagle figure, same flavonol class, no fisetin measurement in dogs."
+  },
+  "111-resveratrol": {
+   "factor": 0.051,
+   "basis": "Heavy first-pass conjugation leaves little free resveratrol in circulation."
+  },
+  "024-melatonin": {
+   "factor": 0.0,
+   "basis": "Withdrawn rather than corrected: the cancer model no longer scores melatonin at all. It is not an absorption problem, since oral melatonin reaches circulation in dogs; the coefficient itself did not survive the engagement pass. A factor of zero keeps it off the chart instead of showing a number nobody stands behind."
+  },
+  "057-curcumin-alone": {
+   "factor": 0.003,
+   "basis": "Under 1% oral bioavailability in rats, the same figure the harm model uses for curcumin's route bridge. The cancer model's own delivery-corrected run puts the effect at -0.04% against a catalog -15.3%."
+  },
+  "056-curcumin-palmitoyl-glucosamine": {
+   "factor": 0.003,
+   "basis": "Under 1% oral bioavailability in rats, the same figure the harm model uses for curcumin's route bridge. The cancer model's own delivery-corrected run puts the effect at -0.04% against a catalog -15.3%."
+  },
+  "154-green-tea-extract-egcg-capsules": {
+   "factor": 0.056,
+   "basis": "Low oral EGCG availability."
+  },
+  "100-green-tea-pepper-curcumin-lipoic-acid-nac-blend": {
+   "factor": 0.03,
+   "basis": "A blend of poorly absorbed polyphenols: green tea catechins and curcumin carry most of its annotated cancer effect and neither reaches circulation in quantity. Held above the single-compound factors because the blend also contains lipoic acid and NAC, which do absorb."
+  }
+ },
+ "notes": [
+  "Agents not listed keep a factor of 1.0, which is the right answer for a gut-local mechanism (mushroom beta-glucans on dectin-1 at the gut wall), for a compound that IS the absorbed metabolite (urolithin A), for one used clinically by mouth in dogs (melatonin), and for fatty acids.",
+  "This is not the saturation correction used for vitamin E, which needs a dose-response curve. No protective agent has one. This asks only whether the compound reaches the tissue at all."
+ ]
+}

@@ -25,6 +25,7 @@ from typing import Any
 import numpy as np
 
 from rejuvenatekit.synergy.individual import TwoComponentMortality
+from rejuvenatekit.synergy.toxicity import KNOWLEDGE_DIR
 
 REFERENCE_MEDIAN_YEARS = 10.9
 
@@ -58,6 +59,21 @@ def _grid(median_years: float, baseline_share: float, points: int = 60) -> tuple
     return np.array(shares), multipliers, np.array(medians)
 
 
+def _load_delivery() -> dict[str, float]:
+    """How much of each agent's cancer effect survives delivery to the tissue.
+
+    A mechanism annotation is scored as if the compound engaged its target fully. For a
+    flavonol that is 4% absorbed in beagles, measured against an intravenous reference,
+    that assumption is the largest single error in the channel, and it is the reason
+    quercetin and fisetin outscored a drug whose coefficient came from 5,876 randomised
+    patients. Gut-local mechanisms keep their effect whole, which is the point: the
+    correction is about reaching the tissue, not about dose.
+    """
+    path = KNOWLEDGE_DIR / "delivery_factors.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    return {key: float(block["factor"]) for key, block in payload["agents"].items()}
+
+
 def main() -> None:
     """Merge the two models and write the combined table."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -66,6 +82,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--median-years", type=float, default=REFERENCE_MEDIAN_YEARS)
     args = parser.parse_args()
+    delivery_factors = _load_delivery()
 
     cancer: dict[str, tuple[float, float]] = {}
     raw: dict[str, dict[str, str]] = {}
@@ -86,7 +103,10 @@ def main() -> None:
         row_cancer = raw.get(row["agent_id"])
         channel = None
         multiplier = None
+        delivery = delivery_factors.get(row["agent_id"], 1.0)
         lifelong = _float(row_cancer.get("lifelong_median_gain_months")) if row_cancer else None
+        if lifelong is not None:
+            lifelong *= delivery
         if lifelong is not None:
             # The cancer model's own from-birth figure, which is the scenario the mechanism
             # model's percentages assume. Its age-10 columns belong in the per-dog section:
@@ -108,6 +128,7 @@ def main() -> None:
                 "mechanism_percent": round(mechanism, 2),
                 "cancer_hazard_multiplier": round(multiplier, 3) if multiplier else "",
                 "cancer_channel_percent": round(channel, 2) if channel is not None else "",
+                "delivery_factor": round(delivery, 3),
                 "cancer_channel_basis": (
                     "lifelong median shift, cancer model"
                     if row_cancer and row_cancer.get("lifelong_median_gain_months")
