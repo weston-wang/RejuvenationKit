@@ -33,10 +33,15 @@
   "100-green-tea-pepper-curcumin-lipoic-acid-nac-blend": {
    "factor": 0.03,
    "basis": "A blend of poorly absorbed polyphenols: green tea catechins and curcumin carry most of its annotated cancer effect and neither reaches circulation in quantity. Held above the single-compound factors because the blend also contains lipoic acid and NAC, which do absorb."
+  },
+  "054-spermidine": {
+   "factor": 0.222,
+   "basis": "Not a delivery problem but the same arithmetic: the effect was scored as if the capsule supplied the spermidine, and the food already does. Canned dog food holds a median 14.1 mg/kg wet weight, so a 15.65 kg dog on fresh food takes in about 10.2 mg a day before any supplement, and a typical wheat-germ capsule adds about 2.9 mg. The attributable share is 2.9/(10.2+2.9) = 0.22, and that is an UPPER bound, because it assumes the response does not saturate; the same correction gave vitamin E its drop. At a 1 mg capsule the share is 0.09, at 5 mg it is 0.33."
   }
  },
  "notes": [
   "Agents not listed keep a factor of 1.0, which is the right answer for a gut-local mechanism (mushroom beta-glucans on dectin-1 at the gut wall), for a compound that IS the absorbed metabolite (urolithin A), for one used clinically by mouth in dogs (melatonin), and for fatty acids.",
-  "This is not the saturation correction used for vitamin E, which needs a dose-response curve. No protective agent has one. This asks only whether the compound reaches the tissue at all."
+  "This is not the saturation correction used for vitamin E, which needs a dose-response curve. No protective agent has one. This asks only whether the compound reaches the tissue at all.",
+  "A factor here means one of two things, and the basis says which: how much of a compound reaches the tissue (the flavonols), or how much of the exposure is attributable to the supplement rather than to the diet (spermidine, and vitamin E in the cancer model). Both answer the same question - what share of the annotated effect belongs to the thing being bought."
  ]
 }
