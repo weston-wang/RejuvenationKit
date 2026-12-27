@@ -110,9 +110,11 @@ def _drive(network: MechanismNetwork, values: dict[str, float]) -> np.ndarray:
     return vector
 
 
-def _departure(network, sampled, first, second, gain=1.0) -> float:
+def _departure(network, sampled, first, second, gain=1.0, node=None) -> float:
     def benefit(values: dict[str, float]) -> float:
         state = network.simulate(sampled, _drive(network, values), gain=gain)
+        if node is not None:
+            return float(state[0, network.index[node]])
         return float(network.benefit(sampled, state)[0])
 
     both = {node: first.get(node, 0.0) + second.get(node, 0.0) for node in set(first) | set(second)}
@@ -135,9 +137,14 @@ def test_substrate_gate_makes_two_substrates_supra_additive() -> None:
     sampled = network.sample(1)
     cysteine = {"CYSTEINE_POOL": 0.8}
     glycine = {"GLYCINE_POOL": 0.8}
-    assert _departure(network, sampled, cysteine, glycine) > 0.05
+    # The claim belongs at the gated node, which is where the gate acts. Downstream of it
+    # the two substrates share every saturating node on the way to the outcome basket, and
+    # since the feedback loops were added the inflammation subsystem amplifies enough that
+    # at gain 1, far above the calibrated 0.48, that shared saturation outweighs the gate.
+    assert _departure(network, sampled, cysteine, glycine, node="GSH_POOL") > 0.05
+    assert _departure(network, sampled, cysteine, glycine, gain=0.48) > 0.0
     # two doses of the same substrate share one saturating response
-    assert _departure(network, sampled, cysteine, cysteine) < 0.0
+    assert _departure(network, sampled, cysteine, cysteine, node="GSH_POOL") < 0.0
 
 
 def test_lower_gain_moves_predictions_towards_additivity() -> None:

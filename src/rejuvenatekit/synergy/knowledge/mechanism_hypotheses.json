@@ -1,0 +1,120 @@
+{
+ "schema_version": 1,
+ "description": "Candidate mechanisms for agents whose own mechanism is not published. Each hypothesis is a full annotation with a prior; rejuvenatekit.synergy.inference mixes the draws under those priors, so an undisclosed agent gets a modelled estimate with a wide interval instead of being reported as unknown. Priors are judgements from what the maker has published and from what the compound class would imply, and they are stated so they can be argued with.",
+ "agents": {
+  "140-loy-002-loyal": {
+   "basis": "The ingredient and dose are undisclosed. What is public: a daily tablet for dogs aged 10 and over, aimed at age-related metabolic dysfunction by improving insulin sensitivity and lowering circulating insulin, with a sibling programme that reduces IGF-1 in large dogs. loyal.com is blocked by this environment's network policy, so these priors rest on the catalog's evidence file and on the published description of the programme. A fifth hypothesis carries the regulatory evidence itself, because a mechanism model has no other way to see an unpublished trial.",
+   "hypotheses": [
+    {
+     "name": "Insulin-lowering metabolic drug, caloric-restriction tone",
+     "prior": 0.3,
+     "basis": "The maker's own stated aim: lower circulating insulin and improve insulin sensitivity, which is the arm of caloric restriction with a dog lifespan result behind it.",
+     "targets": [
+      {
+       "node": "INSULIN_SIGNALING",
+       "sign": -1,
+       "confidence": 0.5
+      },
+      {
+       "node": "ADIPOSITY",
+       "sign": -1,
+       "confidence": 0.3
+      },
+      {
+       "node": "AMPK",
+       "sign": 1,
+       "confidence": 0.3
+      },
+      {
+       "node": "LIFESPAN",
+       "sign": 1,
+       "confidence": 0.15
+      }
+     ]
+    },
+    {
+     "name": "IGF-1 axis suppressor",
+     "prior": 0.25,
+     "basis": "Loyal's large-dog programme is explicitly an IGF-1 reducer, and IGF-1 is the axis that links body size to lifespan across breeds; a shared chemistry is plausible.",
+     "targets": [
+      {
+       "node": "IGF1",
+       "sign": -1,
+       "confidence": 0.6
+      },
+      {
+       "node": "MTORC1",
+       "sign": -1,
+       "confidence": 0.3
+      },
+      {
+       "node": "FOXO3",
+       "sign": 1,
+       "confidence": 0.3
+      },
+      {
+       "node": "MUSCLE_MASS",
+       "sign": -1,
+       "confidence": 0.2
+      },
+      {
+       "node": "LIFESPAN",
+       "sign": 1,
+       "confidence": 0.15
+      }
+     ]
+    },
+    {
+     "name": "Glucose-handling drug, incretin or SGLT2 class",
+     "prior": 0.15,
+     "basis": "A daily oral metabolic tablet in a species with no approved longevity drug could as easily be a glucose-handling agent, a class with mouse lifespan results for acarbose and canagliflozin.",
+     "targets": [
+      {
+       "node": "GLP1",
+       "sign": 1,
+       "confidence": 0.4
+      },
+      {
+       "node": "ADIPOSITY",
+       "sign": -1,
+       "confidence": 0.4
+      },
+      {
+       "node": "KETONE_BHB",
+       "sign": 1,
+       "confidence": 0.3
+      },
+      {
+       "node": "INSULIN_SIGNALING",
+       "sign": -1,
+       "confidence": 0.3
+      }
+     ]
+    },
+    {
+     "name": "The unpublished effectiveness data reflect a real lifespan effect",
+     "prior": 0.2,
+     "basis": "FDA accepted the effectiveness section in 2025 on a trial of about 1,300 dogs. The data are not public and the mechanism is not disclosed, so the only way that evidence can enter a mechanism model is as a direct lifespan edge with a confidence that says how opaque it is: 0.35, against 0.85 for the published Labrador restriction trial and 0.4 for replicated mouse lifespan extension by rapamycin.",
+     "targets": [
+      {
+       "node": "INSULIN_SIGNALING",
+       "sign": -1,
+       "confidence": 0.4
+      },
+      {
+       "node": "LIFESPAN",
+       "sign": 1,
+       "confidence": 0.35
+      }
+     ]
+    },
+    {
+     "name": "No mechanism that transfers to lifespan",
+     "prior": 0.1,
+     "basis": "The null that keeps the mixture honest: the effectiveness data are unpublished, and a metabolic marker can move without lifespan following.",
+     "targets": []
+    }
+   ]
+  }
+ }
+}

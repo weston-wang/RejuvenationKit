@@ -1,0 +1,47 @@
+{
+ "schema_version": 1,
+ "description": "How much of a cancer-channel effect survives delivery to the tissue the mechanism acts on. A mechanism annotation is scored as if the compound fully engaged its target; for a compound that barely leaves the gut, that is the largest error in the channel. The factor is the ratio the cancer model measured between an agent's catalog effect and its delivery-corrected effect, species-matched where a dog measurement exists. A gut-local mechanism needs no absorption and keeps 1.0.",
+ "agents": {
+  "059-quercetin": {
+   "factor": 0.045,
+   "basis": "Absolute oral bioavailability 4% in 9 beagles against an intravenous reference, with over 80% of circulating flavonols conjugated rather than quercetin (Reinboth 2010); a second beagle study found 4.6%. In dogs, unlike humans, pigs or rats, rutin is as good a source as the aglycone and isoquercitrin about 1.5 times better."
+  },
+  "072-fisetin": {
+   "factor": 0.043,
+   "basis": "Read across from quercetin's measured beagle figure, same flavonol class, no fisetin measurement in dogs."
+  },
+  "111-resveratrol": {
+   "factor": 0.051,
+   "basis": "Heavy first-pass conjugation leaves little free resveratrol in circulation."
+  },
+  "024-melatonin": {
+   "factor": 0.0,
+   "basis": "Withdrawn rather than corrected: the cancer model no longer scores melatonin at all. It is not an absorption problem, since oral melatonin reaches circulation in dogs; the coefficient itself did not survive the engagement pass. A factor of zero keeps it off the chart instead of showing a number nobody stands behind."
+  },
+  "057-curcumin-alone": {
+   "factor": 0.003,
+   "basis": "Under 1% oral bioavailability in rats, the same figure the harm model uses for curcumin's route bridge. The cancer model's own delivery-corrected run puts the effect at -0.04% against a catalog -15.3%."
+  },
+  "056-curcumin-palmitoyl-glucosamine": {
+   "factor": 0.003,
+   "basis": "Under 1% oral bioavailability in rats, the same figure the harm model uses for curcumin's route bridge. The cancer model's own delivery-corrected run puts the effect at -0.04% against a catalog -15.3%."
+  },
+  "154-green-tea-extract-egcg-capsules": {
+   "factor": 0.056,
+   "basis": "Low oral EGCG availability."
+  },
+  "100-green-tea-pepper-curcumin-lipoic-acid-nac-blend": {
+   "factor": 0.03,
+   "basis": "A blend of poorly absorbed polyphenols: green tea catechins and curcumin carry most of its annotated cancer effect and neither reaches circulation in quantity. Held above the single-compound factors because the blend also contains lipoic acid and NAC, which do absorb."
+  },
+  "054-spermidine": {
+   "factor": 0.222,
+   "basis": "Not a delivery problem but the same arithmetic: the effect was scored as if the capsule supplied the spermidine, and the food already does. Canned dog food holds a median 14.1 mg/kg wet weight, so a 15.65 kg dog on fresh food takes in about 10.2 mg a day before any supplement, and a typical wheat-germ capsule adds about 2.9 mg. The attributable share is 2.9/(10.2+2.9) = 0.22, and that is an UPPER bound, because it assumes the response does not saturate; the same correction gave vitamin E its drop. At a 1 mg capsule the share is 0.09, at 5 mg it is 0.33."
+  }
+ },
+ "notes": [
+  "Agents not listed keep a factor of 1.0, which is the right answer for a gut-local mechanism (mushroom beta-glucans on dectin-1 at the gut wall), for a compound that IS the absorbed metabolite (urolithin A), for one used clinically by mouth in dogs (melatonin), and for fatty acids.",
+  "This is not the saturation correction used for vitamin E, which needs a dose-response curve. No protective agent has one. This asks only whether the compound reaches the tissue at all.",
+  "A factor here means one of two things, and the basis says which: how much of a compound reaches the tissue (the flavonols), or how much of the exposure is attributable to the supplement rather than to the diet (spermidine, and vitamin E in the cancer model). Both answer the same question - what share of the annotated effect belongs to the thing being bought."
+ ]
+}
