@@ -7,6 +7,100 @@ Keep a Changelog format.
 
 ### Added
 
+- **Cox proportional hazards, for the studies that prespecified one.** `rejuvenatekit.hazard`
+  fits the partial likelihood by Newton-Raphson with Efron or Breslow ties, and the module's
+  position is unchanged: restricted mean survival is the better estimand, but a protocol that
+  prespecified a hazard ratio has to be analysed as prespecified, and switching estimands after
+  seeing the curves is worse than using the weaker one.
+  Two cross-checks, neither a restatement of the implementation: at `beta = 0` the score
+  statistic equals the log-rank statistic that `survival.log_rank_components` computes from
+  hypergeometric counts sharing no code with the partial likelihood, to nine significant
+  figures; and the Newton maximiser matches a brute-force scan of the same likelihood. In CI the
+  coefficient, its standard error and the log partial likelihood are checked against
+  `lifelines.CoxPHFitter` on censored data.
+  Measuring it produced two results worth the module's existence. A 95% interval fitted as
+  though cage-housed animals were independent covers **79.8%** of the time under a cage frailty
+  of SD 0.7; `cluster` gives the Lin-Wei sandwich over cluster score sums, with
+  `clusters - 1` degrees of freedom, and restores 92.4% (table 16, 1,000 studies a row). And the
+  Schoenfeld-residual test of proportional hazards, which `assert_proportional_hazards` enforces,
+  catches a fading effect only **18%** of the time at 60 animals and 52% at 200 -- so passing it
+  is weak evidence of proportionality rather than good evidence, which is the strongest argument
+  for restricted mean survival the package has.
+  Stratified baselines, time-varying covariates and left-truncation are refused rather than
+  silently ignored.
+- **Many-to-one comparisons can be made on cage means, which closes the last clustering gap.**
+  Dunnett's procedure has been in the package since the first release and is the right answer to
+  several arms sharing one control, but it assumes independent observations. With a true null,
+  four arms, a shared control and cage effects, the animal-level comparison calls at least one arm
+  significant 10.5% to 17.7% of the time at a nominal 5%; on cage means it is 4.3% (table 15,
+  600 studies a row). `compare_arms_to_control` now takes `clusters` and `control_clusters`, one
+  label per observation, and reports the cage count per arm, whether the cages were equally sized,
+  and which unit the comparison was made on. With equal cage sizes the reduction is exact rather
+  than approximate, because cage means are independent within an arm; unequal sizes are allowed,
+  flagged through `balanced_clusters`, and documented as approximate, since the unweighted cage
+  mean is then no longer the minimum-variance estimate of the arm mean.
+- **The documentation site has a deployment.** `.github/workflows/docs.yml` builds it strictly on
+  every pull request and publishes from `main` to GitHub Pages; it waits on one repository
+  setting, which `docs/publishing.md` now names. Fixed while checking that path: the trusted
+  publisher table in `docs/publishing.md` gave the repository as `RejuvenateKit`, which is the
+  package name rather than the repository name. A publisher registered from that table would
+  never have matched, and the failure would have surfaced only at the first real release.
+- **Cages reach the combination analyses, which were the last place animals were counted one
+  at a time.** The lifespan comparisons and the longitudinal evaluator already resampled whole
+  cages; the factorial analyses did not, and the cost was never measured. It is now, and it is
+  large: with a true null and a cage random effect, the nominal 5% interaction test rejects
+  12.8% of the time at 5 cages per cell and 25.7% with eight animals per cage, and HC3 -- the
+  package's own default -- changes nothing, because the problem is correlation between animals
+  rather than unequal variance across them. Adding cages does not help either; 12 cages per cell
+  are as badly calibrated as 5, since more animals estimate the same correlated quantity more
+  precisely.
+  `CovarianceEstimator.CLUSTER_ROBUST` with a `cluster_attribute` fixes it at 4.2-5.6%
+  (table 14 of `paper/reproduce.py`, 2,000 studies a row). It is CR2 rather than CR0: each
+  cluster's residuals are premultiplied by `(I - H_gg) ** -0.5`, the matrix generalisation of
+  HC2, which the tests check reduces to HC2 exactly when every cluster holds one observation.
+  Degrees of freedom are the Bell-McCaffrey Satterthwaite approximation per coefficient, so an
+  interaction gets fewer than a main effect in the same fit, and they are carried on every
+  coefficient and interaction as `effective_degrees_of_freedom`. Two guards refuse what the
+  design cannot support: a cluster that coincides with a design cell, and a fit left with fewer
+  than two effective degrees of freedom.
+  Planning follows: `TwoByTwoDesignConfig` takes `animals_per_cage` and
+  `intraclass_correlation` and then searches over cages, reporting `cages_per_cell` and the
+  design effect, via the new `cage_design.cage_randomized_factorial_power` and
+  `recommend_cages_per_cell`. An interaction adds four cell means rather than two, so it costs
+  about four times a main effect: a one-SD interaction at four animals a cage and rho = 0.3
+  needs 16 cages per cell, 256 animals in all.
+  The two halves are built from different mathematics and agree. Simulating studies at the
+  planner's assumptions and analysing them with CR2 recovers the planner's power to within
+  Monte Carlo error on all five rows, which is a cross-check between the design and analysis
+  sides of the package rather than a restatement of either.
+- **The unmeasured-confounder caveat is now a number.** Every subspace decomposition on this
+  branch ends by conceding that a direction nobody measured is reported as retained
+  rejuvenation, and `confounder_sensitivity` could only answer it for a candidate somebody had
+  already named and supplied. Nobody supplies one. But the retained term is a fixed linear
+  functional of the contrast, `r @ d` with `r = w - U G^-1 U^T w`, so the smallest hidden
+  direction that erases a reading has a closed form -- `|r @ d| / ||P_perp r||`, attained along
+  `r` projected off the measured directions -- and no search, prior or extra array is needed to
+  get it. `confounding.bound_unmeasured_confounding` returns it with the direction attaining it
+  and the requirement restated as a share of the movement the subspace leaves unexplained, as a
+  multiple of the arrays' own replicate noise, and in years.
+  Because the direction comes back, the bound is checkable rather than asserted: table 13 of
+  `paper/reproduce.py` injects it at the bounded size 200 times per row and the retained term
+  goes to zero, while nine tenths of it leaves exactly a tenth of the effect standing.
+  Two findings came out of building it. First, the cheapest confounder is not a forgotten
+  biological process but the clock's own weight vector with the measured directions removed, so
+  checking named candidates one at a time understates the risk -- in the worked example three
+  plausible named directions cover 8.8% of the worst case, which `rank_candidate_confounders`
+  reports as `span_coverage`. Second, a direction large enough to erase a quarter-year retained
+  claim displaces each CpG by about nine tenths of the array noise, which is invisible per CpG
+  and trivial to a reference arm that isolates it: `confounder_detectability` puts a blind
+  search at power 0.49 with two animals per arm and 1.00 with three. The published mouse
+  reprogramming series runs that arm at two per tissue. The main contrast cannot substitute for
+  it at any sample size, which is the comparator result of `docs/what-would-settle-it.md`
+  arrived at from the other end.
+  `assert_retained_survives_confounding` is the gate, refusing a retained reading that an
+  unmeasured direction smaller than the arrays' own noise would erase. Written up in
+  `docs/unmeasured-confounding.md`, with `examples/confounder_bound.py` running it end to end
+  with no download.
 - **The whole gauntlet from the command line.** `rejuvenatekit reprogramming --fit-clock`
   fits a clock on the sample sheet's new `reference` rows (which carry an `age`, and an
   `individual` where several arrays come from one animal) and opens the report with what that

@@ -68,6 +68,16 @@ simultaneous intervals. Separate t-tests of four arms of eight animals against t
 at least one false positive in 16.5% of simulated null studies at α = 0.05; Dunnett's procedure
 gave 5.2%.
 
+Dunnett's procedure assumes independent observations, and a cage-housed study does not supply
+them. With a true null, four arms, one shared control and cage effects, the animal-level
+comparison calls at least one arm significant 10.5% to 17.7% of the time at a nominal 5%. Pass
+`clusters` and `control_clusters`, one label per observation, and the comparison is made on cage
+means: 4.3% in the same simulation (table 15 of `paper/reproduce.py`, 600 studies a row). With
+equal cage sizes that is exact rather than approximate, since cage means are independent within an
+arm, and it is slightly conservative at these cage counts, which is the right direction to err in.
+The cost is the usual one: the effective sample size becomes the cage count, so plan in cages
+([cage-randomized designs](cage-design.md)).
+
 A shared control also links the arms' results. Fold changes computed against the same control
 animals share that control's noise and correlate at about r = 0.5 when neither treatment does
 anything. In public mouse liver data, this artifact inflated the apparent similarity of five

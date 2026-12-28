@@ -103,3 +103,93 @@ def recommend_cages_per_arm(
                 degrees_of_freedom=2 * cages - 2,
             )
     raise ValueError("target power is not reachable within maximum_cages_per_arm")
+
+
+class FactorialCageDesign(BaseModel):
+    """Smallest cage-randomized two-by-two design reaching the target power."""
+
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+
+    cages_per_cell: int = Field(ge=2)
+    animals_per_cage: int = Field(ge=1)
+    animals_per_cell: int = Field(ge=2)
+    design_effect: float = Field(ge=1)
+    effective_animals_per_cell: float = Field(gt=0)
+    power: float = Field(ge=0, le=1)
+    degrees_of_freedom: int = Field(ge=4)
+
+
+def cage_randomized_factorial_power(
+    *,
+    cages_per_cell: int,
+    animals_per_cage: int,
+    standardized_interaction: float,
+    intraclass_correlation: float,
+    alpha: float = 0.05,
+) -> float:
+    """Exact power of the two-by-two interaction test when cages are assigned to cells.
+
+    The interaction contrast is ``mean(11) - mean(10) - mean(01) + mean(00)``, so it adds
+    the variance of four cell means rather than two: its standard error is
+    ``2 sigma sqrt(D / (G m))`` for ``G`` cages of ``m`` animals per cell and design effect
+    ``D = 1 + (m - 1) rho``. That is twice the standard error of a single arm contrast at
+    the same cost, which is why an interaction is the expensive estimand in a cage-housed
+    study and why borrowing a control from an earlier cohort is tempting and wrong
+    (see :mod:`rejuvenatekit.design_graph`).
+
+    Degrees of freedom are ``4G - 4``, counted in cages. With ``m = 1`` this reduces
+    exactly to the unclustered planner in :mod:`rejuvenatekit.combinations`.
+
+    ``standardized_interaction`` is the target interaction divided by the total
+    animal-level standard deviation.
+    """
+    if cages_per_cell < 2:
+        raise ValueError("cages_per_cell must be at least 2")
+    if not 0 < alpha < 1:
+        raise ValueError("alpha must lie in (0, 1)")
+    inflation = design_effect(animals_per_cage, intraclass_correlation)
+    degrees_of_freedom = 4 * cages_per_cell - 4
+    standard_error = 2 * sqrt(inflation / (cages_per_cell * animals_per_cage))
+    noncentrality = abs(standardized_interaction) / standard_error
+    critical = float(student_t.ppf(1 - alpha / 2, degrees_of_freedom))
+    return float(
+        nct.sf(critical, degrees_of_freedom, noncentrality)
+        + nct.cdf(-critical, degrees_of_freedom, noncentrality)
+    )
+
+
+def recommend_cages_per_cell(
+    *,
+    animals_per_cage: int,
+    standardized_interaction: float,
+    intraclass_correlation: float,
+    alpha: float = 0.05,
+    target_power: float = 0.8,
+    maximum_cages_per_cell: int = 10_000,
+) -> FactorialCageDesign:
+    """Return the fewest cages per cell whose exact interaction power reaches the target."""
+    if standardized_interaction == 0:
+        raise ValueError("standardized_interaction must be nonzero")
+    if not 0 < target_power < 1:
+        raise ValueError("target_power must lie in (0, 1)")
+    inflation = design_effect(animals_per_cage, intraclass_correlation)
+    for cages in range(2, maximum_cages_per_cell + 1):
+        power = cage_randomized_factorial_power(
+            cages_per_cell=cages,
+            animals_per_cage=animals_per_cage,
+            standardized_interaction=standardized_interaction,
+            intraclass_correlation=intraclass_correlation,
+            alpha=alpha,
+        )
+        if power >= target_power:
+            animals = cages * animals_per_cage
+            return FactorialCageDesign(
+                cages_per_cell=cages,
+                animals_per_cage=animals_per_cage,
+                animals_per_cell=animals,
+                design_effect=inflation,
+                effective_animals_per_cell=animals / inflation,
+                power=power,
+                degrees_of_freedom=4 * cages - 4,
+            )
+    raise ValueError("target power is not reachable within maximum_cages_per_cell")

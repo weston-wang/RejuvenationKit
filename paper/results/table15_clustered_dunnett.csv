@@ -1,0 +1,4 @@
+arms,cages_per_group,animals_per_cage,intraclass_correlation,animal_level_familywise_error,cage_mean_familywise_error
+4,4,4,0.2,0.17666666666666667,0.043333333333333335
+4,6,4,0.2,0.17,0.043333333333333335
+4,8,2,0.3,0.105,0.043333333333333335
