@@ -7,6 +7,12 @@ Keep a Changelog format.
 
 ### Added
 
+- **The documentation site has a deployment.** `.github/workflows/docs.yml` builds it strictly on
+  every pull request and publishes from `main` to GitHub Pages; it waits on one repository
+  setting, which `docs/publishing.md` now names. Fixed while checking that path: the trusted
+  publisher table in `docs/publishing.md` gave the repository as `RejuvenateKit`, which is the
+  package name rather than the repository name. A publisher registered from that table would
+  never have matched, and the failure would have surfaced only at the first real release.
 - **Cages reach the combination analyses, which were the last place animals were counted one
   at a time.** The lifespan comparisons and the longitudinal evaluator already resampled whole
   cages; the factorial analyses did not, and the cost was never measured. It is now, and it is

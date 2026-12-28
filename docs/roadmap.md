@@ -63,8 +63,10 @@ package. Both are documented with reproducible scripts in `paper/explorations/`:
 
 ## Project
 
-- **Release.** Publish to PyPI under `rejuvenatekit`, archive releases on Zenodo for a DOI, and
-  publish the documentation site.
+- **Release.** Publish to PyPI under `rejuvenatekit` and archive releases on Zenodo for a DOI.
+  Both need account-level setup that only a repository owner can do, written out step by step in
+  [releasing](releasing.md) and [publishing](publishing.md). The documentation site has a
+  workflow and needs one repository setting (*Settings → Pages → Source: GitHub Actions*).
 - **Methods note.** Revise the [draft](https://github.com/weston-wang/RejuvenationKit/blob/main/paper/methods-note.md)
   with outside statistical review, then submit it.
 - **Experimental modules.** Either validate the genome-resource modules to the standard of the

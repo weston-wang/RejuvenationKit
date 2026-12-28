@@ -12,7 +12,7 @@ values:
 | Field | Value |
 |---|---|
 | Owner | `weston-wang` |
-| Repository | `RejuvenateKit` |
+| Repository | `RejuvenationKit` |
 | Workflow filename | `publish.yml` |
 | Environment | `pypi` |
 
@@ -38,6 +38,18 @@ the README and package metadata.
 
 The publishing workflow rejects a GitHub release whose tag does not match the version declared in
 `pyproject.toml`. PyPI versions are immutable: never reuse a version after it has been uploaded.
+
+## The documentation site
+
+`.github/workflows/docs.yml` builds the site with `mkdocs build --strict` on every pull request
+and publishes it from `main` to GitHub Pages. One repository setting switches it on, and only an
+owner can do it: *Settings → Pages → Build and deployment → Source: GitHub Actions*. Until then
+the build still runs as a check and nothing is published, so the workflow is safe to merge before
+the setting is changed.
+
+The package name and the repository name differ -- the distribution is `rejuvenatekit`, the
+repository is `RejuvenationKit` -- and the trusted publisher matches on the repository name
+exactly, so copy it from the table above rather than from the package metadata.
 
 ## Installing an unpublished source snapshot
 
