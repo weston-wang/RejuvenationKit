@@ -133,10 +133,12 @@ def test_factorial_regression_matches_statsmodels_ols(
     baseline = random.normal(0, 1, 24)
     design = np.column_stack([np.ones(24), a, b, a * b, baseline])
     response = design @ np.array([1.0, 0.5, 0.3, -0.4, 0.8]) + random.normal(0, 0.5 + a, 24)
-    beta, covariance = _fit_regression(design, response, estimator, residual_df=24 - 5)
+    beta, covariance, degrees = _fit_regression(design, response, estimator, residual_df=24 - 5)
     reference = OLS(response, design).fit(cov_type=cov_type)
     assert beta == pytest.approx(reference.params, rel=1e-10)
     assert covariance == pytest.approx(reference.cov_params(), rel=1e-8)
+    # Without clustering every coefficient is tested on the residual degrees of freedom.
+    assert degrees == pytest.approx([float(reference.df_resid)] * design.shape[1])
 
 
 def test_kalman_filter_and_smoother_match_statsmodels_local_level() -> None:
