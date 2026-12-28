@@ -7,6 +7,34 @@ Keep a Changelog format.
 
 ### Added
 
+- **Cages reach the combination analyses, which were the last place animals were counted one
+  at a time.** The lifespan comparisons and the longitudinal evaluator already resampled whole
+  cages; the factorial analyses did not, and the cost was never measured. It is now, and it is
+  large: with a true null and a cage random effect, the nominal 5% interaction test rejects
+  12.8% of the time at 5 cages per cell and 25.7% with eight animals per cage, and HC3 -- the
+  package's own default -- changes nothing, because the problem is correlation between animals
+  rather than unequal variance across them. Adding cages does not help either; 12 cages per cell
+  are as badly calibrated as 5, since more animals estimate the same correlated quantity more
+  precisely.
+  `CovarianceEstimator.CLUSTER_ROBUST` with a `cluster_attribute` fixes it at 4.2-5.6%
+  (table 14 of `paper/reproduce.py`, 2,000 studies a row). It is CR2 rather than CR0: each
+  cluster's residuals are premultiplied by `(I - H_gg) ** -0.5`, the matrix generalisation of
+  HC2, which the tests check reduces to HC2 exactly when every cluster holds one observation.
+  Degrees of freedom are the Bell-McCaffrey Satterthwaite approximation per coefficient, so an
+  interaction gets fewer than a main effect in the same fit, and they are carried on every
+  coefficient and interaction as `effective_degrees_of_freedom`. Two guards refuse what the
+  design cannot support: a cluster that coincides with a design cell, and a fit left with fewer
+  than two effective degrees of freedom.
+  Planning follows: `TwoByTwoDesignConfig` takes `animals_per_cage` and
+  `intraclass_correlation` and then searches over cages, reporting `cages_per_cell` and the
+  design effect, via the new `cage_design.cage_randomized_factorial_power` and
+  `recommend_cages_per_cell`. An interaction adds four cell means rather than two, so it costs
+  about four times a main effect: a one-SD interaction at four animals a cage and rho = 0.3
+  needs 16 cages per cell, 256 animals in all.
+  The two halves are built from different mathematics and agree. Simulating studies at the
+  planner's assumptions and analysing them with CR2 recovers the planner's power to within
+  Monte Carlo error on all five rows, which is a cross-check between the design and analysis
+  sides of the package rather than a restatement of either.
 - **The unmeasured-confounder caveat is now a number.** Every subspace decomposition on this
   branch ends by conceding that a direction nobody measured is reported as retained
   rejuvenation, and `confounder_sensitivity` could only answer it for a candidate somebody had

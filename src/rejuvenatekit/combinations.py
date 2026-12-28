@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
+from collections.abc import Sequence
 from enum import StrEnum
 from hashlib import sha256
 from itertools import combinations, product
@@ -17,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validat
 from scipy.stats import nct as noncentral_t
 from scipy.stats import t as student_t
 
+from rejuvenatekit.cage_design import cage_randomized_factorial_power, design_effect
 from rejuvenatekit.endpoints import SubjectEndpointBatch
 from rejuvenatekit.evidence import Estimand
 from rejuvenatekit.schemas import Study, study_artifact_hash
@@ -34,6 +36,7 @@ class CovarianceEstimator(StrEnum):
 
     CLASSICAL = "classical"
     HC3 = "hc3"
+    CLUSTER_ROBUST = "cluster_robust"
 
 
 class MultiplicityMethod(StrEnum):
@@ -101,6 +104,7 @@ class FactorialCombinationConfig(BaseModel):
     confidence_level: float = Field(default=0.95, gt=0.5, lt=1)
     maximum_interaction_order: int | None = Field(default=None, ge=2)
     covariates: tuple[str, ...] = ()
+    cluster_attribute: str | None = None
     include_baseline_covariate: bool = False
     endpoint_weighting: EndpointWeighting = EndpointWeighting.UNWEIGHTED
     extra_intervention_policy: ExtraInterventionPolicy = ExtraInterventionPolicy.ERROR
@@ -118,6 +122,15 @@ class FactorialCombinationConfig(BaseModel):
             raise ValueError("covariates must be unique")
         if any(not item.strip() for item in self.covariates):
             raise ValueError("covariate names cannot be blank")
+        if (self.covariance_estimator is CovarianceEstimator.CLUSTER_ROBUST) != (
+            self.cluster_attribute is not None
+        ):
+            raise ValueError(
+                "cluster_robust covariance requires cluster_attribute, and cluster_attribute "
+                "requires cluster_robust covariance"
+            )
+        if self.cluster_attribute is not None and not self.cluster_attribute.strip():
+            raise ValueError("cluster_attribute cannot be blank")
         if self.maximum_interaction_order is not None and self.maximum_interaction_order > len(
             self.interventions
         ):
@@ -170,6 +183,7 @@ class InteractionEstimate(BaseModel):
     confidence_interval: tuple[float, float] | None = None
     statistic: float | None = None
     degrees_of_freedom: int | None = Field(default=None, ge=1)
+    effective_degrees_of_freedom: float | None = Field(default=None, gt=0)
     p_value: float | None = Field(default=None, ge=0, le=1)
     adjusted_p_value: float | None = Field(default=None, ge=0, le=1)
     analyzable_subjects: int | None = Field(default=None, ge=1)
@@ -223,6 +237,7 @@ class ModelCoefficient(BaseModel):
     standard_error: float = Field(gt=0)
     statistic: float
     p_value: float = Field(ge=0, le=1)
+    effective_degrees_of_freedom: float | None = Field(default=None, gt=0)
 
 
 class CombinationDesignDiagnostic(BaseModel):
@@ -240,6 +255,10 @@ class CombinationDesignDiagnostic(BaseModel):
     maximum_analyzable_cell_size: int = Field(ge=0)
     excluded_subject_ids: tuple[str, ...] = ()
     endpoint_weighting_used: EndpointWeighting
+    clusters: int | None = Field(default=None, ge=2)
+    smallest_cluster: int | None = Field(default=None, ge=1)
+    largest_cluster: int | None = Field(default=None, ge=1)
+    minimum_interaction_degrees_of_freedom: float | None = Field(default=None, gt=0)
 
 
 class CombinationAnalysisReport(BaseModel):
@@ -351,13 +370,14 @@ class CombinationAnalysisReport(BaseModel):
                 coefficient.estimate / coefficient.standard_error,
             ):
                 raise ValueError("combination report coefficient statistic is inconsistent")
-            expected_p = float(
-                2
-                * student_t.sf(
-                    abs(coefficient.statistic),
-                    df=self.diagnostics.residual_degrees_of_freedom,
-                )
+            # Cluster-robust fits test each coefficient on its own Satterthwaite degrees
+            # of freedom, so the reconstruction has to use the one the coefficient carries.
+            degrees = (
+                coefficient.effective_degrees_of_freedom
+                if coefficient.effective_degrees_of_freedom is not None
+                else self.diagnostics.residual_degrees_of_freedom
             )
+            expected_p = float(2 * student_t.sf(abs(coefficient.statistic), df=degrees))
             if not _probability_matches(coefficient.p_value, expected_p):
                 raise ValueError("combination report coefficient p-value is inconsistent")
 
@@ -401,6 +421,10 @@ class CombinationAnalysisReport(BaseModel):
                 raise ValueError(
                     "combination report interaction degrees of freedom are inconsistent"
                 )
+            if interaction.effective_degrees_of_freedom != coefficient.effective_degrees_of_freedom:
+                raise ValueError(
+                    "combination report interaction effective degrees of freedom are inconsistent"
+                )
             if interaction.quality_flags != expected_flags:
                 raise ValueError("combination report interaction quality flags are inconsistent")
             if interaction.contrast_weights != _contrast_weights(interaction.interventions):
@@ -427,9 +451,19 @@ class CombinationAnalysisReport(BaseModel):
                 adjusted[index],
             ):
                 raise ValueError("combination report adjusted p-value is inconsistent")
+            interval_quantile = (
+                float(
+                    student_t.ppf(
+                        0.5 + self.config.confidence_level / 2,
+                        df=interaction.effective_degrees_of_freedom,
+                    )
+                )
+                if interaction.effective_degrees_of_freedom is not None
+                else quantile
+            )
             expected_interval = (
-                interaction.interaction - quantile * interaction.standard_error,
-                interaction.interaction + quantile * interaction.standard_error,
+                interaction.interaction - interval_quantile * interaction.standard_error,
+                interaction.interaction + interval_quantile * interaction.standard_error,
             )
             if interaction.confidence_interval is None or any(
                 not _float_matches(observed, expected)
@@ -580,18 +614,30 @@ class FactorialCombinationAnalysis:
                 f"{condition:.6g} > {self.config.maximum_condition_number:.6g}"
             )
 
-        beta, covariance = _fit_regression(
+        cluster_labels = self._cluster_labels(study, rows)
+        beta, covariance, coefficient_df = _fit_regression(
             transformed_design,
             transformed_response,
             self.config.covariance_estimator,
             residual_df,
+            cluster_labels,
         )
         standard_errors = np.sqrt(np.maximum(np.diag(covariance), 0.0))
         if np.any(~np.isfinite(standard_errors)) or np.any(standard_errors <= 0):
             raise ValueError("coefficient uncertainty is zero or non-finite")
         statistics = beta / standard_errors
+        if cluster_labels is not None and min(coefficient_df) < 2:
+            raise ValueError(
+                "cluster-robust inference has fewer than two effective degrees of freedom "
+                f"({min(coefficient_df):.2f}) with {len(set(cluster_labels))} clusters: the "
+                "design does not separate its coefficients from the clusters. Randomize more "
+                "clusters, or split each cluster across cells"
+            )
         raw_p = np.asarray(
-            [2 * student_t.sf(abs(value), df=residual_df) for value in statistics],
+            [
+                2 * student_t.sf(abs(value), df=coefficient_df[index])
+                for index, value in enumerate(statistics)
+            ],
             dtype=np.float64,
         )
         coefficients = tuple(
@@ -601,6 +647,9 @@ class FactorialCombinationAnalysis:
                 standard_error=float(standard_errors[index]),
                 statistic=float(statistics[index]),
                 p_value=float(raw_p[index]),
+                effective_degrees_of_freedom=(
+                    float(coefficient_df[index]) if cluster_labels is not None else None
+                ),
             )
             for index, name in enumerate(column_names)
         )
@@ -608,11 +657,17 @@ class FactorialCombinationAnalysis:
         interaction_indices = tuple(index for index, _ in interaction_columns)
         interaction_p = tuple(float(raw_p[index]) for index in interaction_indices)
         adjusted = _adjust_p_values(interaction_p, self.config.multiplicity_method)
-        quantile = float(student_t.ppf(0.5 + self.config.confidence_level / 2, df=residual_df))
+
+        def quantile_for(index: int) -> float:
+            return float(
+                student_t.ppf(0.5 + self.config.confidence_level / 2, df=coefficient_df[index])
+            )
+
         interaction_results: list[InteractionEstimate] = []
         for adjusted_index, (column_index, members) in enumerate(interaction_columns):
             value = float(beta[column_index])
             error = float(standard_errors[column_index])
+            quantile = quantile_for(column_index)
             flags: list[str] = []
             if self.config.assignment_mechanism is AssignmentMechanism.OBSERVATIONAL:
                 flags.append("observational_assignment_noncausal")
@@ -628,6 +683,9 @@ class FactorialCombinationAnalysis:
                     confidence_interval=(value - quantile * error, value + quantile * error),
                     statistic=float(statistics[column_index]),
                     degrees_of_freedom=residual_df,
+                    effective_degrees_of_freedom=(
+                        float(coefficient_df[column_index]) if cluster_labels is not None else None
+                    ),
                     p_value=float(raw_p[column_index]),
                     adjusted_p_value=adjusted[adjusted_index],
                     analyzable_subjects=len(rows),
@@ -650,6 +708,18 @@ class FactorialCombinationAnalysis:
             maximum_analyzable_cell_size=max(cell_sizes),
             excluded_subject_ids=tuple(sorted(excluded)),
             endpoint_weighting_used=weighting_used,
+            clusters=len(set(cluster_labels)) if cluster_labels is not None else None,
+            smallest_cluster=(
+                min(Counter(cluster_labels).values()) if cluster_labels is not None else None
+            ),
+            largest_cluster=(
+                max(Counter(cluster_labels).values()) if cluster_labels is not None else None
+            ),
+            minimum_interaction_degrees_of_freedom=(
+                min(float(coefficient_df[index]) for index, _ in interaction_columns)
+                if cluster_labels is not None
+                else None
+            ),
         )
         if condition > sqrt(self.config.maximum_condition_number):
             warnings.append("factorial_design_weakly_conditioned")
@@ -669,6 +739,39 @@ class FactorialCombinationAnalysis:
         )
         self.report_ = report
         return report
+
+    def _cluster_labels(
+        self,
+        study: Study,
+        rows: Sequence[tuple[str, tuple[int, ...], float, float | None, tuple[float, ...]]],
+    ) -> tuple[str, ...] | None:
+        """Read one cluster label per analysed row from the subjects' attributes.
+
+        Cages, litters, clinics and vector lots are declared on the subject rather than on
+        the endpoint, because they are properties of the animal's housing and handling.
+        """
+        attribute = self.config.cluster_attribute
+        if attribute is None:
+            return None
+        subject_by_id = {item.subject_id: item for item in study.subjects}
+        labels: list[str] = []
+        missing: list[str] = []
+        for subject_id, *_ in rows:
+            value = subject_by_id[subject_id].attributes.get(attribute)
+            if value is None or (isinstance(value, str) and not value.strip()):
+                missing.append(subject_id)
+                continue
+            labels.append(str(value))
+        if missing:
+            raise ValueError(
+                f"subjects are missing the {attribute!r} cluster attribute: {sorted(missing)}"
+            )
+        if len(set(labels)) < 2:
+            raise ValueError(
+                f"cluster-robust inference needs at least two {attribute!r} clusters; "
+                f"the analysed rows carry {len(set(labels))}"
+            )
+        return tuple(labels)
 
     def _analysis_rows(
         self,
@@ -880,6 +983,8 @@ class TwoByTwoDesignConfig(BaseModel):
     power: float = Field(default=0.80, gt=0.5, lt=1)
     multiplicity_tests: int = Field(default=1, ge=1)
     expected_dropout_fraction: float = Field(default=0.0, ge=0, lt=1)
+    animals_per_cage: int = Field(default=1, ge=1)
+    intraclass_correlation: float = Field(default=0.0, ge=0, le=1)
 
     @model_validator(mode="after")
     def validate_design(self) -> Self:
@@ -890,7 +995,17 @@ class TwoByTwoDesignConfig(BaseModel):
             raise ValueError("two distinct nonblank interventions are required")
         if not isfinite(self.target_interaction) or self.target_interaction == 0:
             raise ValueError("target_interaction must be finite and nonzero")
+        if self.animals_per_cage == 1 and self.intraclass_correlation > 0:
+            raise ValueError(
+                "an intraclass correlation has no effect with one animal per cage; set "
+                "animals_per_cage to the number housed together"
+            )
         return self
+
+    @property
+    def cage_randomized(self) -> bool:
+        """Whether whole cages, rather than animals, are assigned to cells."""
+        return self.animals_per_cage > 1
 
 
 class FactorialDesignRecommendation(BaseModel):
@@ -905,6 +1020,9 @@ class FactorialDesignRecommendation(BaseModel):
     total_enrollment: int = Field(ge=8)
     expected_interaction_standard_error: float = Field(gt=0)
     minimum_detectable_interaction: float = Field(gt=0)
+    cages_per_cell: int | None = Field(default=None, ge=2)
+    animals_per_cage: int = Field(default=1, ge=1)
+    design_effect: float = Field(default=1.0, ge=1)
     nominal_alpha_per_test: float = Field(gt=0, lt=0.5)
     target_power: float = Field(gt=0.5, lt=1)
     assumptions: tuple[str, ...]
@@ -920,7 +1038,23 @@ class DesignCellAllocation(BaseModel):
 
 
 def _interaction_power(per_cell: int, config: TwoByTwoDesignConfig, alpha: float) -> float:
-    """Exact two-sided power of the classical t-test for the 2x2 interaction."""
+    """Exact two-sided power of the t-test for the 2x2 interaction.
+
+    ``per_cell`` counts whichever unit is randomized: animals where they are assigned one
+    at a time, cages where a cage goes to a cell as a unit. The cage-randomized branch is
+    :func:`rejuvenatekit.cage_design.cage_randomized_factorial_power`, and the two agree
+    exactly at one animal per cage.
+    """
+    if config.cage_randomized:
+        return cage_randomized_factorial_power(
+            cages_per_cell=per_cell,
+            animals_per_cage=config.animals_per_cage,
+            standardized_interaction=(
+                config.target_interaction / config.residual_standard_deviation
+            ),
+            intraclass_correlation=config.intraclass_correlation,
+            alpha=alpha,
+        )
     degrees_of_freedom = 4 * per_cell - 4
     standard_error = 2 * config.residual_standard_deviation / sqrt(per_cell)
     noncentrality = abs(config.target_interaction) / standard_error
@@ -940,6 +1074,16 @@ def recommend_two_by_two_design(config: TwoByTwoDesignConfig) -> FactorialDesign
     power reaches the target. A normal approximation would ignore the t
     distribution's heavier tails and under-recommend animals at the small cell
     sizes typical of preclinical studies.
+
+    Set ``animals_per_cage`` and ``intraclass_correlation`` where whole cages go to a
+    cell. The unit searched over is then the cage: the standard error carries the design
+    effect ``1 + (m - 1) rho`` and the test gets ``4G - 4`` cage-level degrees of freedom,
+    so ``cages_per_cell`` is the figure to order animals by and
+    ``analyzable_subjects_per_cell`` is the animals those cages hold. Planning a
+    cage-housed study as though animals were independent understates the enrollment it
+    needs and, analysed the same way, runs a nominal 5% interaction test at 7 to 28%
+    (table 14 of ``paper/reproduce.py``); analyse it with
+    ``CovarianceEstimator.CLUSTER_ROBUST``.
     """
     alpha_per_test = config.alpha / config.multiplicity_tests
     analyzable = 2
@@ -947,30 +1091,44 @@ def recommend_two_by_two_design(config: TwoByTwoDesignConfig) -> FactorialDesign
         analyzable += 1
         if analyzable > 1_000_000:
             raise ValueError("target interaction is too small to plan for")
-    enrolled = ceil(analyzable / (1 - config.expected_dropout_fraction))
-    expected_se = 2 * config.residual_standard_deviation / sqrt(analyzable)
+    inflation = design_effect(config.animals_per_cage, config.intraclass_correlation)
+    units = analyzable * config.animals_per_cage
+    enrolled_units = ceil(units / (1 - config.expected_dropout_fraction))
+    expected_se = (
+        2 * config.residual_standard_deviation * sqrt(inflation / units)
+        if config.cage_randomized
+        else 2 * config.residual_standard_deviation / sqrt(analyzable)
+    )
     degrees_of_freedom = 4 * analyzable - 4
     minimum_detectable = expected_se * (
         float(student_t.ppf(1 - alpha_per_test / 2, df=degrees_of_freedom))
         + float(student_t.ppf(config.power, df=degrees_of_freedom))
     )
+    clustering = (
+        f"cage_randomized_{config.animals_per_cage}_animals_icc_{config.intraclass_correlation:g}"
+        if config.cage_randomized
+        else "no_clinic_or_litter_clustering"
+    )
     return FactorialDesignRecommendation(
         interventions=config.interventions,
-        analyzable_subjects_per_cell=analyzable,
-        enrolled_subjects_per_cell=enrolled,
-        total_analyzable_subjects=4 * analyzable,
-        total_enrollment=4 * enrolled,
+        analyzable_subjects_per_cell=units,
+        enrolled_subjects_per_cell=enrolled_units,
+        total_analyzable_subjects=4 * units,
+        total_enrollment=4 * enrolled_units,
         expected_interaction_standard_error=expected_se,
         minimum_detectable_interaction=minimum_detectable,
+        cages_per_cell=analyzable if config.cage_randomized else None,
+        animals_per_cage=config.animals_per_cage,
+        design_effect=inflation,
         nominal_alpha_per_test=alpha_per_test,
         target_power=config.power,
         assumptions=(
-            "independent_subjects",
+            "cage_level_randomization" if config.cage_randomized else "independent_subjects",
             "continuous_gaussian_endpoint",
             "equal_cell_allocation",
             "common_residual_standard_deviation",
             "two_sided_classical_t_test",
-            "no_clinic_or_litter_clustering",
+            clustering,
             "not_for_survival_or_repeated_measure_endpoints",
         ),
     )
@@ -1009,15 +1167,95 @@ def _apply_weights(
     return design * root[:, np.newaxis], response * root
 
 
+def _inverse_symmetric_square_root(
+    matrix: npt.NDArray[np.float64], label: str
+) -> npt.NDArray[np.float64]:
+    """Return ``matrix ** -0.5`` for a symmetric positive-definite matrix."""
+    eigenvalues, vectors = np.linalg.eigh(matrix)
+    if np.any(eigenvalues <= 1e-10):
+        raise ValueError(
+            f"cluster {label!r} is collinear with the factorial design: its within-cluster "
+            "leverage is one, so the cluster-robust adjustment is undefined. A cluster that "
+            "coincides with a design cell carries no within-cluster information about it"
+        )
+    return np.asarray(
+        (vectors / np.sqrt(eigenvalues)) @ vectors.T,
+        dtype=np.float64,
+    )
+
+
+def _cluster_robust_covariance(
+    design: npt.NDArray[np.float64],
+    residuals: npt.NDArray[np.float64],
+    bread: npt.NDArray[np.float64],
+    clusters: Sequence[str],
+) -> tuple[npt.NDArray[np.float64], tuple[float, ...]]:
+    """Return the CR2 covariance and a Satterthwaite degrees of freedom per coefficient.
+
+    Plain cluster-robust (CR0) standard errors are badly biased downward with the handful
+    of cages a preclinical study has, because each cluster's residuals are shrunk by its
+    own leverage. CR2 undoes that exactly under a homoskedastic working model: each
+    cluster's residuals are premultiplied by ``(I - H_gg) ** -0.5`` before they enter the
+    meat, which is the matrix generalisation of HC2 and reduces to it when every cluster
+    holds one observation (Bell and McCaffrey 2002; Pustejovsky and Tipton 2018).
+
+    The degrees of freedom matter as much as the correction. The variance estimator is a
+    quadratic form ``y' B y`` whose Satterthwaite degrees of freedom are
+    ``trace(B) ** 2 / trace(B ** 2)``; with ``B`` assembled from the per-cluster adjusted
+    score vectors this is the Bell-McCaffrey approximation (Imbens and Kolesar 2016). It
+    is typically well below the cluster count and depends on the coefficient, so an
+    interaction in a design where few clusters straddle the contrast gets fewer degrees of
+    freedom than a main effect in the same fit.
+    """
+    labels = sorted(set(clusters))
+    membership: dict[str, list[int]] = {label: [] for label in labels}
+    for position, label in enumerate(clusters):
+        membership[label].append(position)
+    annihilator = np.eye(design.shape[0]) - design @ bread @ design.T
+    meat = np.zeros((design.shape[1], design.shape[1]), dtype=np.float64)
+    adjusters: dict[str, npt.NDArray[np.float64]] = {}
+    for label in labels:
+        rows = membership[label]
+        block = design[rows]
+        adjuster = _inverse_symmetric_square_root(
+            np.eye(len(rows)) - block @ bread @ block.T, label
+        )
+        adjusters[label] = adjuster
+        score = block.T @ (adjuster @ residuals[rows])
+        meat += np.outer(score, score)
+    covariance = bread @ meat @ bread
+    degrees: list[float] = []
+    for index in range(design.shape[1]):
+        contrast = np.zeros(design.shape[1], dtype=np.float64)
+        contrast[index] = 1.0
+        columns = np.zeros((design.shape[0], len(labels)), dtype=np.float64)
+        for position, label in enumerate(labels):
+            rows = membership[label]
+            block = design[rows]
+            columns[rows, position] = adjusters[label] @ (block @ bread @ contrast)
+        projected = annihilator @ columns
+        gram = projected.T @ projected
+        trace = float(np.trace(gram))
+        squared = float(np.sum(gram * gram))
+        degrees.append(trace * trace / squared if squared > 0 else 0.0)
+    return np.asarray((covariance + covariance.T) / 2, dtype=np.float64), tuple(degrees)
+
+
 def _fit_regression(
     design: npt.NDArray[np.float64],
     response: npt.NDArray[np.float64],
     covariance_estimator: CovarianceEstimator,
     residual_df: int,
-) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+    clusters: Sequence[str] | None = None,
+) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], tuple[float, ...]]:
     beta = np.asarray(np.linalg.lstsq(design, response, rcond=None)[0], dtype=np.float64)
     residuals = response - design @ beta
     bread = np.asarray(np.linalg.inv(design.T @ design), dtype=np.float64)
+    if covariance_estimator is CovarianceEstimator.CLUSTER_ROBUST:
+        if clusters is None:
+            raise ValueError("cluster-robust covariance requires one cluster label per row")
+        covariance, degrees = _cluster_robust_covariance(design, residuals, bread, clusters)
+        return beta, covariance, degrees
     if covariance_estimator is CovarianceEstimator.CLASSICAL:
         residual_variance = float(residuals @ residuals / residual_df)
         covariance = bread * residual_variance
@@ -1028,7 +1266,11 @@ def _fit_regression(
         adjusted = residuals / (1 - leverage)
         meat = design.T @ (design * adjusted[:, np.newaxis] ** 2)
         covariance = bread @ meat @ bread
-    return beta, np.asarray((covariance + covariance.T) / 2, dtype=np.float64)
+    return (
+        beta,
+        np.asarray((covariance + covariance.T) / 2, dtype=np.float64),
+        tuple(float(residual_df) for _ in range(design.shape[1])),
+    )
 
 
 def _adjust_p_values(

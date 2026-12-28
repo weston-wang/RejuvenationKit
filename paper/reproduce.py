@@ -859,6 +859,92 @@ def confounder_bound(replicates: int) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def clustered_interaction_calibration(replicates: int) -> pd.DataFrame:
+    """Table 14: type I error of the 2x2 interaction test when cages are the unit assigned.
+
+    Animals in a cage share food, microbiota, handling and rack position. The lifespan
+    comparisons and the longitudinal treatment-effect evaluator already resample whole
+    cages; the factorial analyses did not, and this is what that cost. Each row simulates a
+    true null -- no interaction at all -- with a cage random effect of the stated
+    intraclass correlation, fits the declared animal-level factorial model, and reports how
+    often the interaction is called significant at a nominal 5%.
+
+    HC3 is the package's default and does nothing here, because the problem is correlation
+    between animals rather than unequal variance across them. CR2 with Bell-McCaffrey
+    degrees of freedom is the fix, and the last column is the price: the same simulation
+    with a one-standard-deviation interaction, showing the power those cages actually buy.
+    """
+    from scipy.stats import t as student_t
+
+    from rejuvenatekit.combinations import CovarianceEstimator, _fit_regression
+
+    generator = np.random.default_rng(37)
+    rows = []
+    for cages_per_cell, animals_per_cage, icc in (
+        (5, 4, 0.2),
+        (8, 4, 0.2),
+        (12, 4, 0.2),
+        (8, 8, 0.3),
+        (20, 4, 0.1),
+    ):
+        design_rows, labels = [], []
+        for first, second in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            for cage in range(cages_per_cell):
+                for _ in range(animals_per_cage):
+                    design_rows.append([1.0, float(first), float(second), float(first * second)])
+                    labels.append(f"cage-{first}{second}-{cage}")
+        design = np.asarray(design_rows, dtype=np.float64)
+        residual_df = len(design) - design.shape[1]
+        cages = sorted(set(labels))
+        membership = np.asarray([cages.index(label) for label in labels])
+        # A one-standard-deviation interaction, which is a large preclinical effect.
+        effect = 1.0
+        counts = {"classical": 0, "hc3": 0, "cluster_robust": 0, "powered": 0}
+        for _ in range(replicates):
+            shared = generator.normal(0.0, np.sqrt(icc), len(cages))
+            noise = generator.normal(0.0, np.sqrt(1 - icc), len(design))
+            null_response = shared[membership] + noise
+            powered_response = null_response + effect * design[:, 3]
+            for name, estimator in (
+                ("classical", CovarianceEstimator.CLASSICAL),
+                ("hc3", CovarianceEstimator.HC3),
+                ("cluster_robust", CovarianceEstimator.CLUSTER_ROBUST),
+            ):
+                clustered = estimator is CovarianceEstimator.CLUSTER_ROBUST
+                beta, covariance, degrees = _fit_regression(
+                    design,
+                    null_response,
+                    estimator,
+                    residual_df,
+                    labels if clustered else None,
+                )
+                statistic = beta[3] / np.sqrt(covariance[3, 3])
+                critical = float(student_t.ppf(0.975, degrees[3]))
+                counts[name] += int(abs(statistic) > critical)
+            beta, covariance, degrees = _fit_regression(
+                design,
+                powered_response,
+                CovarianceEstimator.CLUSTER_ROBUST,
+                residual_df,
+                labels,
+            )
+            statistic = beta[3] / np.sqrt(covariance[3, 3])
+            counts["powered"] += int(abs(statistic) > float(student_t.ppf(0.975, degrees[3])))
+        rows.append(
+            {
+                "cages_per_cell": cages_per_cell,
+                "animals_per_cage": animals_per_cage,
+                "intraclass_correlation": icc,
+                "design_effect": 1 + (animals_per_cage - 1) * icc,
+                "classical_false_positive": counts["classical"] / replicates,
+                "hc3_false_positive": counts["hc3"] / replicates,
+                "cluster_robust_false_positive": counts["cluster_robust"] / replicates,
+                "cluster_robust_power_at_one_sigma": counts["powered"] / replicates,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def main() -> None:
     """Run every table and write CSVs."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -880,6 +966,9 @@ def main() -> None:
         "table9_staged_design_variances": staged_design_variances,
         "table12_reprogramming_artifacts": lambda: reprogramming_artifacts(replicates(400)),
         "table13_confounder_bound": lambda: confounder_bound(replicates(200)),
+        "table14_clustered_interaction": lambda: clustered_interaction_calibration(
+            replicates(2_000)
+        ),
     }
     if args.gse131754 is not None:
         tables["table7_gse131754_concordance"] = lambda: public_reanalysis(
