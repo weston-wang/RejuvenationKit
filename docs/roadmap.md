@@ -37,9 +37,14 @@ These are ordered by how often they block a real preclinical aging analysis.
    than animals, so it already applies to cages; what it does not yet do is tell you the animal
    count behind a cage allocation or carry the design effect, and unequal cluster sizes are
    handled but only approximately.
-2. **Hazard models.** Restricted mean survival time, site-stratified comparisons, combination
-   interactions and resampling-based power planning are implemented. Cox models are still missing
-   for designs where hazard ratios are the prespecified estimand.
+2. **Hazard models.** `hazard.fit_cox_model` covers designs that prespecified a hazard ratio,
+   with Efron ties, a Lin-Wei sandwich over cages and a Schoenfeld-residual test of the
+   assumption the estimand rests on ([write-up](hazard-models.md)). Measuring that test turned
+   up the limit worth knowing: at 60 animals it catches a fading effect 18% of the time, so
+   passing it is weak evidence and restricted mean survival remains the better estimand where a
+   protocol has not already fixed the choice. Stratified baselines, time-varying covariates and
+   left-truncation are refused rather than approximated, and are the next thing to add if a real
+   design needs them.
 3. **Confounders without a reference transition.** The reprogramming decomposition projects
    out any direction with its own reference samples and refuses one shorter than assay noise,
    but a confounder nobody measured is still reported as retained rejuvenation. That is now

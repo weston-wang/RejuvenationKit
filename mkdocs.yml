@@ -15,6 +15,7 @@ nav:
       - Sequential response detection: sequential-treatment-response.md
       - Latent-state estimation: phase-3-state.md
       - Lifespan and survival: survival.md
+      - Hazard ratios: hazard-models.md
   - Biomarkers and clocks:
       - Using biolearn and pyaging clocks: clock-integration.md
       - 'OSK evidence: the state of play': osk-evidence.md

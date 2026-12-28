@@ -1014,6 +1014,79 @@ def clustered_dunnett_calibration(replicates: int) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def hazard_model_calibration(replicates: int) -> pd.DataFrame:
+    """Table 16: what a hazard ratio is worth in a cage-housed study, and when it lies.
+
+    Three things are measured on the same simulated designs. First, how often a 95%
+    interval for the hazard ratio covers the truth when cage-mates share a frailty and the
+    model-based standard error is used, which is what fitting animals as independent gives.
+    Second, the same with the Lin-Wei sandwich over cages. Third, how often the
+    Schoenfeld-residual test rejects proportional hazards -- in the first rows, where the
+    hazards really are proportional, that is its false-positive rate, and in the last row,
+    where the treatment's effect fades after an early protected period, it is its power.
+
+    The frailty rows are the reason the module exists in the form it does: a hazard ratio
+    is reported with an interval, and an interval that covers 80% of the time is a
+    different claim from the one its label makes.
+    """
+    from rejuvenatekit.hazard import fit_cox_model
+
+    generator = np.random.default_rng(53)
+    rows = []
+    scenarios = (
+        ("independent animals", 0.0, 1.8, False, 6),
+        ("cage frailty sd 0.5", 0.5, 1.8, False, 6),
+        ("cage frailty sd 0.7", 0.7, 1.8, False, 6),
+        ("fading effect, 60 animals", 0.0, 1.8, True, 6),
+        ("fading effect, 200 animals", 0.0, 1.8, True, 20),
+    )
+    animals_per_cage = 5
+    for label, frailty_sd, hazard_ratio, fading, cages_per_arm in scenarios:
+        covered_model = covered_robust = flagged = 0
+        truth = 0.0 if fading else float(np.log(hazard_ratio))
+        for _ in range(replicates):
+            times, labels, treated = [], [], []
+            for arm in (0.0, 1.0):
+                for cage in range(cages_per_arm):
+                    shared = float(np.exp(generator.normal(0.0, frailty_sd))) if frailty_sd else 1.0
+                    rate = shared * (hazard_ratio if arm == 1.0 else 1.0)
+                    for _ in range(animals_per_cage):
+                        if fading and arm == 1.0:
+                            early = float(generator.exponential(scale=1 / shared / 1.0)) * 2
+                            draw = (
+                                early
+                                if early < 0.8
+                                else 0.8 + float(generator.exponential(scale=1 / shared))
+                            )
+                        else:
+                            draw = float(generator.exponential(scale=1 / rate))
+                        times.append(draw)
+                        labels.append(f"cage-{int(arm)}-{cage}")
+                        treated.append(arm)
+            frame = pd.DataFrame({"treated": treated})
+            events = np.ones(len(times), dtype=bool)
+            plain = fit_cox_model(times, events, frame)
+            clustered = fit_cox_model(times, events, frame, cluster=labels)
+            low, high = plain.coefficients[0].confidence_interval
+            covered_model += int(low <= truth <= high)
+            low, high = clustered.coefficients[0].confidence_interval
+            covered_robust += int(low <= truth <= high)
+            flagged += int(plain.proportional_hazards[0].p_value < 0.05)
+        rows.append(
+            {
+                "scenario": label,
+                "cages_per_arm": cages_per_arm,
+                "animals_per_cage": animals_per_cage,
+                # A fading effect has no single true hazard ratio, so coverage of one is
+                # not a quantity: those rows measure the assumption test alone.
+                "model_based_coverage": float("nan") if fading else covered_model / replicates,
+                "cluster_robust_coverage": float("nan") if fading else covered_robust / replicates,
+                "proportional_hazards_rejected": flagged / replicates,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def main() -> None:
     """Run every table and write CSVs."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -1039,6 +1112,7 @@ def main() -> None:
             replicates(2_000)
         ),
         "table15_clustered_dunnett": lambda: clustered_dunnett_calibration(replicates(600)),
+        "table16_hazard_model": lambda: hazard_model_calibration(replicates(1_000)),
     }
     if args.gse131754 is not None:
         tables["table7_gse131754_concordance"] = lambda: public_reanalysis(

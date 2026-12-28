@@ -156,6 +156,13 @@ from rejuvenatekit.fusion import (
     PrecisionWeightedFusion,
     RandomEffectsInterval,
 )
+from rejuvenatekit.hazard import (
+    CoxCoefficient,
+    CoxModelFit,
+    ProportionalHazardsTest,
+    assert_proportional_hazards,
+    fit_cox_model,
+)
 from rejuvenatekit.longitudinal import (
     AggregationPolicy,
     LongitudinalAlignmentError,
@@ -335,6 +342,8 @@ __all__ = [
     "ConfounderDetectability",
     "ConfounderRanking",
     "CovarianceEstimator",
+    "CoxCoefficient",
+    "CoxModelFit",
     "CrossModalityCovariancePolicy",
     "CrossValidatedSubjectScore",
     "DesignCellAllocation",
@@ -426,6 +435,7 @@ __all__ = [
     "PhaseDisposition",
     "PhaseExecutionStatus",
     "PrecisionWeightedFusion",
+    "ProportionalHazardsTest",
     "QCConfig",
     "QCFinding",
     "QCReport",
@@ -499,6 +509,7 @@ __all__ = [
     "assert_axis_excludes_scored_samples",
     "assert_batch_not_confounded",
     "assert_one_row_per_subject",
+    "assert_proportional_hazards",
     "assert_rank_was_adjudicated_for",
     "assert_retained_survives_confounding",
     "assess_axis_consistency",
@@ -528,6 +539,7 @@ __all__ = [
     "effective_channel_count",
     "extract_visit_aligned_values",
     "fit_clock",
+    "fit_cox_model",
     "fit_identity_blind_clock",
     "fit_reset_kinetics",
     "fit_shared_slope_clock",

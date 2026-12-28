@@ -7,6 +7,27 @@ Keep a Changelog format.
 
 ### Added
 
+- **Cox proportional hazards, for the studies that prespecified one.** `rejuvenatekit.hazard`
+  fits the partial likelihood by Newton-Raphson with Efron or Breslow ties, and the module's
+  position is unchanged: restricted mean survival is the better estimand, but a protocol that
+  prespecified a hazard ratio has to be analysed as prespecified, and switching estimands after
+  seeing the curves is worse than using the weaker one.
+  Two cross-checks, neither a restatement of the implementation: at `beta = 0` the score
+  statistic equals the log-rank statistic that `survival.log_rank_components` computes from
+  hypergeometric counts sharing no code with the partial likelihood, to nine significant
+  figures; and the Newton maximiser matches a brute-force scan of the same likelihood. In CI the
+  coefficient, its standard error and the log partial likelihood are checked against
+  `lifelines.CoxPHFitter` on censored data.
+  Measuring it produced two results worth the module's existence. A 95% interval fitted as
+  though cage-housed animals were independent covers **79.8%** of the time under a cage frailty
+  of SD 0.7; `cluster` gives the Lin-Wei sandwich over cluster score sums, with
+  `clusters - 1` degrees of freedom, and restores 92.4% (table 16, 1,000 studies a row). And the
+  Schoenfeld-residual test of proportional hazards, which `assert_proportional_hazards` enforces,
+  catches a fading effect only **18%** of the time at 60 animals and 52% at 200 -- so passing it
+  is weak evidence of proportionality rather than good evidence, which is the strongest argument
+  for restricted mean survival the package has.
+  Stratified baselines, time-varying covariates and left-truncation are refused rather than
+  silently ignored.
 - **Many-to-one comparisons can be made on cage means, which closes the last clustering gap.**
   Dunnett's procedure has been in the package since the first release and is the right answer to
   several arms sharing one control, but it assumes independent observations. With a true null,

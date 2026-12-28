@@ -1,0 +1,6 @@
+scenario,cages_per_arm,animals_per_cage,model_based_coverage,cluster_robust_coverage,proportional_hazards_rejected
+independent animals,6,5,0.952,0.932,0.054
+cage frailty sd 0.5,6,5,0.858,0.928,0.065
+cage frailty sd 0.7,6,5,0.798,0.924,0.082
+"fading effect, 60 animals",6,5,,,0.18
+"fading effect, 200 animals",20,5,,,0.523
