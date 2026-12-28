@@ -7,6 +7,17 @@ Keep a Changelog format.
 
 ### Added
 
+- **Many-to-one comparisons can be made on cage means, which closes the last clustering gap.**
+  Dunnett's procedure has been in the package since the first release and is the right answer to
+  several arms sharing one control, but it assumes independent observations. With a true null,
+  four arms, a shared control and cage effects, the animal-level comparison calls at least one arm
+  significant 10.5% to 17.7% of the time at a nominal 5%; on cage means it is 4.3% (table 15,
+  600 studies a row). `compare_arms_to_control` now takes `clusters` and `control_clusters`, one
+  label per observation, and reports the cage count per arm, whether the cages were equally sized,
+  and which unit the comparison was made on. With equal cage sizes the reduction is exact rather
+  than approximate, because cage means are independent within an arm; unequal sizes are allowed,
+  flagged through `balanced_clusters`, and documented as approximate, since the unweighted cage
+  mean is then no longer the minimum-variance estimate of the arm mean.
 - **The documentation site has a deployment.** `.github/workflows/docs.yml` builds it strictly on
   every pull request and publishes from `main` to GitHub Pages; it waits on one repository
   setting, which `docs/publishing.md` now names. Fixed while checking that path: the trusted

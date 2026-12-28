@@ -31,9 +31,12 @@ These are ordered by how often they block a real preclinical aging analysis.
    or litters: `CovarianceEstimator.CLUSTER_ROBUST` is CR2 with Bell-McCaffrey degrees of
    freedom, measured at 4.2-5.6% false positives where the previous default ran at 8-26%
    ([write-up](cage-design.md)). Factorial sample-size planning now searches over cages too.
-   What remains is **many-to-one**: `many_to_one` allocates a shared control across arms and
-   runs Dunnett's test on independent subjects, and neither the allocation nor the test
-   accounts for clustering yet.
+   Many-to-one comparisons take `clusters` and compare cage means, measured at 4.3% familywise
+   error where the animal-level comparison ran at 10.5-17.7%
+   ([design guide](design-guide.md)). The shared-control allocation search counts units rather
+   than animals, so it already applies to cages; what it does not yet do is tell you the animal
+   count behind a cage allocation or carry the design effect, and unequal cluster sizes are
+   handled but only approximately.
 2. **Hazard models.** Restricted mean survival time, site-stratified comparisons, combination
    interactions and resampling-based power planning are implemented. Cox models are still missing
    for designs where hazard ratios are the prespecified estimand.

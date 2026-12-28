@@ -17,6 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 
 from rejuvenatekit import (
@@ -945,6 +946,74 @@ def clustered_interaction_calibration(replicates: int) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def clustered_dunnett_calibration(replicates: int) -> pd.DataFrame:
+    """Table 15: familywise error of many-to-one comparisons when cages are assigned.
+
+    Dunnett's procedure is already the answer to several arms sharing one control, and the
+    package has used it since the first release. It assumes independent observations, which
+    a cage-housed study does not supply. Each row simulates a true null with four arms and
+    one shared control, every group housed in cages of the stated size, and reports how
+    often at least one arm is called significant at a nominal 5%.
+
+    The fix is to compare cluster means, which with equal cage sizes is exact rather than
+    approximate: cage means are independent within an arm, and the test then carries
+    cage-level degrees of freedom. The cost is the same as everywhere else in clustered
+    design -- the effective sample size is the cage count, not the animal count.
+    """
+    from rejuvenatekit.many_to_one import compare_arms_to_control
+
+    generator = np.random.default_rng(43)
+    rows = []
+    for cages_per_group, animals_per_cage, icc in ((4, 4, 0.2), (6, 4, 0.2), (8, 2, 0.3)):
+        names = tuple(f"arm{index}" for index in range(4))
+        labels = {
+            name: [
+                f"{name}-cage{cage}"
+                for cage in range(cages_per_group)
+                for _ in range(animals_per_cage)
+            ]
+            for name in names
+        }
+        control_labels = [
+            f"control-cage{cage}"
+            for cage in range(cages_per_group)
+            for _ in range(animals_per_cage)
+        ]
+
+        def draw(
+            cages: int = cages_per_group,
+            animals: int = animals_per_cage,
+            correlation: float = icc,
+        ) -> npt.NDArray[np.float64]:
+            shared = generator.normal(0.0, np.sqrt(correlation), cages)
+            within = generator.normal(0.0, np.sqrt(1 - correlation), cages * animals)
+            return np.repeat(shared, animals) + within
+
+        counts = {"animal": 0, "cage": 0}
+        for _ in range(replicates):
+            arms = {name: draw() for name in names}
+            control = draw()
+            naive = compare_arms_to_control(arms, control)
+            clustered = compare_arms_to_control(
+                arms, control, clusters=labels, control_clusters=control_labels
+            )
+            counts["animal"] += int(any(item.adjusted_p_value < 0.05 for item in naive.comparisons))
+            counts["cage"] += int(
+                any(item.adjusted_p_value < 0.05 for item in clustered.comparisons)
+            )
+        rows.append(
+            {
+                "arms": len(names),
+                "cages_per_group": cages_per_group,
+                "animals_per_cage": animals_per_cage,
+                "intraclass_correlation": icc,
+                "animal_level_familywise_error": counts["animal"] / replicates,
+                "cage_mean_familywise_error": counts["cage"] / replicates,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def main() -> None:
     """Run every table and write CSVs."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -969,6 +1038,7 @@ def main() -> None:
         "table14_clustered_interaction": lambda: clustered_interaction_calibration(
             replicates(2_000)
         ),
+        "table15_clustered_dunnett": lambda: clustered_dunnett_calibration(replicates(600)),
     }
     if args.gse131754 is not None:
         tables["table7_gse131754_concordance"] = lambda: public_reanalysis(

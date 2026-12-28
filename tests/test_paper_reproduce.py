@@ -27,6 +27,7 @@ def test_methods_note_tables_regenerate_in_quick_mode(tmp_path: Path) -> None:
         "table12_reprogramming_artifacts.csv",
         "table13_confounder_bound.csv",
         "table14_clustered_interaction.csv",
+        "table15_clustered_dunnett.csv",
         "table1_detector_calibration.csv",
         "table2_fusion_coverage.csv",
         "table3_small_sample_intervals.csv",
