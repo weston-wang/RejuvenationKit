@@ -7,6 +7,34 @@ Keep a Changelog format.
 
 ### Added
 
+- **The unmeasured-confounder caveat is now a number.** Every subspace decomposition on this
+  branch ends by conceding that a direction nobody measured is reported as retained
+  rejuvenation, and `confounder_sensitivity` could only answer it for a candidate somebody had
+  already named and supplied. Nobody supplies one. But the retained term is a fixed linear
+  functional of the contrast, `r @ d` with `r = w - U G^-1 U^T w`, so the smallest hidden
+  direction that erases a reading has a closed form -- `|r @ d| / ||P_perp r||`, attained along
+  `r` projected off the measured directions -- and no search, prior or extra array is needed to
+  get it. `confounding.bound_unmeasured_confounding` returns it with the direction attaining it
+  and the requirement restated as a share of the movement the subspace leaves unexplained, as a
+  multiple of the arrays' own replicate noise, and in years.
+  Because the direction comes back, the bound is checkable rather than asserted: table 13 of
+  `paper/reproduce.py` injects it at the bounded size 200 times per row and the retained term
+  goes to zero, while nine tenths of it leaves exactly a tenth of the effect standing.
+  Two findings came out of building it. First, the cheapest confounder is not a forgotten
+  biological process but the clock's own weight vector with the measured directions removed, so
+  checking named candidates one at a time understates the risk -- in the worked example three
+  plausible named directions cover 8.8% of the worst case, which `rank_candidate_confounders`
+  reports as `span_coverage`. Second, a direction large enough to erase a quarter-year retained
+  claim displaces each CpG by about nine tenths of the array noise, which is invisible per CpG
+  and trivial to a reference arm that isolates it: `confounder_detectability` puts a blind
+  search at power 0.49 with two animals per arm and 1.00 with three. The published mouse
+  reprogramming series runs that arm at two per tissue. The main contrast cannot substitute for
+  it at any sample size, which is the comparator result of `docs/what-would-settle-it.md`
+  arrived at from the other end.
+  `assert_retained_survives_confounding` is the gate, refusing a retained reading that an
+  unmeasured direction smaller than the arrays' own noise would erase. Written up in
+  `docs/unmeasured-confounding.md`, with `examples/confounder_bound.py` running it end to end
+  with no download.
 - **The whole gauntlet from the command line.** `rejuvenatekit reprogramming --fit-clock`
   fits a clock on the sample sheet's new `reference` rows (which carry an `age`, and an
   `individual` where several arrays come from one animal) and opens the report with what that

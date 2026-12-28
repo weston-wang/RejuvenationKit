@@ -35,8 +35,14 @@ These are ordered by how often they block a real preclinical aging analysis.
    for designs where hazard ratios are the prespecified estimand.
 3. **Confounders without a reference transition.** The reprogramming decomposition projects
    out any direction with its own reference samples and refuses one shorter than assay noise,
-   but a confounder nobody measured is still reported as retained rejuvenation. Priors or
-   published culture signatures would extend this.
+   but a confounder nobody measured is still reported as retained rejuvenation. That is now
+   *bounded* rather than conceded: `confounding.bound_unmeasured_confounding` returns the
+   smallest hidden direction that would erase the reading, in multiples of the arrays' own
+   noise, along with the direction attaining it
+   ([write-up](unmeasured-confounding.md)). What remains is the positive half of the problem
+   -- naming the direction rather than sizing it. Priors or published culture signatures
+   would extend `rank_candidate_confounders`, which currently takes whatever library the
+   caller supplies and reports how little of the worst case it covers.
 4. **External validation.** Apply the package to at least one completed intervention study with
    the group that ran it, and publish the comparison with their original analysis, whatever it
    shows.

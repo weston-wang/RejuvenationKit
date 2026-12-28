@@ -729,6 +729,136 @@ def reprogramming_artifacts(replicates: int) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def confounder_bound(replicates: int) -> pd.DataFrame:
+    """Table 13: how large a hidden direction must be to erase a retained-rejuvenation claim.
+
+    The retained term of a subspace decomposition is a fixed linear functional of the contrast,
+    so the smallest unmeasured direction that erases a reading of it has a closed form. What the
+    closed form does not say is whether a direction that size would have been noticed, and that is
+    the number a reviewer needs. Each row fixes a retained effect in years on a 353-CpG clock with
+    three measured identity directions, then reports the confounder that erases it in three units:
+    as a share of the movement the subspace leaves unexplained, as a multiple of the array's own
+    per-CpG noise, and as the power a reference arm of two or five would have had to see it
+    while searching blind, with the significance level divided by the number of CpGs.
+
+    ``verified_retained_years`` is the empirical check: the bounded confounder is subtracted from
+    the contrast and the decomposition is rerun. It returns zero, and a confounder at nine tenths
+    of the bound (``retained_at_ninety_percent``) does not, which is what makes the figure a floor
+    rather than an estimate.
+    """
+    from rejuvenatekit.confounding import bound_unmeasured_confounding, confounder_detectability
+    from rejuvenatekit.reprogramming import (
+        LinearClock,
+        decompose_contrast_subspace,
+        identity_subspace,
+    )
+
+    generator = np.random.default_rng(29)
+    probes = tuple(f"cg{index:08d}" for index in range(353))
+    weights = generator.normal(0.0, 0.05, len(probes))
+    clock = LinearClock(
+        name="353-CpG linear clock",
+        coefficients=tuple(zip(probes, (float(value) for value in weights), strict=True)),
+    )
+    rows = []
+    for retained_years, assay_noise in ((2.0, 0.015), (1.0, 0.015), (0.5, 0.015), (0.25, 0.015)):
+        erased, at_ninety, required = [], [], []
+        shares, multiples, small_power, large_power = [], [], [], []
+        for _ in range(replicates):
+            origin = generator.uniform(0.3, 0.7, len(probes))
+            directions = {
+                "pluripotency": generator.normal(0.0, 0.08, len(probes)),
+                "culture duration": generator.normal(0.0, 0.05, len(probes)),
+                "vector exposure": generator.normal(0.0, 0.04, len(probes)),
+            }
+            frame: dict[str, np.ndarray] = {}
+            specification: list[dict[str, object]] = []
+            for name, vector in directions.items():
+                origins = [f"{name}-origin{index}" for index in range(3)]
+                targets = [f"{name}-target{index}" for index in range(3)]
+                for column in origins:
+                    frame[column] = origin + generator.normal(0.0, assay_noise, len(probes))
+                for column in targets:
+                    frame[column] = (
+                        origin + vector + generator.normal(0.0, assay_noise, len(probes))
+                    )
+                specification.append({"name": name, "origin": origins, "target": targets})
+            frame["replicate-a"] = origin + generator.normal(0.0, assay_noise, len(probes))
+            frame["replicate-b"] = origin + generator.normal(0.0, assay_noise, len(probes))
+            profiles = pd.DataFrame(frame, index=list(probes))
+            subspace = identity_subspace(
+                profiles,
+                directions=specification,
+                cpgs=clock.cpgs,
+                replicate_pairs=[("replicate-a", "replicate-b")],
+            )
+            basis = np.column_stack(list(directions.values()))
+
+            def off_subspace(vector: np.ndarray, columns: np.ndarray = basis) -> np.ndarray:
+                return vector - columns @ np.linalg.lstsq(columns, vector, rcond=None)[0]
+
+            # A retained part the subspace cannot explain, carrying exactly
+            # ``retained_years`` on the clock. Its clock-visible component is set along
+            # the clock's own off-subspace direction, whose reading is stable, rather
+            # than by rescaling a random vector whose reading can be near zero.
+            readable = off_subspace(weights)
+            unit = readable / float(np.linalg.norm(readable))
+            extra = off_subspace(generator.normal(0.0, 0.03, len(probes)))
+            extra -= unit * float(unit @ extra)
+            extra += unit * (retained_years / float(np.linalg.norm(readable)))
+            moved = (
+                origin
+                + 0.2 * directions["pluripotency"]
+                + 0.3 * directions["culture duration"]
+                + 0.1 * directions["vector exposure"]
+                + extra
+            )
+            control = pd.Series(origin, index=list(probes))
+            treated = pd.Series(moved, index=list(probes))
+            bound = bound_unmeasured_confounding(
+                clock, subspace, control=control, treated=treated, label="retained claim"
+            )
+            step = bound.as_series() * bound.required_norm_unmeasured
+            for factor, sink in ((1.0, erased), (0.9, at_ninety)):
+                split = decompose_contrast_subspace(
+                    clock,
+                    subspace,
+                    control=control,
+                    treated=treated - step * factor,
+                    label="retained claim",
+                    unit="contrast",
+                )
+                sink.append(split.retained_years)
+            required.append(bound.required_norm_unmeasured)
+            shares.append(bound.share_of_unexplained)
+            multiples.append(bound.noise_multiple)
+            blind = 0.05 / len(probes)
+            small_power.append(
+                confounder_detectability(
+                    bound, control_samples=2, treated_samples=2, alpha=blind
+                ).power
+            )
+            large_power.append(
+                confounder_detectability(
+                    bound, control_samples=5, treated_samples=5, alpha=blind
+                ).power
+            )
+        rows.append(
+            {
+                "retained_years": retained_years,
+                "assay_noise_per_cpg": assay_noise,
+                "required_norm": float(np.mean(required)),
+                "share_of_unexplained": float(np.mean(shares)),
+                "noise_multiple": float(np.mean(multiples)),
+                "blind_power_2_per_arm": float(np.mean(small_power)),
+                "blind_power_5_per_arm": float(np.mean(large_power)),
+                "verified_retained_years": float(np.mean(erased)),
+                "retained_at_ninety_percent": float(np.mean(at_ninety)),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def main() -> None:
     """Run every table and write CSVs."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -749,6 +879,7 @@ def main() -> None:
         "table8_rmst_interval_coverage": lambda: rmst_interval_coverage(replicates(3_000)),
         "table9_staged_design_variances": staged_design_variances,
         "table12_reprogramming_artifacts": lambda: reprogramming_artifacts(replicates(400)),
+        "table13_confounder_bound": lambda: confounder_bound(replicates(200)),
     }
     if args.gse131754 is not None:
         tables["table7_gse131754_concordance"] = lambda: public_reanalysis(
