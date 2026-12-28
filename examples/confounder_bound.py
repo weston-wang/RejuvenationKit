@@ -152,7 +152,10 @@ def main() -> None:
             label="day 15",
             unit="contrast",
         )
-        print(f"  at {factor:.1f}x the bound, retained {rerun.retained_years:+.4f} y")
+        # Normalise a signed zero: the residual is a floating-point artefact whose sign
+        # varies by platform, and "-0.0000 y" would read as a direction it does not have.
+        reading = 0.0 if abs(rerun.retained_years) < 5e-5 else rerun.retained_years
+        print(f"  at {factor:.1f}x the bound, retained {reading:+.4f} y")
 
     ranking = rank_candidate_confounders(
         clock,
